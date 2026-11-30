@@ -112,6 +112,28 @@ async function waitFor(evalFn, tries) {
   }, 20);
   assert.ok(opened, "New deal form did not open");
 
+  var tabbed = await evaluate("(function () {\n" +
+    "  var co = document.getElementById('ndCo');\n" +
+    "  var modal = document.getElementById('mbox');\n" +
+    "  var started = document.activeElement === co;\n" +
+    "  var nodes = modal.querySelectorAll(\"a[href], button:not([disabled]), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled])\");\n" +
+    "  var items = [];\n" +
+    "  for (var i = 0; i < nodes.length; i++) {\n" +
+    "    if (nodes[i].closest('[hidden]')) continue;\n" +
+    "    items.push(nodes[i]);\n" +
+    "  }\n" +
+    "  co.focus();\n" +
+    "  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));\n" +
+    "  var after = document.activeElement;\n" +
+    "  var last = items[items.length - 1];\n" +
+    "  last.focus();\n" +
+    "  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));\n" +
+    "  return { started: started, inside: !!(after && modal.contains(after) && after !== co), wrapped: document.activeElement === items[0], first: items[0] && items[0].id };\n" +
+    "})()");
+  assert.strictEqual(tabbed.started, true, "New deal did not focus Customer. " + JSON.stringify(tabbed));
+  assert.strictEqual(tabbed.inside, true, "Tab left the New deal dialog. " + JSON.stringify(tabbed));
+  assert.strictEqual(tabbed.wrapped, true, "Tab did not wrap inside the dialog. " + JSON.stringify(tabbed));
+
   var typed = await evaluate("(function () {\n" +
     "  var desc = document.getElementById('ndDesc');\n" +
     "  var rep = document.getElementById('ndRep');\n" +
@@ -248,6 +270,8 @@ async function waitFor(evalFn, tries) {
   }, 20);
   assert.ok(training && training.indexOf("Adding a new customer from a new deal") >= 0, training);
   assert.ok(training.indexOf("+ Add new customer") >= 0);
+  assert.ok(await evaluate("!!document.getElementById('training-tab-enter') && document.getElementById('training-tab-enter').textContent.indexOf('Customer') >= 0"));
+  assert.ok(await evaluate("!!document.getElementById('training-move-to-lost') && document.getElementById('training-move-to-lost').textContent.indexOf('Move to Lost Sale') >= 0"));
 
   await evaluate("document.querySelector(\".tab[data-view='pipeline']\").click();");
   var back = await waitFor(function () {

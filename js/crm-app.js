@@ -217,9 +217,9 @@
     return {
       id: null, db: false, number: "Q-" + TODAY.slice(0, 4) + "-" + String(d.id).padStart(4, "0"),
       company_id: d.company_id, ship_to_id: d.ship_to_id || null, contact_id: ct ? ct.id : null,
-      rep: d.sales_rep || (co(d.company_id) || {}).owner || "", date: TODAY, valid: 30, status: "draft",
+      rep: Q.defaultQuoteRep(d.sales_rep, meName()), date: TODAY, valid: 30, status: "draft",
       sent_date: d.quote_sent_date || null, po: d.customer_po_number || "", freight: d.freight, terms: Q.TERMS,
-      lines: [{ desc: d.description && d.description !== "New quote" ? d.description : "", qty: d.quantity, unit: "each", vendor_id: d.vendor_id, cost: d.vendor_price_per_unit, price: d.price_per_unit, freight: d.freight, category: "", invoice_number: "", line_date: d.won_at || d.stage_changed_at || TODAY, product_id: null, sales_rep: d.sales_rep || "" }]
+      lines: [{ desc: d.description && d.description !== "New quote" ? d.description : "", qty: d.quantity, unit: "each", vendor_id: d.vendor_id, cost: d.vendor_price_per_unit, price: d.price_per_unit, freight: d.freight, category: "", invoice_number: "", line_date: d.won_at || d.stage_changed_at || TODAY, product_id: null, sales_rep: Q.defaultQuoteRep(d.sales_rep, meName()) }]
     };
   }
   function mapDeal(row) {
@@ -243,7 +243,7 @@
       if (line.freight == null || line.freight === "") line.freight = d.freight;
       d.quote.freight = line.freight;
       d.quote.sent_date = d.quote_sent_date;
-      d.quote.rep = d.sales_rep || d.quote.rep;
+      d.quote.rep = Q.quoteRepOnLoad(d.sales_rep, d.quote.rep);
       d.quote.company_id = d.company_id;
       d.quote.ship_to_id = d.ship_to_id;
       d.quote.po = d.customer_po_number || d.quote.po || "";
@@ -347,9 +347,10 @@
       var d = dealById(h.deal_id);
       if (!d) return;
       var lines = d.quote && d.quote.lines && d.quote.lines.length ? d.quote.lines : [{ desc: d.description || "", qty: d.quantity, unit: "each", vendor_id: d.vendor_id, cost: d.vendor_price_per_unit, price: d.price_per_unit, freight: d.freight }];
+      var jsonRep = d.quote && d.quote.rep;
       d.quote = {
         id: h.id, db: true, number: h.number, company_id: h.company_id, ship_to_id: h.ship_to_id, contact_id: h.contact_id,
-        rep: h.rep || "", date: day(h.quote_date), valid: h.valid_days || 30, status: h.status || "draft", sent_date: day(h.sent_date),
+        rep: Q.keepQuoteRep(h.rep, jsonRep), date: day(h.quote_date), valid: h.valid_days || 30, status: h.status || "draft", sent_date: day(h.sent_date),
         po: h.customer_po || "", freight: h.freight, terms: h.terms || Q.TERMS, lines: lines
       };
     });
@@ -1000,6 +1001,16 @@
     h += "<li><b>Save customer.</b> The new company is selected on this deal. If you added a contact, that contact is selected too. Then click Create deal.</li>";
     h += "<li><b>Same name.</b> If a company with that name is already in the CRM, ignoring capitals, the form asks you to use that customer. It does not add a second record.</li>";
     h += "</ol></div></div>";
+    h += "<div class='sect' id='training-tab-enter' style='margin-top:28px'><h2>Tab and Enter in forms</h2><p class='lead'>The cursor stays in the field you are editing.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
+    h += "<li><b>Save does not kick you out.</b> Deal, quote, and company fields save when you leave them. The panel rebuilds, then the cursor, what you typed, the selection, and the scroll position come back.</li>";
+    h += "<li><b>Tab stays inside.</b> Tab and Shift+Tab move through the open panel or dialog and wrap at the ends. They do not land on the page behind it.</li>";
+    h += "<li><b>New deal starts on Customer.</b> The Customer field is focused when New deal opens.</li>";
+    h += "</ol><p style='margin:8px 0 0'><a class='ghost' href='docs/tab-and-enter-in-forms.md' style='text-decoration:none'>Open the guide</a></p></div></div>";
+    h += "<div class='sect' id='training-move-to-lost' style='margin-top:28px'><h2>Move a quote line to a lost sale</h2><p class='lead'>One line can leave the quote without a new pipeline stage.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
+    h += "<li><b>Open the quote.</b> Each line has Move to Lost Sale, including a quote with only one line.</li>";
+    h += "<li><b>Confirm.</b> That line leaves this quote. A new deal is created for the same company, rep, and contact, and its quote holds only that line.</li>";
+    h += "<li><b>It is already lost.</b> The new deal uses the existing lost status. The lost reason is Removed from Q- and this quote number. Both deals get a note. The stage list does not change.</li>";
+    h += "</ol></div></div>";
     var topics = window.CRMPortalOrders ? CRMPortalOrders.trainingTopics() : [];
     if (topics.length) {
       h += "<div class='sect' style='margin-top:28px'><h2>Portal and the tab bar</h2><div class='grid2'>";
@@ -1198,7 +1209,7 @@
       return "<select " + attr + "><option value=''>Choose…</option>" + list.map(function (o) { return "<option value='" + o.id + "'" + (+v === o.id ? " selected" : "") + ">" + esc(lab(o)) + "</option>"; }).join("") + "</select>";
     }
     var h = "<fieldset><legend>Products</legend>";
-    h += "<p class='log'>Each color or product is its own line. Pick a catalog product, or type a name and a QuickBooks item id when it is not in the catalog. Line sell, cost, and margin are calculated. A blank unit cost stays blank and is not saved as $0. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). Freight is added once, and per-line freight counts only on lines in the total. Tick Optional on a line the buyer can leave off. Included starts unchecked. The deal total counts required lines and included optional lines. The customer quote does not include cost or margin.</p>";
+    h += "<p class='log'>Each color or product is its own line. Pick a catalog product, or type a name and a QuickBooks item id when it is not in the catalog. Line sell, cost, and margin are calculated. A blank unit cost stays blank and is not saved as $0. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). Freight is added once, and per-line freight counts only on lines in the total. Tick Optional on a line the buyer can leave off. Included starts unchecked. The deal total counts required lines and included optional lines. The customer quote does not include cost or margin. Move to Lost Sale takes that one line off the quote and creates a lost deal for the same company, rep, and contact. The new deal holds only that line. The lost reason names this quote. Both deals get a note. No new pipeline stage is added.</p>";
     if (S.productsNote && !S.products.length) h += "<p class='log'>" + esc(S.productsNote) + "</p>";
     h += "<div class='tablewrap'><table class='qlines'><thead><tr><th>Catalog</th><th>Product or QuickBooks item</th><th>QB item id</th><th>Qty</th><th>Unit</th><th>Vendor</th><th>Unit cost</th><th>Unit sell</th><th>Line sell</th><th>Line cost</th><th>Margin</th><th>Options</th><th></th></tr></thead><tbody>";
     h += lines.map(function (l, i) {
@@ -1207,7 +1218,7 @@
       }).join("") + "</select>";
       var fig = CRMLines.lineFigures(l);
       var marginText = fig.margin == null || CRMLines.num(l.price) == null ? "—" : (money(fig.margin) + (fig.marginPct == null ? "" : " · " + pct(fig.marginPct)));
-      return "<tr" + lineRowClass(l) + "><td>" + catalog + "</td><td><input data-dl='" + i + ":desc' list='qbItemNames' value='" + esc(l.desc || "") + "' placeholder='Colored pallet, blue' aria-label='Product'></td><td><input data-dl='" + i + ":qb_item_id' value='" + esc(l.qb_item_id || "") + "' placeholder='Item id' aria-label='QuickBooks item id'></td><td class='n'><input type='number' step='any' data-dl='" + i + ":qty' value='" + esc(l.qty == null ? "" : l.qty) + "' aria-label='Quantity'></td><td class='s'><select data-dl='" + i + ":unit'>" + Q.UNITS.map(function (u) { return "<option" + ((l.unit || "each") === u ? " selected" : "") + ">" + u + "</option>"; }).join("") + "</select></td><td>" + sel("data-dl='" + i + ":vendor_id'", vend, l.vendor_id || d.vendor_id, function (o) { return o.name; }) + "</td><td class='n'><input type='number' step='any' data-dl='" + i + ":cost' value='" + esc(l.cost == null ? "" : l.cost) + "' placeholder='" + esc(CRMLines.costPlaceholder(l)) + "' aria-label='Unit cost'></td><td class='n'><input type='number' step='any' data-dl='" + i + ":price' value='" + esc(l.price == null ? "" : l.price) + "' aria-label='Unit sell'></td><td class='calc'>" + sellWithFlag(l, fig, money) + "</td><td class='calc'>" + (CRMLines.num(l.qty) == null || fig.cost == null ? "—" : money(fig.cost)) + "</td><td class='calc'>" + marginText + "</td>" + optionControls("dl", i, l) + "<td>" + (lines.length > 1 ? "<button class='linkbtn' data-act='q-del-line' data-id='" + d.id + "' data-i='" + i + "'>Remove</button>" : "") + "</td></tr>";
+      return "<tr" + lineRowClass(l) + "><td>" + catalog + "</td><td><input data-dl='" + i + ":desc' list='qbItemNames' value='" + esc(l.desc || "") + "' placeholder='Colored pallet, blue' aria-label='Product'></td><td><input data-dl='" + i + ":qb_item_id' value='" + esc(l.qb_item_id || "") + "' placeholder='Item id' aria-label='QuickBooks item id'></td><td class='n'><input type='number' step='any' data-dl='" + i + ":qty' value='" + esc(l.qty == null ? "" : l.qty) + "' aria-label='Quantity'></td><td class='s'><select data-dl='" + i + ":unit'>" + Q.UNITS.map(function (u) { return "<option" + ((l.unit || "each") === u ? " selected" : "") + ">" + u + "</option>"; }).join("") + "</select></td><td>" + sel("data-dl='" + i + ":vendor_id'", vend, l.vendor_id || d.vendor_id, function (o) { return o.name; }) + "</td><td class='n'><input type='number' step='any' data-dl='" + i + ":cost' value='" + esc(l.cost == null ? "" : l.cost) + "' placeholder='" + esc(CRMLines.costPlaceholder(l)) + "' aria-label='Unit cost'></td><td class='n'><input type='number' step='any' data-dl='" + i + ":price' value='" + esc(l.price == null ? "" : l.price) + "' aria-label='Unit sell'></td><td class='calc'>" + sellWithFlag(l, fig, money) + "</td><td class='calc'>" + (CRMLines.num(l.qty) == null || fig.cost == null ? "—" : money(fig.cost)) + "</td><td class='calc'>" + marginText + "</td>" + optionControls("dl", i, l) + "<td>" + (lines.length > 1 ? "<button class='linkbtn' data-act='q-del-line' data-id='" + d.id + "' data-i='" + i + "'>Remove</button> " : "") + "<button type='button' class='linkbtn' data-act='q-lose-line' data-id='" + d.id + "' data-i='" + i + "'>Move to Lost Sale</button></td></tr>";
     }).join("");
     h += "</tbody><tfoot><tr><td colspan='8'>Deal total" + (math.freight ? " · freight " + money(math.freight) : "") + "</td><td class='calc'>" + money(math.value) + "</td><td class='calc'>" + (math.cost == null ? "—" : money(math.cost)) + "</td><td class='calc'>" + (math.marginPct == null ? "—" : money(math.grossMargin) + " · " + pct(math.marginPct)) + "</td><td></td><td></td></tr></tfoot></table></div>";
     h += optionalAddonHtml(math, money);
@@ -1675,8 +1686,8 @@
       q.lines.map(function (l, i) {
         var catalog = quoteCatalogPicker(d, i, l);
         var fig = CRMLines.lineFigures(l);
-        return "<tr" + lineRowClass(l) + "><td>" + catalog + "</td><td><input data-ql='" + i + ":desc' value='" + esc(l.desc || "") + "' aria-label='Product'></td><td><select data-ql='" + i + ":category'><option value=''>Choose…</option>" + categoryOptions(l.category) + "</select></td><td><input data-ql='" + i + ":invoice_number' value='" + esc(l.invoice_number || "") + "' aria-label='Invoice number'></td><td class='n'><input type='number' step='any' data-ql='" + i + ":qty' value='" + esc(l.qty == null ? "" : l.qty) + "' aria-label='Quantity'></td><td class='s'><select data-ql='" + i + ":unit'>" + Q.UNITS.map(function (u) { return "<option" + (l.unit === u ? " selected" : "") + ">" + u + "</option>"; }).join("") + "</select></td><td>" + sel("data-ql='" + i + ":vendor_id'", vend, l.vendor_id, function (o) { return o.name; }) + "</td><td class='n'><input type='number' step='any' data-ql='" + i + ":cost' value='" + esc(l.cost == null ? "" : l.cost) + "' placeholder='" + esc(CRMLines.costPlaceholder(l)) + "' aria-label='Vendor cost'></td><td class='n'><input type='number' step='any' data-ql='" + i + ":price' value='" + esc(l.price == null ? "" : l.price) + "' aria-label='Sell price'></td><td class='calc'>" + sellWithFlag(l, fig, Orders.money) + "</td><td class='calc'>" + (fig.marginPct == null ? "—" : pct(fig.marginPct)) + "</td>" + optionControls("ql", i, l) + "<td>" + (q.lines.length > 1 ? "<button class='linkbtn' data-act='q-del-line' data-id='" + d.id + "' data-i='" + i + "'>Remove</button>" : "") + "</td></tr>";
-      }).join("") + "</tbody><tfoot><tr><td colspan='9'>Quote total" + (math.freight ? " · freight " + Orders.money(math.freight) : "") + "</td><td class='calc'>" + Orders.money(math.value) + "</td><td class='calc'>" + (math.marginPct == null ? "—" : pct(math.marginPct)) + "</td><td></td><td></td></tr></tfoot></table></div>" + optionalAddonHtml(math, Orders.money) + "<button class='ghost' data-act='q-add-line' data-id='" + d.id + "'>Add line</button> <button class='ghost' data-act='usual-order' data-id='" + d.id + "'>Use usual order</button><p class='log'>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick Included. Required lines and included optional lines make the quote total, margin, and deal value. Print and the PDF list the other optional lines with their prices. There is no customer page for the buyer to tick these; record their choice with Included. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). The first line still fills the deal's unit price, quantity, and vendor so older screens keep a product on the deal. Vendor cost and margin stay off the customer PDF. The catalog lists QuickBooks SKU and Description. Search matches the SKU, the product or service name, and the description. Click a row to fill this line. Type a description when it is not in the catalog.</p></fieldset>";
+        return "<tr" + lineRowClass(l) + "><td>" + catalog + "</td><td><input data-ql='" + i + ":desc' value='" + esc(l.desc || "") + "' aria-label='Product'></td><td><select data-ql='" + i + ":category'><option value=''>Choose…</option>" + categoryOptions(l.category) + "</select></td><td><input data-ql='" + i + ":invoice_number' value='" + esc(l.invoice_number || "") + "' aria-label='Invoice number'></td><td class='n'><input type='number' step='any' data-ql='" + i + ":qty' value='" + esc(l.qty == null ? "" : l.qty) + "' aria-label='Quantity'></td><td class='s'><select data-ql='" + i + ":unit'>" + Q.UNITS.map(function (u) { return "<option" + (l.unit === u ? " selected" : "") + ">" + u + "</option>"; }).join("") + "</select></td><td>" + sel("data-ql='" + i + ":vendor_id'", vend, l.vendor_id, function (o) { return o.name; }) + "</td><td class='n'><input type='number' step='any' data-ql='" + i + ":cost' value='" + esc(l.cost == null ? "" : l.cost) + "' placeholder='" + esc(CRMLines.costPlaceholder(l)) + "' aria-label='Vendor cost'></td><td class='n'><input type='number' step='any' data-ql='" + i + ":price' value='" + esc(l.price == null ? "" : l.price) + "' aria-label='Sell price'></td><td class='calc'>" + sellWithFlag(l, fig, Orders.money) + "</td><td class='calc'>" + (fig.marginPct == null ? "—" : pct(fig.marginPct)) + "</td>" + optionControls("ql", i, l) + "<td>" + (q.lines.length > 1 ? "<button class='linkbtn' data-act='q-del-line' data-id='" + d.id + "' data-i='" + i + "'>Remove</button> " : "") + "<button type='button' class='linkbtn' data-act='q-lose-line' data-id='" + d.id + "' data-i='" + i + "'>Move to Lost Sale</button></td></tr>";
+      }).join("") + "</tbody><tfoot><tr><td colspan='9'>Quote total" + (math.freight ? " · freight " + Orders.money(math.freight) : "") + "</td><td class='calc'>" + Orders.money(math.value) + "</td><td class='calc'>" + (math.marginPct == null ? "—" : pct(math.marginPct)) + "</td><td></td><td></td></tr></tfoot></table></div>" + optionalAddonHtml(math, Orders.money) + "<button class='ghost' data-act='q-add-line' data-id='" + d.id + "'>Add line</button> <button class='ghost' data-act='usual-order' data-id='" + d.id + "'>Use usual order</button><p class='log'>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick Included. Required lines and included optional lines make the quote total, margin, and deal value. Print and the PDF list the other optional lines with their prices. There is no customer page for the buyer to tick these; record their choice with Included. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). Move to Lost Sale takes that one line off this quote and creates a lost deal for the same company, rep, and contact. The new deal holds only that line. The lost reason is Removed from this quote number. Both deals get a note. No new pipeline stage is added. The first line still fills the deal's unit price, quantity, and vendor so older screens keep a product on the deal. Vendor cost and margin stay off the customer PDF. The catalog lists QuickBooks SKU and Description. Search matches the SKU, the product or service name, and the description. Click a row to fill this line. Type a description when it is not in the catalog. Tab and Enter stay in this form. The cursor, what you typed, and the scroll position come back after each save.</p></fieldset>";
     h += "<fieldset><legend>Terms on the quote</legend><div class='f'><textarea data-q='terms'>" + esc(q.terms || "") + "</textarea></div></fieldset></div>";
     h += "<div class='dfoot'><button class='primary' data-act='q-download' data-id='" + d.id + "'>Download PDF</button><button class='ghost' data-act='q-print' data-id='" + d.id + "'>Print</button><button class='ghost' data-open-deal='" + d.id + "'>Open deal</button><button class='danger' data-act='delete-quote' data-id='" + d.id + "'>Delete quote</button></div>";
     openDrawer(h, true);
@@ -1686,11 +1697,13 @@
 
   function openDrawer(html, wide) {
     var dr = $("#drawer");
+    var place = window.CRMFormFocus && dr.classList.contains("open") ? CRMFormFocus.capture(dr, document.activeElement) : null;
     dr.classList.toggle("wide", !!wide);
     dr.innerHTML = html;
     dr.classList.add("open");
     dr.setAttribute("aria-hidden", "false");
     $("#scrim").classList.add("open");
+    if (place) CRMFormFocus.restore(dr, place);
   }
   function closeDrawer() {
     var dr = $("#drawer");
@@ -1764,7 +1777,7 @@
       }
       if (key !== "vendor_id" && !line.vendor_id && d.vendor_id) line.vendor_id = d.vendor_id;
       if (key === "freight" && idx === 0) d.quote.freight = line.freight;
-      if (key === "sales_rep" && idx === 0) d.quote.rep = line.sales_rep || "";
+      if (key === "sales_rep") d.quote.rep = line.sales_rep || "";
       if ((key === "optional" || key === "included") && isWon(d)) snapshotOrder(d, true);
       change = { part: "line", index: idx, key: key, value: line[key] };
     } else {
@@ -1799,71 +1812,25 @@
      top. Remember both, then put them back on the new markup. */
   function quoteEditorPlace() {
     var dr = $("#drawer");
-    if (!dr) return null;
-    var body = dr.querySelector(".dbody");
-    var active = document.activeElement;
-    var focus = null;
-    if (active && active.dataset && dr.contains(active) && active !== dr) {
-      focus = {};
-      if (active.dataset.ql) focus.ql = active.dataset.ql;
-      else if (active.dataset.dl) focus.dl = active.dataset.dl;
-      else if (active.dataset.q) focus.q = active.dataset.q;
-      else if (active.dataset.k) focus.k = active.dataset.k;
-      else if (active.id) focus.id = active.id;
-      try {
-        if (typeof active.selectionStart === "number") {
-          focus.start = active.selectionStart;
-          focus.end = active.selectionEnd;
-        }
-      } catch (err) {}
-    }
-    var tables = [];
-    var wraps = dr.querySelectorAll(".tablewrap");
-    for (var i = 0; i < wraps.length; i++) tables.push(wraps[i].scrollLeft || 0);
-    return {
-      top: body ? body.scrollTop : 0,
-      left: body ? body.scrollLeft : 0,
-      tables: tables,
-      focus: focus
-    };
-  }
-  function quoteEditorField(dr, focus) {
-    if (!focus) return null;
-    var sel = "";
-    if (focus.ql) sel = "[data-ql='" + focus.ql + "']";
-    else if (focus.dl) sel = "[data-dl='" + focus.dl + "']";
-    else if (focus.q) sel = "[data-q='" + focus.q + "']";
-    else if (focus.k) sel = "[data-k='" + focus.k + "']";
-    else if (focus.id) sel = "#" + (window.CSS && CSS.escape ? CSS.escape(focus.id) : focus.id);
-    return sel ? dr.querySelector(sel) : null;
+    if (!dr || !window.CRMFormFocus) return null;
+    return CRMFormFocus.capture(dr, document.activeElement);
   }
   function restoreQuoteEditorPlace(place) {
-    if (!place) return;
     var dr = $("#drawer");
-    if (!dr) return;
-    function applyScroll() {
-      var body = dr.querySelector(".dbody");
-      if (body) {
-        body.scrollTop = place.top;
-        body.scrollLeft = place.left;
-      }
-      var wraps = dr.querySelectorAll(".tablewrap");
-      for (var i = 0; i < place.tables.length; i++) {
-        if (wraps[i]) wraps[i].scrollLeft = place.tables[i];
-      }
+    if (!place || !dr || !window.CRMFormFocus) return;
+    CRMFormFocus.restore(dr, place);
+    if (window.requestAnimationFrame) {
+      requestAnimationFrame(function () {
+        var body = dr.querySelector(".dbody");
+        if (body) {
+          body.scrollTop = place.top || 0;
+          body.scrollLeft = place.left || 0;
+        }
+        var wraps = dr.querySelectorAll(".tablewrap");
+        var tables = place.tables || [];
+        for (var i = 0; i < tables.length; i++) if (wraps[i]) wraps[i].scrollLeft = tables[i];
+      });
     }
-    applyScroll();
-    var el = quoteEditorField(dr, place.focus);
-    if (el && el.focus) {
-      try { el.focus({ preventScroll: true }); }
-      catch (err) { try { el.focus(); } catch (err2) {} }
-      if (place.focus && typeof place.focus.start === "number" && el.setSelectionRange) {
-        try { el.setSelectionRange(place.focus.start, place.focus.end); }
-        catch (err3) {}
-      }
-    }
-    applyScroll();
-    if (window.requestAnimationFrame) requestAnimationFrame(applyScroll);
   }
   function paintLines(d) {
     var dr = $("#drawer");
@@ -2008,6 +1975,8 @@
     if (act === "import-products") { importProducts(); return; }
     if (act === "q-add-line") { addQuoteLine(+id); return; }
     if (act === "q-del-line") { delQuoteLine(+id, +a.dataset.i); return; }
+    if (act === "q-lose-line") { askMoveLineToLost(+id, +a.dataset.i); return; }
+    if (act === "q-lose-line-ok") { moveLineToLost(+id, +a.dataset.i); return; }
     if (act === "lose") { openModal("<h2>Mark this deal lost?</h2><div class='f'><label>Why?</label><input id='lostWhy'></div><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='danger' data-act='lose-ok' data-id='" + id + "'>Mark lost</button></div>"); return; }
     if (act === "lose-ok") { markLost(+id); return; }
     if (act === "reopen") { reopenDeal(+id); return; }
@@ -2138,6 +2107,7 @@
     openModal("<h2>New deal</h2><div class='fields'><div class='f wide'><label>Customer</label><select id='ndCo'>" + dealCustomerOptions(pre) + "</select></div>" + newCustomerFormHtml() + "<div class='f wide'><label>Contact</label><select id='ndCt'>" + dealContactOptions(pre, "") + "</select></div><div class='f wide'><label>Brief description</label><input id='ndDesc'></div><div class='f'><label>Sales rep</label><select id='ndRep'>" + reps().map(function (r) { return "<option>" + esc(r) + "</option>"; }).join("") + "</select></div></div><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='primary' data-act='nd-ok'>Create deal</button></div>");
     var coSel = $("#ndCo");
     if (!coSel) return;
+    if (coSel.focus) coSel.focus();
     coSel.addEventListener("change", function () {
       if (coSel.value === "__new__") {
         var box = $("#ndNew");
@@ -2243,7 +2213,7 @@
     var d = dealId ? dealById(dealId) : null;
     if (!d) {
       var ship = S.shipTos.find(function (s) { return s.company_id === companyId; });
-      var saved = await CRMDB.insert("crm_deals", { company_id: companyId, ship_to_id: ship ? ship.id : null, description: "New quote", stage: "working_on_quote", sales_rep: (co(companyId) || {}).owner || meName(), custom: { _status: "open", _order_lines: [], _quote: null } }, "deal");
+      var saved = await CRMDB.insert("crm_deals", { company_id: companyId, ship_to_id: ship ? ship.id : null, description: "New quote", stage: "working_on_quote", sales_rep: meName(), custom: { _status: "open", _order_lines: [], _quote: null } }, "deal");
       if (!saved) return;
       d = mapDeal(saved);
       S.deals.push(d);
@@ -2275,6 +2245,60 @@
     }
     var ok = await applyQuoteChange(d, prev, { part: "line", index: 0, key: "remove" });
     if (ok) paintLines(d);
+  }
+  function askMoveLineToLost(id, index) {
+    var d = dealById(id);
+    if (!d || !window.CRMLostLine) return;
+    var plan = CRMLostLine.plan(d, index);
+    if (plan.error) { toast(plan.error); return; }
+    openModal("<h2>Move this line to a lost sale?</h2><p>" + esc(plan.confirm) + "</p><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='danger' data-act='q-lose-line-ok' data-id='" + id + "' data-i='" + index + "'>Move to Lost Sale</button></div>");
+  }
+  async function moveLineToLost(id, index) {
+    var d = dealById(id);
+    if (!d || !window.CRMLostLine) return;
+    var plan = CRMLostLine.plan(d, index);
+    if (plan.error) { toast(plan.error); return; }
+    closeModal();
+    var custom = { _status: "lost", _won_at: null, _lost_reason: plan.reason, _order_lines: [], _quote: null };
+    if (plan.contact_id) custom._contact_id = plan.contact_id;
+    var row = { company_id: plan.company_id, ship_to_id: plan.ship_to_id, description: plan.description, stage: plan.stage, sales_rep: plan.rep, custom: custom };
+    var moved = plan.moved;
+    if (moved.price != null && moved.price !== "") row.price_per_unit = moved.price;
+    if (moved.qty != null && moved.qty !== "") { row.quantity = moved.qty; row.vendor_quantity = moved.qty; }
+    if (moved.vendor_id != null && moved.vendor_id !== "") row.vendor_id = moved.vendor_id;
+    if (moved.cost != null && moved.cost !== "") row.vendor_price_per_unit = moved.cost;
+    if (moved.freight != null && moved.freight !== "") row.freight = moved.freight;
+    var saved = await CRMDB.insert("crm_deals", row, "deal");
+    if (!saved) return;
+    var created = mapDeal(saved);
+    created.quote = {
+      id: null, db: false, number: "Q-" + TODAY.slice(0, 4) + "-" + String(created.id).padStart(4, "0"),
+      company_id: plan.company_id, ship_to_id: plan.ship_to_id, contact_id: plan.contact_id,
+      rep: plan.rep, date: TODAY, valid: 30, status: "draft", sent_date: null, po: "",
+      freight: moved.freight, terms: Q.TERMS, lines: [moved]
+    };
+    S.deals.push(created);
+    var quoted = await saveQuoteDoc(created);
+    if (!quoted) {
+      S.deals = S.deals.filter(function (x) { return x.id !== created.id; });
+      await CRMDB.remove("crm_deals", created.id, "deal");
+      toast("The line stayed on this quote. The lost sale was not created.", "bad");
+      return;
+    }
+    var prev = clone(d.quote);
+    d.quote.lines = plan.kept.slice();
+    var removed = await applyQuoteChange(d, prev, { part: "line", index: 0, key: "remove" });
+    if (!removed) {
+      toast("The lost sale was created, but the line is still on this quote.", "bad");
+      render();
+      openDeal(created.id);
+      return;
+    }
+    await addActivity({ deal_id: d.id, company_id: d.company_id, kind: "note", note: CRMLostLine.noteForSource(plan, created.quote.number), by: meName() });
+    await addActivity({ deal_id: created.id, company_id: created.company_id, kind: "note", note: CRMLostLine.createdNote(plan.sourceNumber, plan.reason), by: meName() });
+    render();
+    openDeal(created.id);
+    toast("Moved to a lost sale.");
   }
   async function markLost(id) {
     var d = dealById(id);
@@ -2980,8 +3004,30 @@
     if (btn) { btn.textContent = "Sign out"; btn.dataset.act = "signout"; }
   }
 
+  function tabbables(root) {
+    if (!root || !root.querySelectorAll) return [];
+    var nodes = root.querySelectorAll("a[href], button:not([disabled]), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled])");
+    var out = [];
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.closest && el.closest("[hidden]")) continue;
+      out.push(el);
+    }
+    return out;
+  }
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { if ($("#modal").classList.contains("open")) closeModal(); else closeDrawer(); }
+    if (e.key === "Escape") { if ($("#modal").classList.contains("open")) closeModal(); else closeDrawer(); return; }
+    if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey || !window.CRMFormFocus) return;
+    var modalOpen = $("#modal") && $("#modal").classList.contains("open");
+    var drawer = $("#drawer");
+    var drawerOpen = !!(drawer && drawer.classList.contains("open"));
+    if (!modalOpen && !drawerOpen) return;
+    var root = modalOpen ? $("#mbox") : drawer;
+    var items = tabbables(root);
+    if (!items.length) { e.preventDefault(); return; }
+    var next = CRMFormFocus.focusStep(items.length, items.indexOf(document.activeElement), e.shiftKey);
+    e.preventDefault();
+    items[next].focus();
   });
   $("#modal").addEventListener("click", function (e) { if (e.target.id === "modal") closeModal(); });
   $("#who").addEventListener("change", function () { paintWho(); });

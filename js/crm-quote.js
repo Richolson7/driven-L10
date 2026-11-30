@@ -92,7 +92,8 @@
     if (change.index === 0 && change.key === "vendor_id" && change.value != null && change.value !== "") patch.vendor_id = change.value;
     if (change.index === 0 && change.key === "cost" && change.value != null && change.value !== "") patch.vendor_price_per_unit = change.value;
     if (change.index === 0 && change.key === "freight") patch.freight = change.value;
-    if (change.index === 0 && (change.key === "rep" || change.key === "sales_rep")) patch.sales_rep = change.value || "";
+    /* Any line's rep updates the deal. Commission reads the deal rep first. */
+    if (change.key === "rep" || change.key === "sales_rep") patch.sales_rep = change.value || "";
     if (change.index === 0 && change.key === "product_id") {
       patch.description = describe(quote) || "";
       patch.price_per_unit = quote.lines[0].price;
@@ -102,6 +103,26 @@
 
   /* When the deal header is blank and line 0 still has a cost or vendor,
      copy those onto the header. Never replace a header value with a blank. */
+  /* Keep a rep already stored on the quote. A blank quote can show the deal's rep. */
+  function quoteRepOnLoad(dealRep, quoteRep) {
+    if (quoteRep != null && String(quoteRep).trim() !== "") return String(quoteRep);
+    return dealRep || "";
+  }
+  /* Two quote sources. A House value does not replace a real name. */
+  function keepQuoteRep(primary, backup) {
+    var a = primary != null ? String(primary).trim() : "";
+    var b = backup != null ? String(backup).trim() : "";
+    if (a && a.toLowerCase() !== "house") return a;
+    if (b && b.toLowerCase() !== "house") return b;
+    return a || b || "";
+  }
+  /* A new quote uses the deal's rep when that deal already has one.
+     Otherwise it uses the signed-in person. The company owner is not a fallback. */
+  function defaultQuoteRep(dealRep, signedIn) {
+    if (dealRep != null && String(dealRep).trim() !== "") return String(dealRep);
+    return signedIn || "";
+  }
+
   function headerBackfill(quote, deal) {
     var patch = {};
     var line = quote && quote.lines && quote.lines[0];
@@ -257,6 +278,9 @@
     splitLines: splitLines,
     describe: describe,
     dealPatch: dealPatch,
+    quoteRepOnLoad: quoteRepOnLoad,
+    keepQuoteRep: keepQuoteRep,
+    defaultQuoteRep: defaultQuoteRep,
     headerBackfill: headerBackfill,
     docHtml: docHtml,
     download: download
