@@ -78,6 +78,7 @@
   var DATE_KEYS = { quote_sent_date: 1, est_ship_date: 1, est_delivery_date: 1, invoice_sent_date: 1, paid_date: 1 };
   var NUM_KEYS = { price_per_unit: 1, quantity: 1, vendor_price_per_unit: 1, vendor_quantity: 1, freight: 1, ship_to_id: 1, vendor_id: 1, company_id: 1 };
 
+  var editingContactId = null;
   var S = { theme: "dark", view: "pipeline", calcReturn: "", meId: null, authEmail: "", authLocked: false, entered: false, stages: [], team: [], rules: [], fields: [], companies: [], contacts: [], shipTos: [], deals: [], tasks: [], activity: [], stepRows: [], targets: [], outreach: [], products: [], messages: [], sequenceNote: "", targetsNote: "", quotesNote: "", linesNote: "", productsNote: "", messagesNote: "", feedback: "" };
   function rememberCalcReturn(fromView) {
     if (!fromView || fromView === "calculator") return;
@@ -211,13 +212,14 @@
     return bag;
   }
   function blankQuote(d) {
-    var ct = S.contacts.find(function (x) { return x.company_id === d.company_id; });
+    var ct = d && d.contact_id ? S.contacts.find(function (x) { return x.id === +d.contact_id && x.company_id === d.company_id; }) : null;
+    if (!ct) ct = S.contacts.find(function (x) { return x.company_id === d.company_id; });
     return {
       id: null, db: false, number: "Q-" + TODAY.slice(0, 4) + "-" + String(d.id).padStart(4, "0"),
       company_id: d.company_id, ship_to_id: d.ship_to_id || null, contact_id: ct ? ct.id : null,
-      rep: d.sales_rep || (co(d.company_id) || {}).owner || "", date: TODAY, valid: 30, status: "draft",
+      rep: Q.defaultQuoteRep(d.sales_rep, meName()), date: TODAY, valid: 30, status: "draft",
       sent_date: d.quote_sent_date || null, po: d.customer_po_number || "", freight: d.freight, terms: Q.TERMS,
-      lines: [{ desc: d.description && d.description !== "New quote" ? d.description : "", qty: d.quantity, unit: "each", vendor_id: d.vendor_id, cost: d.vendor_price_per_unit, price: d.price_per_unit, freight: d.freight, category: "", invoice_number: "", line_date: d.won_at || d.stage_changed_at || TODAY, product_id: null, sales_rep: d.sales_rep || "" }]
+      lines: [{ desc: d.description && d.description !== "New quote" ? d.description : "", qty: d.quantity, unit: "each", vendor_id: d.vendor_id, cost: d.vendor_price_per_unit, price: d.price_per_unit, freight: d.freight, category: "", invoice_number: "", line_date: d.won_at || d.stage_changed_at || TODAY, product_id: null, sales_rep: Q.defaultQuoteRep(d.sales_rep, meName()) }]
     };
   }
   function mapDeal(row) {
@@ -232,7 +234,7 @@
       freight: row.freight, invoice_sent_date: day(row.invoice_sent_date), paid_date: day(row.paid_date), notes: row.notes || "",
       vendor_po_number: row.vendor_po_number || "", bill_url: row.bill_url || "",
       custom: userCustom(c), status: c._status || "open", won_at: c._won_at || null, lost_reason: c._lost_reason || "",
-      order_lines: c._order_lines || [], quote: c._quote || null
+      order_lines: c._order_lines || [], quote: c._quote || null, contact_id: c._contact_id || null
     };
     if (d.quote && d.quote.lines && d.quote.lines[0]) {
       var line = d.quote.lines[0];
@@ -241,7 +243,7 @@
       if (line.freight == null || line.freight === "") line.freight = d.freight;
       d.quote.freight = line.freight;
       d.quote.sent_date = d.quote_sent_date;
-      d.quote.rep = d.sales_rep || d.quote.rep;
+      d.quote.rep = Q.quoteRepOnLoad(d.sales_rep, d.quote.rep);
       d.quote.company_id = d.company_id;
       d.quote.ship_to_id = d.ship_to_id;
       d.quote.po = d.customer_po_number || d.quote.po || "";
@@ -256,6 +258,7 @@
     bag._lost_reason = d.lost_reason || "";
     bag._order_lines = d.order_lines || [];
     bag._quote = d.quote || null;
+    if (d.contact_id) bag._contact_id = d.contact_id;
     return bag;
   }
   function mapTask(row) {
@@ -344,9 +347,10 @@
       var d = dealById(h.deal_id);
       if (!d) return;
       var lines = d.quote && d.quote.lines && d.quote.lines.length ? d.quote.lines : [{ desc: d.description || "", qty: d.quantity, unit: "each", vendor_id: d.vendor_id, cost: d.vendor_price_per_unit, price: d.price_per_unit, freight: d.freight }];
+      var jsonRep = d.quote && d.quote.rep;
       d.quote = {
         id: h.id, db: true, number: h.number, company_id: h.company_id, ship_to_id: h.ship_to_id, contact_id: h.contact_id,
-        rep: h.rep || "", date: day(h.quote_date), valid: h.valid_days || 30, status: h.status || "draft", sent_date: day(h.sent_date),
+        rep: Q.keepQuoteRep(h.rep, jsonRep), date: day(h.quote_date), valid: h.valid_days || 30, status: h.status || "draft", sent_date: day(h.sent_date),
         po: h.customer_po || "", freight: h.freight, terms: h.terms || Q.TERMS, lines: lines
       };
     });
@@ -984,6 +988,29 @@
     h += "<p>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick it. The quote total, margin, and deal value count required lines and included optional lines. Print and the PDF list the rest as optional add-ons with their prices. There is no customer page for the buyer to tick these. When they choose, tick Included. That saves the total and writes Customer selected options on the deal. A won deal copies only the included lines onto the order. Optional lines they left off stay on the quote.</p>";
     h += "<p style='margin:8px 0 0'><a class='ghost' href='docs/optional-line-items.html' style='text-decoration:none'>Open the guide</a></p></div></div></div>";
     if (window.CRMMessages) h += CRMMessages.trainingHtml();
+    h += deletingTraining();
+    h += "<div class='sect' style='margin-top:28px'><h2>Editing a contact</h2><div class='panel' style='padding:14px'><ol class='crm-steps'>";
+    h += "<li><b>Open the company.</b> Search Companies and open the company that person belongs to.</li>";
+    h += "<li><b>Click Edit.</b> Edit sits next to Remove. Role, name, email, and phone fill in.</li>";
+    h += "<li><b>Save or cancel.</b> Save writes the contact. Cancel leaves it unchanged. Remove still deletes it.</li>";
+    h += "</ol></div></div>";
+    h += "<div class='sect' id='training-add-customer-from-deal' style='margin-top:28px'><h2>Adding a new customer from a new deal</h2><p class='lead'>You can add the customer without leaving the New deal form.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
+    h += "<li><b>Open New deal.</b> On the Pipeline, click New deal.</li>";
+    h += "<li><b>Choose + Add new customer</b> at the bottom of the Customer list. The description and sales rep you already typed stay put.</li>";
+    h += "<li><b>Company name is required.</b> City, state, and phone are optional. A primary contact name, email, and phone are optional. If you type a contact email or phone, add the contact's name.</li>";
+    h += "<li><b>Save customer.</b> The new company is selected on this deal. If you added a contact, that contact is selected too. Then click Create deal.</li>";
+    h += "<li><b>Same name.</b> If a company with that name is already in the CRM, ignoring capitals, the form asks you to use that customer. It does not add a second record.</li>";
+    h += "</ol></div></div>";
+    h += "<div class='sect' id='training-tab-enter' style='margin-top:28px'><h2>Tab and Enter in forms</h2><p class='lead'>The cursor stays in the field you are editing.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
+    h += "<li><b>Save does not kick you out.</b> Deal, quote, and company fields save when you leave them. The panel rebuilds, then the cursor, what you typed, the selection, and the scroll position come back.</li>";
+    h += "<li><b>Tab stays inside.</b> Tab and Shift+Tab move through the open panel or dialog and wrap at the ends. They do not land on the page behind it.</li>";
+    h += "<li><b>New deal starts on Customer.</b> The Customer field is focused when New deal opens.</li>";
+    h += "</ol><p style='margin:8px 0 0'><a class='ghost' href='docs/tab-and-enter-in-forms.md' style='text-decoration:none'>Open the guide</a></p></div></div>";
+    h += "<div class='sect' id='training-move-to-lost' style='margin-top:28px'><h2>Move a quote line to a lost sale</h2><p class='lead'>One line can leave the quote without a new pipeline stage.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
+    h += "<li><b>Open the quote.</b> Each line has Move to Lost Sale, including a quote with only one line.</li>";
+    h += "<li><b>Confirm.</b> That line leaves this quote. A new deal is created for the same company, rep, and contact, and its quote holds only that line.</li>";
+    h += "<li><b>It is already lost.</b> The new deal uses the existing lost status. The lost reason is Removed from Q- and this quote number. Both deals get a note. The stage list does not change.</li>";
+    h += "</ol></div></div>";
     var topics = window.CRMPortalOrders ? CRMPortalOrders.trainingTopics() : [];
     if (topics.length) {
       h += "<div class='sect' style='margin-top:28px'><h2>Portal and the tab bar</h2><div class='grid2'>";
@@ -994,6 +1021,16 @@
       h += "</div></div>";
     }
     $("#view").innerHTML = h;
+  }
+
+  function deletingTraining() {
+    var h = "<div class='sect' style='margin-top:28px'><h2>Deleting test quotes and deals</h2><div class='panel' style='padding:14px'><ol class='crm-steps'>";
+    h += "<li><b>Delete a test deal.</b> Open the deal and choose Delete deal. On the Pipeline, Show lost adds Delete on each lost row. That button does not open the deal. Clicking the rest of the row still does.</li>";
+    h += "<li><b>Confirm it.</b> The prompt says the deal, quote, lines, follow-ups, and history are removed and cannot be undone. Cancel leaves it. Delete removes it. The company keeps a note with the description, value, and who deleted it.</li>";
+    h += "<li><b>Delete a quote only.</b> In the quote editor, Delete quote removes that quote and its lines. The deal stays.</li>";
+    h += "<li><b>What stays.</b> A deal is kept when it is linked to QuickBooks, has an invoice, a payment, or an uninvoiced flag, or when it is in Shipped, Delivered, Invoice Sent, or Paid. Working on quote, Quote sent, lost, Customer PO, and Driven PO can be deleted when none of those apply.</li>";
+    h += "</ol><p style='margin:8px 0 0'><button class='ghost' type='button' data-act='go-view' data-view='pipeline'>Open the pipeline</button></p></div></div>";
+    return h;
   }
 
   var TOUR = [
@@ -1088,7 +1125,7 @@
     h += "</div></div>";
     if (F.showLost) {
       var lost = S.deals.filter(function (d) { return d.status === "lost" && match(d); }).slice().sort(cmpDeal);
-      h += "<div class='sect' style='margin-top:18px'><h2>Lost deals</h2><div class='panel tablewrap'><table><thead><tr><th>Deal</th><th>Company</th><th>Value</th><th>Stage</th><th>Reason</th></tr></thead><tbody>" + (lost.length ? lost.map(function (d) { return "<tr class='click' data-open-deal='" + d.id + "'><td>" + esc(d.description) + "</td><td>" + esc((co(d.company_id) || {}).name || "") + "</td><td>" + money(val(d)) + "</td><td>" + esc(stageName(d.stage)) + "</td><td>" + esc(d.lost_reason) + "</td></tr>"; }).join("") : "<tr><td colspan='5' class='empty'>No lost deals.</td></tr>") + "</tbody></table></div></div>";
+      h += "<div class='sect' style='margin-top:18px'><h2>Lost deals</h2><div class='panel tablewrap'><table><thead><tr><th>Deal</th><th>Company</th><th>Value</th><th>Stage</th><th>Reason</th><th></th></tr></thead><tbody>" + (lost.length ? lost.map(lostDealRow).join("") : "<tr><td colspan='6' class='empty'>No lost deals.</td></tr>") + "</tbody></table></div></div>";
     }
     $("#view").innerHTML = h;
     updatePrefsNote();
@@ -1105,6 +1142,9 @@
       vPipeline();
     });
     wireDrag();
+  }
+  function lostDealRow(d) {
+    return "<tr class='click' data-open-deal='" + d.id + "'><td>" + esc(d.description) + "</td><td>" + esc((co(d.company_id) || {}).name || "") + "</td><td>" + money(val(d)) + "</td><td>" + esc(stageName(d.stage)) + "</td><td>" + esc(d.lost_reason) + "</td><td><button type='button' class='danger' data-act='delete-deal' data-id='" + d.id + "'>Delete</button></td></tr>";
   }
   function cardHtml(d) {
     var c = co(d.company_id) || {};
@@ -1156,7 +1196,7 @@
     h += notesHtml(d.company_id, d.id);
     var act = S.activity.filter(function (a) { return a.deal_id === d.id && a.kind !== "draft"; });
     h += "<fieldset><legend>History</legend><ul class='log'>" + (act.length ? act.map(function (a) { return "<li>" + shortDate(a.at) + " · " + esc(a.note) + "</li>"; }).join("") : "<li>Created.</li>") + "</ul>" + messageList(d.id, null) + "</fieldset></div>";
-    h += "<div class='dfoot'>" + (si < S.stages.length - 1 && d.status !== "lost" ? "<button class='primary' data-act='move' data-id='" + d.id + "' data-to='" + S.stages[si + 1].key + "'>Move to " + esc(S.stages[si + 1].name) + "</button>" : "") + (d.status === "lost" ? "<button class='ghost' data-act='reopen' data-id='" + d.id + "'>Reopen deal</button>" : (!isWon(d) ? "<button class='danger' data-act='lose' data-id='" + d.id + "'>Mark lost</button>" : "")) + "<div class='spacer'></div><button class='ghost' data-act='open-company' data-id='" + (d.company_id || "") + "'>Open company</button></div>";
+    h += "<div class='dfoot'>" + (si < S.stages.length - 1 && d.status !== "lost" ? "<button class='primary' data-act='move' data-id='" + d.id + "' data-to='" + S.stages[si + 1].key + "'>Move to " + esc(S.stages[si + 1].name) + "</button>" : "") + (d.status === "lost" ? "<button class='ghost' data-act='reopen' data-id='" + d.id + "'>Reopen deal</button>" : (!isWon(d) ? "<button class='danger' data-act='lose' data-id='" + d.id + "'>Mark lost</button>" : "")) + "<button class='danger' data-act='delete-deal' data-id='" + d.id + "'>Delete deal</button><div class='spacer'></div><button class='ghost' data-act='open-company' data-id='" + (d.company_id || "") + "'>Open company</button></div>";
     openDrawer(h, true);
     $("#drawer").dataset.deal = d.id;
     $("#drawer").dataset.quote = "";
@@ -1169,7 +1209,7 @@
       return "<select " + attr + "><option value=''>Choose…</option>" + list.map(function (o) { return "<option value='" + o.id + "'" + (+v === o.id ? " selected" : "") + ">" + esc(lab(o)) + "</option>"; }).join("") + "</select>";
     }
     var h = "<fieldset><legend>Products</legend>";
-    h += "<p class='log'>Each color or product is its own line. Pick a catalog product, or type a name and a QuickBooks item id when it is not in the catalog. Line sell, cost, and margin are calculated. A blank unit cost stays blank and is not saved as $0. Freight is added once, and per-line freight counts only on lines in the total. Tick Optional on a line the buyer can leave off. Included starts unchecked. The deal total counts required lines and included optional lines. The customer quote does not include cost or margin.</p>";
+    h += "<p class='log'>Each color or product is its own line. Pick a catalog product, or type a name and a QuickBooks item id when it is not in the catalog. Line sell, cost, and margin are calculated. A blank unit cost stays blank and is not saved as $0. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). Freight is added once, and per-line freight counts only on lines in the total. Tick Optional on a line the buyer can leave off. Included starts unchecked. The deal total counts required lines and included optional lines. The customer quote does not include cost or margin. Move to Lost Sale takes that one line off the quote and creates a lost deal for the same company, rep, and contact. The new deal holds only that line. The lost reason names this quote. Both deals get a note. No new pipeline stage is added.</p>";
     if (S.productsNote && !S.products.length) h += "<p class='log'>" + esc(S.productsNote) + "</p>";
     h += "<div class='tablewrap'><table class='qlines'><thead><tr><th>Catalog</th><th>Product or QuickBooks item</th><th>QB item id</th><th>Qty</th><th>Unit</th><th>Vendor</th><th>Unit cost</th><th>Unit sell</th><th>Line sell</th><th>Line cost</th><th>Margin</th><th>Options</th><th></th></tr></thead><tbody>";
     h += lines.map(function (l, i) {
@@ -1178,7 +1218,7 @@
       }).join("") + "</select>";
       var fig = CRMLines.lineFigures(l);
       var marginText = fig.margin == null || CRMLines.num(l.price) == null ? "—" : (money(fig.margin) + (fig.marginPct == null ? "" : " · " + pct(fig.marginPct)));
-      return "<tr" + lineRowClass(l) + "><td>" + catalog + "</td><td><input data-dl='" + i + ":desc' list='qbItemNames' value='" + esc(l.desc || "") + "' placeholder='Colored pallet, blue' aria-label='Product'></td><td><input data-dl='" + i + ":qb_item_id' value='" + esc(l.qb_item_id || "") + "' placeholder='Item id' aria-label='QuickBooks item id'></td><td class='n'><input type='number' step='any' data-dl='" + i + ":qty' value='" + esc(l.qty == null ? "" : l.qty) + "' aria-label='Quantity'></td><td class='s'><select data-dl='" + i + ":unit'>" + Q.UNITS.map(function (u) { return "<option" + ((l.unit || "each") === u ? " selected" : "") + ">" + u + "</option>"; }).join("") + "</select></td><td>" + sel("data-dl='" + i + ":vendor_id'", vend, l.vendor_id || d.vendor_id, function (o) { return o.name; }) + "</td><td class='n'><input type='number' step='any' data-dl='" + i + ":cost' value='" + esc(l.cost == null ? "" : l.cost) + "' aria-label='Unit cost'></td><td class='n'><input type='number' step='any' data-dl='" + i + ":price' value='" + esc(l.price == null ? "" : l.price) + "' aria-label='Unit sell'></td><td class='calc'>" + sellWithFlag(l, fig, money) + "</td><td class='calc'>" + (CRMLines.num(l.qty) == null || fig.cost == null ? "—" : money(fig.cost)) + "</td><td class='calc'>" + marginText + "</td>" + optionControls("dl", i, l) + "<td>" + (lines.length > 1 ? "<button class='linkbtn' data-act='q-del-line' data-id='" + d.id + "' data-i='" + i + "'>Remove</button>" : "") + "</td></tr>";
+      return "<tr" + lineRowClass(l) + "><td>" + catalog + "</td><td><input data-dl='" + i + ":desc' list='qbItemNames' value='" + esc(l.desc || "") + "' placeholder='Colored pallet, blue' aria-label='Product'></td><td><input data-dl='" + i + ":qb_item_id' value='" + esc(l.qb_item_id || "") + "' placeholder='Item id' aria-label='QuickBooks item id'></td><td class='n'><input type='number' step='any' data-dl='" + i + ":qty' value='" + esc(l.qty == null ? "" : l.qty) + "' aria-label='Quantity'></td><td class='s'><select data-dl='" + i + ":unit'>" + Q.UNITS.map(function (u) { return "<option" + ((l.unit || "each") === u ? " selected" : "") + ">" + u + "</option>"; }).join("") + "</select></td><td>" + sel("data-dl='" + i + ":vendor_id'", vend, l.vendor_id || d.vendor_id, function (o) { return o.name; }) + "</td><td class='n'><input type='number' step='any' data-dl='" + i + ":cost' value='" + esc(l.cost == null ? "" : l.cost) + "' placeholder='" + esc(CRMLines.costPlaceholder(l)) + "' aria-label='Unit cost'></td><td class='n'><input type='number' step='any' data-dl='" + i + ":price' value='" + esc(l.price == null ? "" : l.price) + "' aria-label='Unit sell'></td><td class='calc'>" + sellWithFlag(l, fig, money) + "</td><td class='calc'>" + (CRMLines.num(l.qty) == null || fig.cost == null ? "—" : money(fig.cost)) + "</td><td class='calc'>" + marginText + "</td>" + optionControls("dl", i, l) + "<td>" + (lines.length > 1 ? "<button class='linkbtn' data-act='q-del-line' data-id='" + d.id + "' data-i='" + i + "'>Remove</button> " : "") + "<button type='button' class='linkbtn' data-act='q-lose-line' data-id='" + d.id + "' data-i='" + i + "'>Move to Lost Sale</button></td></tr>";
     }).join("");
     h += "</tbody><tfoot><tr><td colspan='8'>Deal total" + (math.freight ? " · freight " + money(math.freight) : "") + "</td><td class='calc'>" + money(math.value) + "</td><td class='calc'>" + (math.cost == null ? "—" : money(math.cost)) + "</td><td class='calc'>" + (math.marginPct == null ? "—" : money(math.grossMargin) + " · " + pct(math.marginPct)) + "</td><td></td><td></td></tr></tfoot></table></div>";
     h += optionalAddonHtml(math, money);
@@ -1258,7 +1298,13 @@
     h += (c.ready_for_qb ? "<span class='chip active'>Ready for QuickBooks</span> " : "") + (c.qb_id ? "<span class='chip active'>Marked in QuickBooks (" + esc(c.qb_id) + ")</span>" : "<button class='ghost' data-act='qb-mark' data-id='" + c.id + "'>Mark ready / set up in QuickBooks</button>");
     h += "<p class='log'>Checklist ticks save on this company. QuickBooks itself is not updated.</p></fieldset>";
     h += "<fieldset><legend>Ship-to addresses</legend><ul class='mini'>" + (ships.length ? ships.map(function (s) { return "<li><b>" + esc(s.label) + "</b> · " + esc(s.address) + " <button class='linkbtn' data-act='del-ship' data-id='" + s.id + "'>Remove</button></li>"; }).join("") : "<li class='log'>None yet.</li>") + "</ul><div class='addrow' style='grid-template-columns:1fr 2fr auto'><input id='nsLabel' placeholder='Label'><input id='nsAddr' placeholder='Full address'><button class='ghost' data-act='add-ship' data-id='" + c.id + "'>Add</button></div></fieldset>";
-    h += "<fieldset><legend>Contacts</legend><ul class='mini'>" + (cons.length ? cons.map(function (x) { return "<li><b>" + esc(x.name) + "</b> · " + esc(x.role) + "<br><span class='log'>" + esc(x.email) + (x.phone ? " · " + esc(x.phone) : "") + "</span> <label class='switch' style='display:inline-flex'><input type='checkbox' data-textok='" + x.id + "'" + (c.textOk[x.id] ? " checked" : "") + "> OK to text</label> <button class='linkbtn' data-act='del-contact' data-id='" + x.id + "'>Remove</button></li>"; }).join("") : "<li class='log'>No contacts yet.</li>") + "</ul><div class='addrow'><input id='ncRole' placeholder='Role'><input id='ncName' placeholder='Name'><input id='ncEmail' placeholder='Email'><input id='ncPhone' placeholder='Phone'><button class='ghost' data-act='add-contact' data-id='" + c.id + "'>Add</button></div></fieldset>";
+    var editing = S.contacts.find(function (x) { return x.id === editingContactId && x.company_id === c.id; }) || null;
+    h += "<fieldset><legend>Contacts</legend><ul class='mini'>" + (cons.length ? cons.map(function (x) { return "<li><b>" + esc(x.name) + "</b> · " + esc(x.role) + "<br><span class='log'>" + esc(x.email) + (x.phone ? " · " + esc(x.phone) : "") + "</span> <label class='switch' style='display:inline-flex'><input type='checkbox' data-textok='" + x.id + "'" + (c.textOk[x.id] ? " checked" : "") + "> OK to text</label> <button class='linkbtn' data-act='edit-contact' data-id='" + x.id + "'>Edit</button> <button class='linkbtn' data-act='del-contact' data-id='" + x.id + "'>Remove</button></li>"; }).join("") : "<li class='log'>No contacts yet.</li>") + "</ul>";
+    if (editing) {
+      h += "<div class='addrow' style='grid-template-columns:repeat(4,1fr) auto auto'><input id='ncRole' placeholder='Role' value='" + esc(editing.role) + "'><input id='ncName' placeholder='Name' value='" + esc(editing.name) + "'><input id='ncEmail' placeholder='Email' value='" + esc(editing.email) + "'><input id='ncPhone' placeholder='Phone' value='" + esc(editing.phone) + "'><button class='primary' data-act='save-contact' data-id='" + editing.id + "'>Save</button><button class='ghost' data-act='cancel-edit-contact' data-id='" + c.id + "'>Cancel</button></div></fieldset>";
+    } else {
+      h += "<div class='addrow'><input id='ncRole' placeholder='Role'><input id='ncName' placeholder='Name'><input id='ncEmail' placeholder='Email'><input id='ncPhone' placeholder='Phone'><button class='ghost' data-act='add-contact' data-id='" + c.id + "'>Add</button></div></fieldset>";
+    }
     if (c.kind !== "vendor") {
       var sqs = sequences();
       var ens = c.enrollments || [];
@@ -1640,10 +1686,10 @@
       q.lines.map(function (l, i) {
         var catalog = quoteCatalogPicker(d, i, l);
         var fig = CRMLines.lineFigures(l);
-        return "<tr" + lineRowClass(l) + "><td>" + catalog + "</td><td><input data-ql='" + i + ":desc' value='" + esc(l.desc || "") + "' aria-label='Product'></td><td><select data-ql='" + i + ":category'><option value=''>Choose…</option>" + categoryOptions(l.category) + "</select></td><td><input data-ql='" + i + ":invoice_number' value='" + esc(l.invoice_number || "") + "' aria-label='Invoice number'></td><td class='n'><input type='number' step='any' data-ql='" + i + ":qty' value='" + esc(l.qty == null ? "" : l.qty) + "' aria-label='Quantity'></td><td class='s'><select data-ql='" + i + ":unit'>" + Q.UNITS.map(function (u) { return "<option" + (l.unit === u ? " selected" : "") + ">" + u + "</option>"; }).join("") + "</select></td><td>" + sel("data-ql='" + i + ":vendor_id'", vend, l.vendor_id, function (o) { return o.name; }) + "</td><td class='n'><input type='number' step='any' data-ql='" + i + ":cost' value='" + esc(l.cost == null ? "" : l.cost) + "' aria-label='Vendor cost'></td><td class='n'><input type='number' step='any' data-ql='" + i + ":price' value='" + esc(l.price == null ? "" : l.price) + "' aria-label='Sell price'></td><td class='calc'>" + sellWithFlag(l, fig, Orders.money) + "</td><td class='calc'>" + (fig.marginPct == null ? "—" : pct(fig.marginPct)) + "</td>" + optionControls("ql", i, l) + "<td>" + (q.lines.length > 1 ? "<button class='linkbtn' data-act='q-del-line' data-id='" + d.id + "' data-i='" + i + "'>Remove</button>" : "") + "</td></tr>";
-      }).join("") + "</tbody><tfoot><tr><td colspan='9'>Quote total" + (math.freight ? " · freight " + Orders.money(math.freight) : "") + "</td><td class='calc'>" + Orders.money(math.value) + "</td><td class='calc'>" + (math.marginPct == null ? "—" : pct(math.marginPct)) + "</td><td></td><td></td></tr></tfoot></table></div>" + optionalAddonHtml(math, Orders.money) + "<button class='ghost' data-act='q-add-line' data-id='" + d.id + "'>Add line</button> <button class='ghost' data-act='usual-order' data-id='" + d.id + "'>Use usual order</button><p class='log'>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick Included. Required lines and included optional lines make the quote total, margin, and deal value. Print and the PDF list the other optional lines with their prices. There is no customer page for the buyer to tick these; record their choice with Included. The first line still fills the deal's unit price, quantity, and vendor so older screens keep a product on the deal. Vendor cost and margin stay off the customer PDF. The catalog lists QuickBooks SKU and Description. Search matches the SKU, the product or service name, and the description. Click a row to fill this line. Type a description when it is not in the catalog.</p></fieldset>";
+        return "<tr" + lineRowClass(l) + "><td>" + catalog + "</td><td><input data-ql='" + i + ":desc' value='" + esc(l.desc || "") + "' aria-label='Product'></td><td><select data-ql='" + i + ":category'><option value=''>Choose…</option>" + categoryOptions(l.category) + "</select></td><td><input data-ql='" + i + ":invoice_number' value='" + esc(l.invoice_number || "") + "' aria-label='Invoice number'></td><td class='n'><input type='number' step='any' data-ql='" + i + ":qty' value='" + esc(l.qty == null ? "" : l.qty) + "' aria-label='Quantity'></td><td class='s'><select data-ql='" + i + ":unit'>" + Q.UNITS.map(function (u) { return "<option" + (l.unit === u ? " selected" : "") + ">" + u + "</option>"; }).join("") + "</select></td><td>" + sel("data-ql='" + i + ":vendor_id'", vend, l.vendor_id, function (o) { return o.name; }) + "</td><td class='n'><input type='number' step='any' data-ql='" + i + ":cost' value='" + esc(l.cost == null ? "" : l.cost) + "' placeholder='" + esc(CRMLines.costPlaceholder(l)) + "' aria-label='Vendor cost'></td><td class='n'><input type='number' step='any' data-ql='" + i + ":price' value='" + esc(l.price == null ? "" : l.price) + "' aria-label='Sell price'></td><td class='calc'>" + sellWithFlag(l, fig, Orders.money) + "</td><td class='calc'>" + (fig.marginPct == null ? "—" : pct(fig.marginPct)) + "</td>" + optionControls("ql", i, l) + "<td>" + (q.lines.length > 1 ? "<button class='linkbtn' data-act='q-del-line' data-id='" + d.id + "' data-i='" + i + "'>Remove</button> " : "") + "<button type='button' class='linkbtn' data-act='q-lose-line' data-id='" + d.id + "' data-i='" + i + "'>Move to Lost Sale</button></td></tr>";
+      }).join("") + "</tbody><tfoot><tr><td colspan='9'>Quote total" + (math.freight ? " · freight " + Orders.money(math.freight) : "") + "</td><td class='calc'>" + Orders.money(math.value) + "</td><td class='calc'>" + (math.marginPct == null ? "—" : pct(math.marginPct)) + "</td><td></td><td></td></tr></tfoot></table></div>" + optionalAddonHtml(math, Orders.money) + "<button class='ghost' data-act='q-add-line' data-id='" + d.id + "'>Add line</button> <button class='ghost' data-act='usual-order' data-id='" + d.id + "'>Use usual order</button><p class='log'>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick Included. Required lines and included optional lines make the quote total, margin, and deal value. Print and the PDF list the other optional lines with their prices. There is no customer page for the buyer to tick these; record their choice with Included. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). Move to Lost Sale takes that one line off this quote and creates a lost deal for the same company, rep, and contact. The new deal holds only that line. The lost reason is Removed from this quote number. Both deals get a note. No new pipeline stage is added. The first line still fills the deal's unit price, quantity, and vendor so older screens keep a product on the deal. Vendor cost and margin stay off the customer PDF. The catalog lists QuickBooks SKU and Description. Search matches the SKU, the product or service name, and the description. Click a row to fill this line. Type a description when it is not in the catalog. Tab and Enter stay in this form. The cursor, what you typed, and the scroll position come back after each save.</p></fieldset>";
     h += "<fieldset><legend>Terms on the quote</legend><div class='f'><textarea data-q='terms'>" + esc(q.terms || "") + "</textarea></div></fieldset></div>";
-    h += "<div class='dfoot'><button class='primary' data-act='q-download' data-id='" + d.id + "'>Download PDF</button><button class='ghost' data-act='q-print' data-id='" + d.id + "'>Print</button><button class='ghost' data-open-deal='" + d.id + "'>Open deal</button></div>";
+    h += "<div class='dfoot'><button class='primary' data-act='q-download' data-id='" + d.id + "'>Download PDF</button><button class='ghost' data-act='q-print' data-id='" + d.id + "'>Print</button><button class='ghost' data-open-deal='" + d.id + "'>Open deal</button><button class='danger' data-act='delete-quote' data-id='" + d.id + "'>Delete quote</button></div>";
     openDrawer(h, true);
     $("#drawer").dataset.quote = d.id;
     $("#drawer").dataset.deal = "";
@@ -1651,11 +1697,13 @@
 
   function openDrawer(html, wide) {
     var dr = $("#drawer");
+    var place = window.CRMFormFocus && dr.classList.contains("open") ? CRMFormFocus.capture(dr, document.activeElement) : null;
     dr.classList.toggle("wide", !!wide);
     dr.innerHTML = html;
     dr.classList.add("open");
     dr.setAttribute("aria-hidden", "false");
     $("#scrim").classList.add("open");
+    if (place) CRMFormFocus.restore(dr, place);
   }
   function closeDrawer() {
     var dr = $("#drawer");
@@ -1729,7 +1777,7 @@
       }
       if (key !== "vendor_id" && !line.vendor_id && d.vendor_id) line.vendor_id = d.vendor_id;
       if (key === "freight" && idx === 0) d.quote.freight = line.freight;
-      if (key === "sales_rep" && idx === 0) d.quote.rep = line.sales_rep || "";
+      if (key === "sales_rep") d.quote.rep = line.sales_rep || "";
       if ((key === "optional" || key === "included") && isWon(d)) snapshotOrder(d, true);
       change = { part: "line", index: idx, key: key, value: line[key] };
     } else {
@@ -1759,11 +1807,39 @@
     paintLines(d);
     if (!ok) return;
   }
+  /* Saving a quote line replaces the drawer markup. That used to drop the
+     scroll position and the field being edited, so the quote jumped to the
+     top. Remember both, then put them back on the new markup. */
+  function quoteEditorPlace() {
+    var dr = $("#drawer");
+    if (!dr || !window.CRMFormFocus) return null;
+    return CRMFormFocus.capture(dr, document.activeElement);
+  }
+  function restoreQuoteEditorPlace(place) {
+    var dr = $("#drawer");
+    if (!place || !dr || !window.CRMFormFocus) return;
+    CRMFormFocus.restore(dr, place);
+    if (window.requestAnimationFrame) {
+      requestAnimationFrame(function () {
+        var body = dr.querySelector(".dbody");
+        if (body) {
+          body.scrollTop = place.top || 0;
+          body.scrollLeft = place.left || 0;
+        }
+        var wraps = dr.querySelectorAll(".tablewrap");
+        var tables = place.tables || [];
+        for (var i = 0; i < tables.length; i++) if (wraps[i]) wraps[i].scrollLeft = tables[i];
+      });
+    }
+  }
   function paintLines(d) {
     var dr = $("#drawer");
     if (!dr.classList.contains("open")) return;
+    var place = quoteEditorPlace();
     if (dr.dataset.quote === String(d.id)) openQuote(d.id);
     else if (dr.dataset.deal === String(d.id)) openDeal(d.id);
+    else return;
+    restoreQuoteEditorPlace(place);
   }
   function quoteForPdf(d) {
     if (d.quote && d.quote.lines && d.quote.lines.length) return d.quote;
@@ -1847,6 +1923,9 @@
     if (act === "gate-save") { gateSave(+id, a.dataset.to); return; }
     if (act === "new-deal") { newDealModal(a.dataset.company || ""); return; }
     if (act === "nd-ok") { createDealFromModal(); return; }
+    if (act === "nd-new-ok") { saveNewCustomerFromDeal(); return; }
+    if (act === "nd-new-cancel") { cancelNewCustomerOnDeal(); return; }
+    if (act === "nd-use") { selectDealCustomer(+a.dataset.id, ""); return; }
     if (act === "new-company") { openModal("<h2>New company</h2><div class='fields'><div class='f wide'><label>Company name</label><input id='ncoName'></div><div class='f'><label>Type</label><select id='ncoKind'><option value='prospect'>Prospect</option><option value='customer'>Customer</option><option value='vendor'>Vendor</option></select></div><div class='f'><label>Owner</label><select id='ncoOwner'>" + reps().map(function (r) { return "<option>" + esc(r) + "</option>"; }).join("") + "</select></div></div><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='primary' data-act='nco-ok'>Add company</button></div>"); return; }
     if (act === "nco-ok") { createCompanyFromModal(); return; }
     if (act === "new-quote") { ensureQuote(a.dataset.deal ? +a.dataset.deal : null, a.dataset.company ? +a.dataset.company : null); return; }
@@ -1896,14 +1975,23 @@
     if (act === "import-products") { importProducts(); return; }
     if (act === "q-add-line") { addQuoteLine(+id); return; }
     if (act === "q-del-line") { delQuoteLine(+id, +a.dataset.i); return; }
+    if (act === "q-lose-line") { askMoveLineToLost(+id, +a.dataset.i); return; }
+    if (act === "q-lose-line-ok") { moveLineToLost(+id, +a.dataset.i); return; }
     if (act === "lose") { openModal("<h2>Mark this deal lost?</h2><div class='f'><label>Why?</label><input id='lostWhy'></div><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='danger' data-act='lose-ok' data-id='" + id + "'>Mark lost</button></div>"); return; }
     if (act === "lose-ok") { markLost(+id); return; }
     if (act === "reopen") { reopenDeal(+id); return; }
+    if (act === "delete-deal") { askDeleteDeal(+id); return; }
+    if (act === "delete-deal-ok") { deleteDeal(+id); return; }
+    if (act === "delete-quote") { askDeleteQuote(+id); return; }
+    if (act === "delete-quote-ok") { deleteQuoteOnly(+id); return; }
     if (act === "toggle-task") { toggleTask(+id, a.checked); return; }
     if (act === "add-task") { addTaskFromForm(); return; }
     if (act === "add-ship") { addShip(+id); return; }
     if (act === "del-ship") { delShip(+id); return; }
     if (act === "add-contact") { addContact(+id); return; }
+    if (act === "edit-contact") { startEditContact(+id); return; }
+    if (act === "save-contact") { saveContact(+id); return; }
+    if (act === "cancel-edit-contact") { cancelEditContact(+id); return; }
     if (act === "del-contact") { delContact(+id); return; }
     if (act === "log-contact") { quickLog("touch", +id); return; }
     if (act === "quick-log") { quickLog(a.dataset.kind || "touch", id ? +id : null); return; }
@@ -1963,15 +2051,139 @@
     closeModal();
     if (await commitMove(d, toKey)) { render(); openDeal(d.id); }
   }
+  function dealCustomers() {
+    return S.companies.filter(function (c) { return c.kind !== "vendor"; });
+  }
+  function sameCompanyName(a, b) {
+    return String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+  }
+  function dealCustomerOptions(selected) {
+    return "<option value=''>Choose…</option>" + dealCustomers().map(function (c) {
+      return "<option value='" + c.id + "'" + (+selected === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>";
+    }).join("") + "<option value='__new__'>+ Add new customer</option>";
+  }
+  function dealContactOptions(companyId, selected) {
+    var cons = S.contacts.filter(function (x) { return x.company_id === +companyId; });
+    return "<option value=''>Choose…</option>" + cons.map(function (x) {
+      return "<option value='" + x.id + "'" + (+selected === x.id ? " selected" : "") + ">" + esc(x.name) + "</option>";
+    }).join("");
+  }
+  function fillDealContacts(companyId, contactId) {
+    var sel = $("#ndCt");
+    if (!sel) return;
+    sel.innerHTML = dealContactOptions(companyId, contactId);
+  }
+  function selectDealCustomer(companyId, contactId) {
+    var sel = $("#ndCo");
+    if (!sel) return;
+    sel.innerHTML = dealCustomerOptions(companyId);
+    sel.value = companyId ? String(companyId) : "";
+    fillDealContacts(companyId, contactId || "");
+    var box = $("#ndNew");
+    if (box) box.hidden = true;
+    var dup = $("#ndDup");
+    if (dup) { dup.hidden = true; dup.innerHTML = ""; }
+  }
+  function showCustomerDuplicate(matches) {
+    var box = $("#ndDup");
+    if (!box) return;
+    box.hidden = false;
+    box.innerHTML = "<p class='log'>" + esc(matches[0].name) + " is already in the CRM. Use that customer instead of adding another.</p>" + matches.map(function (c) {
+      return "<button type='button' class='ghost' data-act='nd-use' data-id='" + c.id + "'>Use " + esc(c.name) + "</button>";
+    }).join(" ");
+  }
+  function newCustomerFormHtml() {
+    return "<div id='ndNew' class='f wide' hidden><div class='fields'>" +
+      "<div class='f wide'><label>Company name</label><input id='nnName' autocomplete='off'></div>" +
+      "<div class='f'><label>City</label><input id='nnCity' autocomplete='off'></div>" +
+      "<div class='f'><label>State</label><input id='nnState' autocomplete='off'></div>" +
+      "<div class='f'><label>Phone</label><input id='nnPhone' autocomplete='off'></div>" +
+      "<div class='f wide'><label>Primary contact</label><input id='nnCName' placeholder='Name' autocomplete='off'></div>" +
+      "<div class='f'><label>Contact email</label><input id='nnCEmail' autocomplete='off'></div>" +
+      "<div class='f'><label>Contact phone</label><input id='nnCPhone' autocomplete='off'></div>" +
+      "</div><div id='ndDup' hidden></div><div class='mactions'><button type='button' class='ghost' data-act='nd-new-cancel'>Cancel</button><button type='button' class='primary' data-act='nd-new-ok'>Save customer</button></div></div>";
+  }
   function newDealModal(pre) {
-    openModal("<h2>New deal</h2><div class='fields'><div class='f wide'><label>Customer</label><select id='ndCo'><option value=''>Choose…</option>" + customersByName().map(function (c) { return "<option value='" + c.id + "'" + (+pre === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select></div><div class='f wide'><label>Brief description</label><input id='ndDesc'></div><div class='f'><label>Sales rep</label><select id='ndRep'>" + reps().map(function (r) { return "<option>" + esc(r) + "</option>"; }).join("") + "</select></div></div><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='primary' data-act='nd-ok'>Create deal</button></div>");
+    openModal("<h2>New deal</h2><div class='fields'><div class='f wide'><label>Customer</label><select id='ndCo'>" + dealCustomerOptions(pre) + "</select></div>" + newCustomerFormHtml() + "<div class='f wide'><label>Contact</label><select id='ndCt'>" + dealContactOptions(pre, "") + "</select></div><div class='f wide'><label>Brief description</label><input id='ndDesc'></div><div class='f'><label>Sales rep</label><select id='ndRep'>" + reps().map(function (r) { return "<option>" + esc(r) + "</option>"; }).join("") + "</select></div></div><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='primary' data-act='nd-ok'>Create deal</button></div>");
+    var coSel = $("#ndCo");
+    if (!coSel) return;
+    if (coSel.focus) coSel.focus();
+    coSel.addEventListener("change", function () {
+      if (coSel.value === "__new__") {
+        var box = $("#ndNew");
+        if (box) box.hidden = false;
+        var name = $("#nnName");
+        if (name) name.focus();
+        return;
+      }
+      var box2 = $("#ndNew");
+      if (box2) box2.hidden = true;
+      var dup = $("#ndDup");
+      if (dup) { dup.hidden = true; dup.innerHTML = ""; }
+      fillDealContacts(coSel.value, "");
+    });
+  }
+  function cancelNewCustomerOnDeal() {
+    var sel = $("#ndCo");
+    if (sel && sel.value === "__new__") sel.value = "";
+    var box = $("#ndNew");
+    if (box) box.hidden = true;
+    var dup = $("#ndDup");
+    if (dup) { dup.hidden = true; dup.innerHTML = ""; }
+    fillDealContacts(sel ? sel.value : "", "");
+  }
+  var ndNewBusy = false;
+  async function saveNewCustomerFromDeal() {
+    if (ndNewBusy) return;
+    var nameEl = $("#nnName");
+    var n = nameEl ? nameEl.value.trim() : "";
+    if (!n) { toast("Add a company name."); if (nameEl) nameEl.focus(); return; }
+    var cName = ($("#nnCName") && $("#nnCName").value || "").trim();
+    var cEmail = ($("#nnCEmail") && $("#nnCEmail").value || "").trim();
+    var cPhone = ($("#nnCPhone") && $("#nnCPhone").value || "").trim();
+    if ((cEmail || cPhone) && !cName) { toast("Add the contact's name, or clear the contact email and phone."); return; }
+    var dupes = S.companies.filter(function (c) { return sameCompanyName(c.name, n); });
+    var pickable = dupes.filter(function (c) { return c.kind !== "vendor"; });
+    if (pickable.length) { showCustomerDuplicate(pickable); return; }
+    if (dupes.length) { toast(n + " is already a vendor. Use a different company name."); return; }
+    var city = ($("#nnCity") && $("#nnCity").value || "").trim();
+    var state = ($("#nnState") && $("#nnState").value || "").trim();
+    var phone = ($("#nnPhone") && $("#nnPhone").value || "").trim();
+    var place = [city, state].filter(Boolean).join(", ");
+    var owner = $("#ndRep") ? $("#ndRep").value : meName();
+    var row = { name: n, kind: "customer", list: "active", owner: owner || null, custom: phone ? { phone: phone } : {} };
+    if (place) row.billing_address = place;
+    ndNewBusy = true;
+    try {
+      var saved = await CRMDB.insert("crm_companies", row, "company");
+      if (!saved) return;
+      var c = mapCompany(saved);
+      S.companies.push(c);
+      var contactId = null;
+      if (cName) {
+        var ct = await CRMDB.insert("crm_contacts", { company_id: c.id, role: null, name: cName, email: cEmail || null, phone: cPhone || null }, "contact");
+        if (ct) {
+          S.contacts.push({ id: ct.id, company_id: c.id, role: ct.role || "", name: ct.name, email: ct.email || "", phone: ct.phone || "" });
+          contactId = ct.id;
+        }
+      }
+      selectDealCustomer(c.id, contactId);
+      toast("Customer added.");
+    } finally {
+      ndNewBusy = false;
+    }
   }
   async function createDealFromModal() {
-    var cid = +$("#ndCo").value;
+    var raw = $("#ndCo").value;
+    if (raw === "__new__") { toast("Save the new customer, or pick one."); return; }
+    var cid = +raw;
     var desc = $("#ndDesc").value.trim();
     if (!cid || !desc) { toast("Pick a customer and add a description."); return; }
+    var contactId = $("#ndCt") && $("#ndCt").value ? +$("#ndCt").value : null;
     var ship = S.shipTos.find(function (s) { return s.company_id === cid; });
-    var row = { company_id: cid, ship_to_id: ship ? ship.id : null, description: desc, stage: "working_on_quote", sales_rep: $("#ndRep").value, custom: { _status: "open", _won_at: null, _lost_reason: "", _order_lines: [], _quote: null } };
+    var custom = { _status: "open", _won_at: null, _lost_reason: "", _order_lines: [], _quote: null };
+    if (contactId) custom._contact_id = contactId;
+    var row = { company_id: cid, ship_to_id: ship ? ship.id : null, description: desc, stage: "working_on_quote", sales_rep: $("#ndRep").value, custom: custom };
     var saved = await CRMDB.insert("crm_deals", row, "deal");
     if (!saved) return;
     var d = mapDeal(saved);
@@ -2001,7 +2213,7 @@
     var d = dealId ? dealById(dealId) : null;
     if (!d) {
       var ship = S.shipTos.find(function (s) { return s.company_id === companyId; });
-      var saved = await CRMDB.insert("crm_deals", { company_id: companyId, ship_to_id: ship ? ship.id : null, description: "New quote", stage: "working_on_quote", sales_rep: (co(companyId) || {}).owner || meName(), custom: { _status: "open", _order_lines: [], _quote: null } }, "deal");
+      var saved = await CRMDB.insert("crm_deals", { company_id: companyId, ship_to_id: ship ? ship.id : null, description: "New quote", stage: "working_on_quote", sales_rep: meName(), custom: { _status: "open", _order_lines: [], _quote: null } }, "deal");
       if (!saved) return;
       d = mapDeal(saved);
       S.deals.push(d);
@@ -2034,6 +2246,60 @@
     var ok = await applyQuoteChange(d, prev, { part: "line", index: 0, key: "remove" });
     if (ok) paintLines(d);
   }
+  function askMoveLineToLost(id, index) {
+    var d = dealById(id);
+    if (!d || !window.CRMLostLine) return;
+    var plan = CRMLostLine.plan(d, index);
+    if (plan.error) { toast(plan.error); return; }
+    openModal("<h2>Move this line to a lost sale?</h2><p>" + esc(plan.confirm) + "</p><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='danger' data-act='q-lose-line-ok' data-id='" + id + "' data-i='" + index + "'>Move to Lost Sale</button></div>");
+  }
+  async function moveLineToLost(id, index) {
+    var d = dealById(id);
+    if (!d || !window.CRMLostLine) return;
+    var plan = CRMLostLine.plan(d, index);
+    if (plan.error) { toast(plan.error); return; }
+    closeModal();
+    var custom = { _status: "lost", _won_at: null, _lost_reason: plan.reason, _order_lines: [], _quote: null };
+    if (plan.contact_id) custom._contact_id = plan.contact_id;
+    var row = { company_id: plan.company_id, ship_to_id: plan.ship_to_id, description: plan.description, stage: plan.stage, sales_rep: plan.rep, custom: custom };
+    var moved = plan.moved;
+    if (moved.price != null && moved.price !== "") row.price_per_unit = moved.price;
+    if (moved.qty != null && moved.qty !== "") { row.quantity = moved.qty; row.vendor_quantity = moved.qty; }
+    if (moved.vendor_id != null && moved.vendor_id !== "") row.vendor_id = moved.vendor_id;
+    if (moved.cost != null && moved.cost !== "") row.vendor_price_per_unit = moved.cost;
+    if (moved.freight != null && moved.freight !== "") row.freight = moved.freight;
+    var saved = await CRMDB.insert("crm_deals", row, "deal");
+    if (!saved) return;
+    var created = mapDeal(saved);
+    created.quote = {
+      id: null, db: false, number: "Q-" + TODAY.slice(0, 4) + "-" + String(created.id).padStart(4, "0"),
+      company_id: plan.company_id, ship_to_id: plan.ship_to_id, contact_id: plan.contact_id,
+      rep: plan.rep, date: TODAY, valid: 30, status: "draft", sent_date: null, po: "",
+      freight: moved.freight, terms: Q.TERMS, lines: [moved]
+    };
+    S.deals.push(created);
+    var quoted = await saveQuoteDoc(created);
+    if (!quoted) {
+      S.deals = S.deals.filter(function (x) { return x.id !== created.id; });
+      await CRMDB.remove("crm_deals", created.id, "deal");
+      toast("The line stayed on this quote. The lost sale was not created.", "bad");
+      return;
+    }
+    var prev = clone(d.quote);
+    d.quote.lines = plan.kept.slice();
+    var removed = await applyQuoteChange(d, prev, { part: "line", index: 0, key: "remove" });
+    if (!removed) {
+      toast("The lost sale was created, but the line is still on this quote.", "bad");
+      render();
+      openDeal(created.id);
+      return;
+    }
+    await addActivity({ deal_id: d.id, company_id: d.company_id, kind: "note", note: CRMLostLine.noteForSource(plan, created.quote.number), by: meName() });
+    await addActivity({ deal_id: created.id, company_id: created.company_id, kind: "note", note: CRMLostLine.createdNote(plan.sourceNumber, plan.reason), by: meName() });
+    render();
+    openDeal(created.id);
+    toast("Moved to a lost sale.");
+  }
   async function markLost(id) {
     var d = dealById(id);
     d.status = "lost";
@@ -2054,6 +2320,140 @@
     if (!ok) return;
     render();
     openDeal(id);
+  }
+  var deleting = false;
+  function askDeleteDeal(id) {
+    var d = dealById(id);
+    if (!d) return;
+    openModal("<h2>Delete this deal?</h2><p>Delete this deal and its quote permanently? This also removes its tasks, activity, quote and lines. This can't be undone.</p><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='danger' data-act='delete-deal-ok' data-id='" + d.id + "'>Delete</button></div>");
+  }
+  function askDeleteQuote(id) {
+    var d = dealById(id);
+    if (!d) return;
+    openModal("<h2>Delete this quote?</h2><p>Delete this quote permanently? The deal stays. This removes the quote and its lines. This can't be undone.</p><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='danger' data-act='delete-quote-ok' data-id='" + d.id + "'>Delete</button></div>");
+  }
+  async function commissionRole() {
+    var email = (S.authEmail || "").trim();
+    if (!email) return { role: "", error: "Sign in before deleting." };
+    var acc = await CRMDB.db.from("crm_commission_access").select("email,role,active").ilike("email", email.replace(/[%_]/g, ""));
+    if (acc.error) return { role: "", error: "Could not check who can see invoices. " + CRMDB.explain(acc.error) };
+    var mine = (acc.data || []).filter(function (a) {
+      return String(a.email || "").toLowerCase() === email.toLowerCase() && a.active !== false;
+    })[0];
+    return { role: mine ? mine.role : "" };
+  }
+  async function rowsFor(table, column, id) {
+    var res = await CRMDB.db.from(table).select("id").eq(column, id).limit(1);
+    if (res.error) return { error: res.error };
+    return { n: (res.data || []).length };
+  }
+  async function deleteBlock(d) {
+    if (!window.CRMDelete) return "Delete checks did not load. Reload the page.";
+    var fresh = await CRMDB.db.from("crm_deals").select("id,stage,qbo_doc_id,qbo_doc_type,qbo_customer_id,qbo_synced_at").eq("id", d.id).limit(1);
+    if (fresh.error) return "Could not re-check this deal. " + CRMDB.explain(fresh.error);
+    var row = (fresh.data || [])[0];
+    if (!row) return "This deal is already gone.";
+    var role = await commissionRole();
+    if (role.error) return role.error + " Nothing was deleted.";
+    if (role.role !== "full") return "This was not deleted. QuickBooks invoices and uninvoiced flags are only visible to a full commission user, so this account cannot confirm the deal is safe to remove.";
+    var invoices = await rowsFor("crm_qb_invoices", "deal_id", d.id);
+    if (invoices.error) return "Could not check QuickBooks invoices. " + CRMDB.explain(invoices.error) + " Nothing was deleted.";
+    var payments = await rowsFor("crm_order_payments", "deal_id", d.id);
+    if (payments.error) return "Could not check payments. " + CRMDB.explain(payments.error) + " Nothing was deleted.";
+    var flags = await rowsFor("crm_uninvoiced_flags", "deal_id", d.id);
+    if (flags.error) return "Could not check uninvoiced flags. " + CRMDB.explain(flags.error) + " Nothing was deleted.";
+    var lines = await CRMDB.db.from("crm_deal_lines").select("id,qb_invoice_id").eq("deal_id", d.id);
+    if (lines.error) return "Could not check product lines. " + CRMDB.explain(lines.error) + " Nothing was deleted.";
+    var lineInvoices = (lines.data || []).filter(function (l) { return l.qb_invoice_id != null && String(l.qb_invoice_id).trim() !== ""; }).length;
+    var why = CRMDelete.reasons({
+      stage: row.stage,
+      stageName: stageName(row.stage),
+      stages: S.stages,
+      qbo: row,
+      invoiceCount: invoices.n,
+      paymentCount: payments.n,
+      flagCount: flags.n,
+      lineInvoiceCount: lineInvoices
+    });
+    if (why.length) return "This was not deleted. " + why.join(" ");
+    return { ok: true, stage: row.stage };
+  }
+  function forgetDeal(id) {
+    S.deals = S.deals.filter(function (x) { return x.id !== id; });
+    S.tasks = S.tasks.filter(function (x) { return x.deal_id !== id; });
+    S.activity = S.activity.filter(function (x) { return x.deal_id !== id; });
+    S.messages = (S.messages || []).filter(function (x) { return x.deal_id !== id; });
+  }
+  async function deleteDeal(id) {
+    if (deleting) return;
+    var d = dealById(id);
+    if (!d) return;
+    deleting = true;
+    closeModal();
+    try {
+      var block = await deleteBlock(d);
+      if (!block || block.ok !== true) { toast(typeof block === "string" ? block : "This was not deleted.", "bad"); return; }
+      var desc = d.description || "Untitled deal";
+      var worth = money(val(d));
+      var companyId = d.company_id;
+      var who = meName();
+      var q = CRMDB.db.from("crm_deals").delete().eq("id", d.id);
+      if (block.stage) q = q.eq("stage", block.stage);
+      var res = await q.select("id");
+      if (res.error) { toast("Could not delete this deal. " + CRMDB.explain(res.error), "bad"); return; }
+      if (!res.data || !res.data.length) { toast("This deal was not deleted. Its stage changed, or the database kept the row.", "bad"); return; }
+      forgetDeal(d.id);
+      closeDrawer();
+      if (companyId) await addActivity({ company_id: companyId, deal_id: null, kind: "note", note: "Deleted deal: " + desc + " (" + worth + ") by " + who, by: who });
+      render();
+      toast("Deleted.");
+    } finally {
+      deleting = false;
+    }
+  }
+  async function deleteQuoteOnly(id) {
+    if (deleting) return;
+    var d = dealById(id);
+    if (!d) return;
+    deleting = true;
+    closeModal();
+    try {
+      var block = await deleteBlock(d);
+      if (!block || block.ok !== true) { toast(typeof block === "string" ? block : "This was not deleted.", "bad"); return; }
+      var quote = d.quote;
+      var label = (quote && quote.number) || d.description || "Quote";
+      var worth = money(val(d));
+      var who = meName();
+      if (quotesApi) {
+        var headers = await CRMDB.db.from("crm_quotes").select("id").eq("deal_id", d.id);
+        if (headers.error) { toast("Could not check the quote. " + CRMDB.explain(headers.error) + " Nothing was deleted.", "bad"); return; }
+        for (var i = 0; i < (headers.data || []).length; i++) {
+          var gone = await CRMDB.db.from("crm_quotes").delete().eq("id", headers.data[i].id).eq("deal_id", d.id).select("id");
+          if (gone.error || !gone.data || !gone.data.length) {
+            toast("Could not delete the quote. " + (gone.error ? CRMDB.explain(gone.error) : "No quote row was removed.") + " The deal was kept.", "bad");
+            return;
+          }
+        }
+      }
+      if (linesApi) {
+        var lines = await CRMDB.db.from("crm_deal_lines").select("id").eq("deal_id", d.id);
+        if (lines.error) { toast("Could not check product lines. " + CRMDB.explain(lines.error) + " The deal was kept.", "bad"); return; }
+        for (var n = 0; n < (lines.data || []).length; n++) {
+          var lineGone = await CRMDB.remove("crm_deal_lines", lines.data[n].id, "order line");
+          if (!lineGone) return;
+        }
+      }
+      var prevQuote = d.quote;
+      d.quote = null;
+      var saved = await saveDealCustom(d);
+      if (!saved) { d.quote = prevQuote; return; }
+      await addActivity({ deal_id: d.id, company_id: d.company_id, kind: "note", note: "Deleted quote: " + label + " (" + worth + ") by " + who + ". The deal was kept.", by: who });
+      render();
+      openDeal(d.id);
+      toast("Deleted.");
+    } finally {
+      deleting = false;
+    }
   }
   async function toggleTask(id, done) {
     var t = S.tasks.find(function (x) { return x.id === id; });
@@ -2092,12 +2492,39 @@
     var saved = await CRMDB.insert("crm_contacts", { company_id: companyId, role: $("#ncRole").value.trim() || null, name: name, email: $("#ncEmail").value.trim() || null, phone: $("#ncPhone").value.trim() || null }, "contact");
     if (!saved) return;
     S.contacts.push({ id: saved.id, company_id: companyId, role: saved.role || "", name: saved.name, email: saved.email || "", phone: saved.phone || "" });
+    editingContactId = null;
     openCompany(companyId);
+  }
+  function startEditContact(id) {
+    var x = S.contacts.find(function (y) { return y.id === id; });
+    if (!x) { toast("That contact is not loaded. Reload the CRM and try again.", "bad"); return; }
+    editingContactId = id;
+    openCompany(x.company_id);
+  }
+  function cancelEditContact(companyId) {
+    editingContactId = null;
+    openCompany(companyId);
+  }
+  async function saveContact(id) {
+    var x = S.contacts.find(function (y) { return y.id === id; });
+    if (!x) { toast("That contact is not loaded.", "bad"); return; }
+    var name = $("#ncName").value.trim();
+    if (!name) { toast("Add a name."); return; }
+    var patch = { role: $("#ncRole").value.trim() || null, name: name, email: $("#ncEmail").value.trim() || null, phone: $("#ncPhone").value.trim() || null };
+    var saved = await CRMDB.update("crm_contacts", id, patch, "contact");
+    if (!saved) return;
+    x.role = saved.role || "";
+    x.name = saved.name;
+    x.email = saved.email || "";
+    x.phone = saved.phone || "";
+    editingContactId = null;
+    openCompany(x.company_id);
   }
   async function delContact(id) {
     var x = S.contacts.find(function (y) { return y.id === id; });
     var gone = await CRMDB.remove("crm_contacts", id, "contact");
     if (!gone) return;
+    if (editingContactId === id) editingContactId = null;
     S.contacts = S.contacts.filter(function (y) { return y.id !== id; });
     if (x) openCompany(x.company_id);
   }
@@ -2577,8 +3004,30 @@
     if (btn) { btn.textContent = "Sign out"; btn.dataset.act = "signout"; }
   }
 
+  function tabbables(root) {
+    if (!root || !root.querySelectorAll) return [];
+    var nodes = root.querySelectorAll("a[href], button:not([disabled]), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled])");
+    var out = [];
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.closest && el.closest("[hidden]")) continue;
+      out.push(el);
+    }
+    return out;
+  }
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { if ($("#modal").classList.contains("open")) closeModal(); else closeDrawer(); }
+    if (e.key === "Escape") { if ($("#modal").classList.contains("open")) closeModal(); else closeDrawer(); return; }
+    if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey || !window.CRMFormFocus) return;
+    var modalOpen = $("#modal") && $("#modal").classList.contains("open");
+    var drawer = $("#drawer");
+    var drawerOpen = !!(drawer && drawer.classList.contains("open"));
+    if (!modalOpen && !drawerOpen) return;
+    var root = modalOpen ? $("#mbox") : drawer;
+    var items = tabbables(root);
+    if (!items.length) { e.preventDefault(); return; }
+    var next = CRMFormFocus.focusStep(items.length, items.indexOf(document.activeElement), e.shiftKey);
+    e.preventDefault();
+    items[next].focus();
   });
   $("#modal").addEventListener("click", function (e) { if (e.target.id === "modal") closeModal(); });
   $("#who").addEventListener("change", function () { paintWho(); });
