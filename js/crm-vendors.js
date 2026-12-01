@@ -355,7 +355,7 @@
     V.quotes = p[7] || [];
     V.scores = p[8] || [];
     V.team = p[9] || [];
-    V.vcos = p[10] || [];
+    V.vcos = (p[10] || []).filter(function (c) { return !c.archived_at; });
     V.rfqs = p[11] || [];
     V.rfqv = (p[12] || []).map(function (r) { return hideMoney(r, ["unit_cost", "freight"]); });
     V.types = p[13] || [];

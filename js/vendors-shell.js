@@ -67,8 +67,11 @@
   CRMDB.onError(function (text) { toast(text, "bad"); });
 
   async function loadCompanies() {
-    var res = await CRMDB.db.from("crm_companies").select("id,name,kind,custom,owner,last_contact_at,notes").order("name");
-    companies = res.error ? [] : (res.data || []);
+    var cols = "id,name,kind,custom,owner,last_contact_at,notes";
+    var res = await CRMDB.db.from("crm_companies").select(cols + ",archived_at").order("name");
+    if (res.error) res = await CRMDB.db.from("crm_companies").select(cols).order("name");
+    companies = res.error ? [] : (res.data || []).filter(function (c) { return !c.archived_at; });
+    companies.sort(function (a, b) { return String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base", numeric: true }); });
   }
   async function loadMe(session) {
     email = (session.user && session.user.email) || "";
@@ -87,6 +90,7 @@
     await loadCompanies();
     if (window.CRMSupply) await CRMSupply.load();
     if (window.CRMVendors) await CRMVendors.load();
+    document.documentElement.classList.add("crm-has-session");
     $("authGate").hidden = true;
     $("shell").hidden = false;
     if (window.CRMVendors) CRMVendors.render();
@@ -126,12 +130,14 @@
       place: "vendor portal",
       onSession: function (session) { enter(session); },
       onSignedOut: function () {
+        document.documentElement.classList.remove("crm-has-session");
         $("shell").hidden = true;
         $("authGate").hidden = false;
         closeDrawer();
         closeModal();
       },
       onRecovery: function () {
+        document.documentElement.classList.remove("crm-has-session");
         $("shell").hidden = true;
         $("authGate").hidden = false;
       }

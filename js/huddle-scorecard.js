@@ -25,7 +25,21 @@
     { key: "net_profit", label: "Net profit", unit: "money", sub: "This week" },
     { key: "cash_on_hand", label: "Cash on hand", unit: "money", sub: "Amber" },
     { key: "ar_days", label: "A/R days outstanding", unit: "number" },
+    { key: "ap_days", label: "A/P days outstanding", unit: "number" },
     { key: "labor_pct_sales", label: "Labor % of sales", unit: "percent" }
+  ];
+  var FINANCE_FIELDS = [
+    { key: "revenue_weekly", label: "Revenue", unit: "money", sub: "This week" },
+    { key: "gross_margin", label: "Gross margin", unit: "percent", sub: "This week" },
+    { key: "net_profit", label: "Net profit", unit: "money", sub: "This week" },
+    { key: "cash_on_hand", label: "Cash on hand", unit: "money", sub: "This week" },
+    { key: "ap_days", label: "A/P days outstanding", unit: "number", sub: "n/a" },
+    { key: "labor_pct_sales", label: "Labor % of sales", unit: "percent", sub: "n/a" }
+  ];
+  var SERVICE_OPS = [
+    { key: "fulfillment_time", label: "Order fulfillment", unit: "number", sub: "days" },
+    { key: "on_time_delivery", label: "On time delivery", unit: "percent", sub: "This week" },
+    { key: "vendor_performance", label: "Vendor performance", unit: "percent", sub: "This week" }
   ];
 
   function pad(n) { return String(n).padStart(2, "0"); }
@@ -108,6 +122,12 @@
     if (n == null || n === "" || isNaN(+n)) return "—";
     var sign = +n < 0 ? "-" : "";
     return sign + "$" + Math.abs(Math.round(+n)).toLocaleString("en-US");
+  }
+  function formatByUnit(n, unit) {
+    if (n == null || n === "" || isNaN(+n)) return "—";
+    if (unit === "money") return formatMoney(n);
+    if (unit === "percent") return formatNum(n) + "%";
+    return formatNum(n);
   }
   function weekValue(weekData, key) {
     if (!weekData || !Object.prototype.hasOwnProperty.call(weekData, key + "_w4")) return null;
@@ -226,6 +246,22 @@
       },
       command: command
     };
+  }
+  function tile(label, value, sub, tone) {
+    var cls = tone === "hit" || tone === "miss" ? " " + tone : "";
+    return "<article class='tile" + cls + "'><small>" + esc(label) + "</small><b>" + esc(value) + "</b><span>" + esc(sub) + "</span></article>";
+  }
+  function sourcedTile(label, value, unit, sub) {
+    if (value == null || value === "" || isNaN(+value)) return tile(label, "—", "n/a", "");
+    return tile(label, formatByUnit(value, unit), sub, "");
+  }
+  function countTile(label, cell, sub, asMoney) {
+    if (!cell || cell.actual == null || cell.actual === "" || isNaN(+cell.actual)) return tile(label, "—", "n/a", "");
+    var shown = asMoney ? formatMoney(cell.actual) : formatNum(cell.actual);
+    return tile(label, shown, sub, cell.tone);
+  }
+  function letter(ch) {
+    return "<span class='letter'>" + esc(ch) + "</span>";
   }
   function loadFig(title, count, noneLogged) {
     var tone = count.tone === "hit" || count.tone === "miss" ? count.tone : "";
@@ -434,27 +470,67 @@
     var text = "Loads: " + loads.join(" · ") + "  |  Calls: " + calls.join(" · ");
     return "<tr class='patrick-week'><td colspan='" + span + "' title='" + esc(hint) + "'><span class='tally'>" + esc(text) + "</span><small class='hint'>" + esc(hint) + "</small></td></tr>";
   }
+  function serviceTiles(snapshot) {
+    var html = "";
+    if (!snapshot) {
+      html += tile("Quotes won", "—", "n/a", "");
+      html += tile("Sales landed", "—", "n/a", "");
+    } else {
+      var winsW = snapshot.ownership && snapshot.ownership.wins && snapshot.ownership.wins.week;
+      var salesY = snapshot.ownership && snapshot.ownership.sales_landed && snapshot.ownership.sales_landed.yesterday;
+      var winSub = "Week";
+      if (winsW && winsW.goal != null) winSub += " · goal " + formatNum(winsW.goal);
+      var salesSub = "Yesterday";
+      if (salesY && salesY.goal != null) salesSub += " · goal " + formatMoney(salesY.goal);
+      html += countTile("Quotes won", winsW, winSub, false);
+      html += countTile("Sales landed", salesY, salesSub, true);
+    }
+    SERVICE_OPS.forEach(function (field) {
+      if (!snapshot) html += tile(field.label, "—", "n/a", "");
+      else html += sourcedTile(field.label, snapshot.ops[field.key], field.unit, field.sub);
+    });
+    var ar = snapshot && snapshot.command ? snapshot.command.ar_days : null;
+    html += sourcedTile("A/R days outstanding", ar, "number", ar == null ? "n/a" : "This week");
+    return html;
+  }
+  function financeTiles(snapshot) {
+    var html = "";
+    FINANCE_FIELDS.forEach(function (field) {
+      var value = snapshot && snapshot.command ? snapshot.command[field.key] : null;
+      html += sourcedTile(field.label, value, field.unit, value == null ? "n/a" : field.sub);
+    });
+    return html;
+  }
   function sectionHtml(view) {
     var snapshot = view && view.snapshot;
     var note = view && view.note || "";
-    var html = "<section class='scorecard' id='huddleLoads' aria-label='Loads per day'>";
-    html += "<div class='loads-hero'><p class='kicker'>Loads per day</p>";
-    html += "<p class='fine'>In-house truck. Goal is 2 deliveries a day. Patrick owns this number.</p>";
+    var html = "<section class='scoreboard' id='huddleScorecard' aria-label='Scoreboard'>";
+    html += "<h2>Scoreboard</h2>";
     if (snapshot) {
-      var weekWord = snapshot.lastWeek ? "Last week" : "Week to date";
-      html += "<p class='frozen'>Frozen at 10:00 AM CT · " + esc(pretty(snapshot.huddleDay)) + " · " + esc(weekWord) + " " + esc(pretty(snapshot.weekStart)) + " – " + esc(pretty(snapshot.weekEnd)) + "</p>";
+      html += "<p class='frozen'>Snapshot at 10:00 AM CT · " + esc(pretty(snapshot.huddleDay)) + "</p>";
     } else {
       html += "<p class='frozen'>Snapshot at 10:00 AM CT · " + esc(pretty(view && view.huddleDay)) + " · not captured</p>";
     }
     if (note) html += "<p class='fine'>" + esc(note) + "</p>";
+    html += "<h3 id='customer-service'>" + letter("A") + "Customer service</h3><div class='tile-grid'>";
+    html += serviceTiles(snapshot);
+    html += "</div>";
+    if (!view || view.showFinancial !== false) {
+      html += "<h3 id='financial-snapshot'>" + letter("B") + "Financial snapshot</h3><div class='tile-grid'>";
+      html += financeTiles(snapshot);
+      html += "</div>";
+    }
+    html += "<h3 id='logistics'>" + letter("C") + "Logistics</h3>";
+    html += "<div class='loads-hero'><div><p class='kicker'>Logistics: in-house loads delivered</p>";
+    html += "<p class='fine'>In-house truck · Goal 2/day</p></div>";
     html += "<div class='loads-figs'>";
     if (!snapshot) html += blankLoads();
     else {
       var loads = snapshot.loads;
-      html += loadFig("Team · yesterday", loads.yesterday, loads.noneLogged && loads.yesterday.actual === 0);
-      html += loadFig(snapshot.lastWeek ? "Team · last week" : "Team · week to date", loads.week, loads.noneLogged && loads.week.actual === 0);
+      html += loadFig("Yesterday", loads.yesterday, loads.noneLogged && loads.yesterday.actual === 0);
+      html += loadFig("Week", loads.week, loads.noneLogged && loads.week.actual === 0);
     }
-    html += "</div>";
+    html += "</div></div>";
     if (snapshot && snapshot.loads.people.length) {
       html += "<div class='load-people'>";
       snapshot.loads.people.forEach(function (person) {
@@ -466,8 +542,12 @@
       html += "<p class='fine'>Team total. No driver is stored on the deliveries, so there is no per-person split.</p>";
     }
     if (snapshot && snapshot.loads.capped) html += "<p class='fine'>The deal list hit 2,000 rows, so some deliveries may be missing from this snapshot.</p>";
-    if (snapshot) html += "<p class='fine'>Loads come from CRM orders at Customer PO or later, using the delivery date, or the ship date when delivery is blank. Refresh reloads the snapshot. It does not recompute these numbers.</p>";
-    html += "</div></section>";
+    if (snapshot) {
+      html += "<p class='fine'>Loads are in-house truck deliveries from CRM orders at Customer PO or later, using the delivery date, or the ship date when delivery is blank. Quotes won and sales landed are the huddle team totals from this same 10:00 AM snapshot. A/R days uses the weekly scorecard when that value is saved. Order fulfillment, on time delivery, and vendor performance have no scorecard field yet, so they stay n/a.";
+      if (!view || view.showFinancial !== false) html += " The financial snapshot uses the weekly scorecard for revenue, gross margin, net profit, and cash on hand. A/P days and labor percent of sales have no field yet.";
+      html += " Refresh reloads the snapshot. It does not recompute these tiles.</p>";
+    }
+    html += "<div id='huddleSalesSlot'></div></section>";
     return html;
   }
 
@@ -476,6 +556,7 @@
     CAPTURE_MINUTES: CAPTURE_MINUTES,
     OPS_FIELDS: OPS_FIELDS,
     COMMAND_FIELDS: COMMAND_FIELDS,
+    FINANCE_FIELDS: FINANCE_FIELDS,
     chicagoParts: chicagoParts,
     huddleStart: huddleStart,
     plan: plan,

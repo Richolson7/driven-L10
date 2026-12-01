@@ -81,7 +81,9 @@ assert.strictEqual(landon.cells.quotes_sent.yesterday.actual, 2);
 assert.strictEqual(landon.cells.wins.yesterday.actual, 0);
 assert.strictEqual(landon.cells.sales_landed.yesterday.actual, 0);
 
-assert.strictEqual(tue.team.cells.touches.yesterday.actual, 7);
+assert.deepStrictEqual(tue.reps.map(function (row) { return row.name; }), ["Rich", "Landon", "Annie", "Patrick"]);
+assert.strictEqual(tue.reps[2].cells.touches.yesterday.actual, 1);
+assert.strictEqual(tue.team.cells.touches.yesterday.actual, 8);
 assert.strictEqual(tue.team.cells.touches.yesterday.goal, 50);
 assert.strictEqual(tue.team.cells.calls.yesterday.goal, 30);
 assert.strictEqual(tue.team.cells.sales_landed.yesterday.actual, 3500);
@@ -91,7 +93,13 @@ assert.strictEqual(tue.team.cells.wins.yesterday.actual, 2);
 assert.strictEqual(tue.team.cells.wins.yesterday.goal, null);
 assert.strictEqual(tue.team.cells.wins.week.goal, 3);
 assert.strictEqual(tue.team.cells.quotes_sent.yesterday.actual, 3);
-assert.strictEqual(tue.unmatched, 1);
+assert.strictEqual(tue.unmatched, 0);
+var loggedQuote = run("2026-10-27", {
+  activity: [{ kind: "quote", by_user: "Landon", at: "2026-10-26T15:00:00Z" }]
+});
+assert.strictEqual(loggedQuote.reps[1].name, "Landon");
+assert.strictEqual(loggedQuote.reps[1].cells.quotes_sent.yesterday.actual, 1);
+assert.strictEqual(loggedQuote.team.cells.quotes_sent.yesterday.actual, 1);
 
 var optionalWin = run("2026-10-27", {
   deals: [

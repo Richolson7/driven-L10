@@ -138,6 +138,7 @@
     if (!backup) return out;
     if (!hasValue(out.cost) && hasValue(backup.cost)) out.cost = backup.cost;
     if (!hasValue(out.vendor_id) && hasValue(backup.vendor_id)) out.vendor_id = backup.vendor_id;
+    if (!hasValue(out.source_deal_id) && hasValue(backup.source_deal_id)) out.source_deal_id = backup.source_deal_id;
     /* crm_deal_lines has no optional columns. The flags stay on the quote JSON. */
     if (out.optional == null && backup.optional != null) out.optional = backup.optional;
     if (out.included == null && backup.included != null) out.included = backup.included;
