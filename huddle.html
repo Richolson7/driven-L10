@@ -70,6 +70,45 @@ details{margin-top:12px}
 .flag.today{color:var(--g)}
 #authGate{max-width:440px;margin:8px 0 24px}
 #authGate[hidden],#shell[hidden]{display:none}
+html.crm-has-session #authGate{display:none !important}
+html.crm-has-session #shell[hidden]{display:block !important}
+.agenda{border:1px solid var(--g);border-radius:12px;padding:14px 18px 12px;max-width:28rem;margin:0 0 22px}
+.agenda h2{margin:0 0 8px;font-family:"Barlow Condensed",sans-serif;font-size:14px;letter-spacing:1.6px;text-transform:uppercase;color:var(--g);font-weight:700}
+.agenda ol{margin:0;padding-left:1.2rem}
+.agenda li{margin:3px 0}
+.agenda ul{list-style:none;margin:3px 0 6px;padding-left:.2rem}
+.agenda ul li::before{content:"– ";color:var(--td)}
+.scoreboard{margin:0 0 8px}
+.scoreboard h2{margin:0;font-family:"Bebas Neue",sans-serif;font-size:2.6rem;letter-spacing:2px;color:var(--g);font-weight:400}
+.scoreboard h3{display:flex;align-items:center;gap:8px;margin:20px 0 10px;font-family:"Barlow Condensed",sans-serif;font-size:15px;letter-spacing:1.6px;text-transform:uppercase;color:var(--g);font-weight:700}
+.letter{display:inline-flex;align-items:center;justify-content:center;width:1.25rem;height:1.25rem;border-radius:3px;background:var(--g);color:#041004;font-size:12px;font-weight:800}
+.frozen{margin:4px 0 8px;color:var(--g);font-family:"Barlow Condensed",sans-serif;letter-spacing:1.4px;text-transform:uppercase;font-size:13px}
+.tile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tile{background:#0c120e;border:1px solid rgba(57,255,20,.35);border-radius:10px;padding:12px 14px 10px;min-height:108px}
+.tile small{display:block;color:#b7d7b0;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.tile b{display:block;margin:8px 0 4px;font-family:"Bebas Neue",sans-serif;font-size:clamp(2rem,4vw,2.8rem);line-height:.9;font-weight:400;color:#f3fff0;font-variant-numeric:tabular-nums}
+.tile span{display:block;color:var(--td);font-size:12px}
+.tile.hit{background:var(--hit);border-color:rgba(57,255,20,.55)}
+.tile.hit b{color:var(--g)}
+.tile.miss{background:var(--miss);border-color:rgba(255,107,107,.5)}
+.tile.miss b{color:var(--red)}
+.kicker{margin:0;font-family:"Bebas Neue",sans-serif;font-size:1.7rem;letter-spacing:.6px;color:var(--g);font-weight:400}
+.loads-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;background:linear-gradient(160deg,#071207,#102410);border:2px solid var(--g);border-radius:12px;padding:14px 18px}
+.loads-figs{display:flex;flex-wrap:wrap;gap:8px 36px}
+.loads-figs b{display:block;font-family:"Bebas Neue",sans-serif;font-size:clamp(3.4rem,8vw,5.2rem);line-height:.82;color:var(--g);font-weight:400;font-variant-numeric:tabular-nums}
+.loads-figs b.miss{color:var(--red)}
+.loads-figs span{display:block;margin-top:4px;font-family:"Barlow Condensed",sans-serif;letter-spacing:1px;text-transform:uppercase;font-size:13px;color:var(--td)}
+.loads-figs small{display:block;color:var(--td);font-size:12px}
+.load-people{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.load-people span{background:rgba(0,0,0,.28);border:1px solid var(--br);border-radius:8px;padding:8px 10px;min-width:8.5rem}
+.load-people b{display:block;font-family:"Bebas Neue",sans-serif;font-size:1.6rem;line-height:1;color:var(--g);font-weight:400}
+.load-people small{display:block;margin-top:2px;color:var(--td);font-size:11px;letter-spacing:.3px;text-transform:uppercase}
+tr.team th,tr.team td{border-top:2px solid var(--g);font-weight:700}
+@media (max-width:800px){
+  .tile-grid{grid-template-columns:1fr}
+  header,main{padding-left:14px;padding-right:14px}
+  .loads-hero{align-items:flex-start}
+}
 .gate-card{background:var(--s);border:1px solid var(--br);border-radius:12px;padding:22px 20px}
 .gate-card h2{margin:0 0 8px;font-size:1.4rem}
 .gate-card p{color:var(--td);margin:0 0 14px}
@@ -80,6 +119,7 @@ details{margin-top:12px}
 .gate-msg{min-height:1.3em;margin:8px 0 0}
 .gate-msg.bad{color:var(--red)}
 </style>
+<script src="js/crm-session-boot.js"></script>
 </head>
 <body>
 <header>
@@ -87,7 +127,7 @@ details{margin-top:12px}
   <h1>Morning Huddle</h1>
   <div class="sub">Weekdays 7:20 AM CT · 10 minutes</div>
   <div class="nav">
-    <a href="index.html">Home</a>
+    <a href="index.html">L10 hub</a>
     <a href="crm.html">CRM</a>
     <a href="vendors.html">Vendors</a>
     <a href="huddle.html" aria-current="page">Huddle</a>
@@ -96,14 +136,22 @@ details{margin-top:12px}
   </div>
 </header>
 <main>
-  <ol aria-label="Agenda">
-    <li>One win</li>
-    <li>Scoreboard</li>
-    <li>Top 3</li>
-    <li>Stuck</li>
-    <li>Tasks</li>
-    <li>Close</li>
-  </ol>
+  <nav class="agenda" aria-label="Agenda">
+    <h2>Agenda</h2>
+    <ol>
+      <li>One win</li>
+      <li>Scoreboard
+        <ul>
+          <li>Customer Service</li>
+          <li>Financial Snapshot</li>
+          <li>Logistics</li>
+          <li>Sales Rep</li>
+        </ul>
+      </li>
+      <li>Top 3 Tasks</li>
+      <li>Close meeting</li>
+    </ol>
+  </nav>
   <div id="authGate">
     <form class="gate-card" id="gateForm">
       <h2>Sign in</h2>
