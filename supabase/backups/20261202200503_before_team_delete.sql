@@ -1,0 +1,18 @@
+-- Backup taken before 20261202200503_team_deal_delete_and_message_history.
+-- Nothing in that migration drops or replaces these. They are recorded
+-- so the previous definitions can be restored by hand.
+--
+-- public.crm_deals policy crm_team_all, as applied on project
+-- igaylyhkssahczubiztb on 2026-12-02. Command ALL, role authenticated.
+--
+-- drop policy if exists crm_team_all on public.crm_deals;
+-- create policy crm_team_all on public.crm_deals
+--   for all to authenticated
+--   using ((select private.is_crm_team()))
+--   with check ((select private.is_crm_team()));
+--
+-- Previous comment on public.crm_team_messages:
+-- comment on table public.crm_team_messages is
+--   'Notes between teammates. Not email or SMS. crm_messages remains provider status.';
+--
+-- No previous public.crm_deal_delete_guards function existed.

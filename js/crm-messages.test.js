@@ -48,16 +48,31 @@ assert.ok(summer.indexOf("CDT") >= 0, summer);
 var list = Messages.listHtml(rows, annie, team);
 assert.ok(list.indexOf("all hands") >= 0);
 assert.ok(list.indexOf("for amber") < 0);
-assert.ok(list.indexOf("mine") < 0);
-assert.ok(list.indexOf("already read") < 0);
+assert.ok(list.indexOf("mine") >= 0);
+assert.ok(list.indexOf("already read") >= 0);
+assert.ok(list.indexOf("already read") < list.indexOf("all hands"));
+assert.ok(list.indexOf("all hands") < list.indexOf("direct"));
+assert.ok(list.indexOf("direct") < list.indexOf("mine"));
 assert.ok(list.indexOf("12:05") >= 0);
 assert.ok(list.indexOf("data-act='tm-read'") >= 0);
+assert.strictEqual(list.indexOf("tm-read' data-id='5'"), -1);
+assert.ok(list.indexOf("Load earlier messages") < 0);
 assert.ok(list.indexOf("<textarea") < 0);
+var withMore = Messages.listHtml(rows, annie, team, true);
+assert.ok(withMore.indexOf("Load earlier messages") >= 0);
+assert.ok(withMore.indexOf("Load earlier messages") < withMore.indexOf("already read"));
+assert.strictEqual(Messages.listHtml([], annie, team).indexOf("No messages yet") >= 0, true);
+assert.strictEqual(Messages.nextScrollTop(10, 100, 180, { pinOlder: true }), 90);
+assert.strictEqual(Messages.nextScrollTop(0, 100, 180, { followBottom: true }), 180);
+assert.strictEqual(Messages.nextScrollTop(40, 200, 240, {}), 40);
 
 var training = Messages.trainingHtml();
 assert.ok(training.indexOf("<h2>Team messages</h2>") >= 0);
 assert.ok(training.indexOf("data-view='pipeline'") >= 0);
 assert.ok(training.indexOf("Central time") >= 0);
+assert.ok(training.indexOf("Newest is at the bottom") >= 0);
+assert.ok(training.indexOf("Load earlier messages") >= 0);
+assert.ok(training.indexOf("not deleted on a timer") >= 0);
 
 var body = {};
 Object.defineProperty(body, "value", {
@@ -110,14 +125,16 @@ function mockMessages(session, seed) {
     return row.to_team_id == null && email(row.from_user) !== email(session.email);
   }
   function api(op) {
-    var q = { op: op, eq: {}, payload: null, single: false };
+    var q = { op: op, eq: {}, lt: {}, gt: {}, orders: [], limit: null, payload: null, single: false };
     var b = {
       select: function () { return b; },
       insert: function (row) { q.op = "insert"; q.payload = Object.assign({}, row); return b; },
       update: function (row) { q.op = "update"; q.payload = Object.assign({}, row); return b; },
       eq: function (key, value) { q.eq[key] = value; return b; },
-      order: function () { return b; },
-      limit: function () { return b; },
+      lt: function (key, value) { q.lt[key] = value; return b; },
+      gt: function (key, value) { q.gt[key] = value; return b; },
+      order: function (key, opts) { q.orders.push({ key: key, ascending: !!(opts && opts.ascending) }); return b; },
+      limit: function (n) { q.limit = n; return b; },
       single: function () { q.single = true; return run(); },
       then: function (ok, bad) { return run().then(ok, bad); }
     };
@@ -126,8 +143,22 @@ function mockMessages(session, seed) {
       if (q.op === "select") {
         var data = stored.filter(visible).filter(function (row) {
           return Object.keys(q.eq).every(function (key) { return String(row[key]) === String(q.eq[key]); });
+        }).filter(function (row) {
+          return Object.keys(q.lt).every(function (key) { return +row[key] < +q.lt[key]; });
+        }).filter(function (row) {
+          return Object.keys(q.gt).every(function (key) { return +row[key] > +q.gt[key]; });
         });
-        data.sort(function (a, b) { return String(b.created_at || "").localeCompare(String(a.created_at || "")); });
+        var orders = q.orders.length ? q.orders : [{ key: "id", ascending: false }];
+        data.sort(function (a, b) {
+          for (var i = 0; i < orders.length; i++) {
+            var dir = orders[i].ascending ? 1 : -1;
+            if (+a[orders[i].key] !== +b[orders[i].key] && orders[i].key === "id") return (+a.id - +b.id) * dir;
+            var cmp = String(a[orders[i].key] || "").localeCompare(String(b[orders[i].key] || ""));
+            if (cmp) return cmp * dir;
+          }
+          return 0;
+        });
+        if (q.limit) data = data.slice(0, q.limit);
         return Promise.resolve({ data: data, error: null });
       }
       if (q.op === "insert") {
@@ -196,7 +227,20 @@ Promise.resolve()
     var db = mockMessages({ email: "orders@drivensol.com", teamId: 2 }, rows.map(function (row) { return Object.assign({}, row); }));
     return Messages.load(db).then(function (res) {
       assert.strictEqual(res.error, null);
-      assert.deepStrictEqual(res.data.map(function (row) { return row.id; }), [4, 6, 1, 2, 5]);
+      assert.deepStrictEqual(res.data.map(function (row) { return row.id; }), [6, 5, 4, 2, 1]);
+      assert.ok(res.data.length < 40 || res.data.length === 40);
+      var limited = mockMessages({ email: "orders@drivensol.com", teamId: 2 }, rows.map(function (row) { return Object.assign({}, row); }));
+      return Messages.load(limited, { limit: 2 }).then(function (page) {
+        assert.deepStrictEqual(page.data.map(function (row) { return row.id; }), [6, 5]);
+        return Messages.load(limited, { beforeId: 5, limit: 2 });
+      }).then(function (older) {
+        assert.deepStrictEqual(older.data.map(function (row) { return row.id; }), [4, 2]);
+        return Messages.load(db, { afterId: 5 });
+      });
+    }).then(function (newer) {
+      assert.deepStrictEqual(newer.data.map(function (row) { return row.id; }), [6]);
+      return Messages.load(db);
+    }).then(function (res) {
       assert.ok(res.data.every(function (row) { return row.id !== 3; }));
       return Messages.send(db, { from_user: "orders@drivensol.com", to_team_id: null, body: "Hello team" });
     }).then(function (sent) {

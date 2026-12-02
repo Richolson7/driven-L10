@@ -242,9 +242,13 @@ legend{font-family:"Barlow Condensed",sans-serif;font-size:18px;font-weight:600;
 .log{padding:0;margin:0}
 #teamMessages{margin:14px 18px 0}
 #teamMessages[hidden]{display:none}
+.tm-history{max-height:min(420px,55vh);overflow-y:auto;overscroll-behavior:contain}
+.tm-more{display:block;margin:8px auto}
 .tm-row{display:flex;flex-direction:column;align-items:stretch;gap:2px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px}
 .tm-row:last-child{border-bottom:0}
 .tm-row:hover{background:var(--raise)}
+.tm-unread{box-shadow:inset 3px 0 0 var(--accent)}
+.tm-read{cursor:default}
 .tm-top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .tm-who{font-weight:700}
 .dfoot{display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
@@ -499,9 +503,11 @@ html.crm-has-session #shell[hidden]{display:block !important}
 
 <section class="sect" id="teamMessages" hidden aria-labelledby="teamMessagesTitle">
   <h2 id="teamMessagesTitle">Messages</h2>
-  <p class="lead">Notes to a teammate or to everyone. They stay in the CRM. Nothing is emailed or texted.</p>
+  <p class="lead" title="Newest notes are at the bottom. Scroll up for older ones. Load earlier messages when the list is long. Notes are kept, and nothing is cleared on a timer.">Notes to a teammate or to everyone stay in this history. Newest is at the bottom. Scroll up to read older notes. Nothing is emailed, texted, or cleared.</p>
   <div class="grid2">
-    <div class="panel" id="tmList"></div>
+    <div class="panel tm-history" id="tmHistory" tabindex="0" aria-label="Message history. Newest at the bottom. Scroll up for older notes.">
+      <div id="tmList"></div>
+    </div>
     <form id="tmForm" class="panel" style="padding:14px" autocomplete="off">
       <h3 class="cond" style="font-size:18px">New message</h3>
       <div class="f" style="margin-top:8px">

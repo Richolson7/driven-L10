@@ -1,6 +1,7 @@
 /* Team notes on the CRM home screen.
    The compose box is not inside the pipeline markup, and a refresh writes
-   only the unread list and the nav count. Typing does not rebuild the page.
+   only the history list and the nav count. Typing does not rebuild the page.
+   History keeps every note the signed-in person can see. Nothing expires.
    This file does not open a network connection by itself. crm-app.js passes
    the signed-in Supabase client in. */
 (function (root, factory) {
@@ -10,6 +11,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   var TABLE = "crm_team_messages";
   var POLL_MS = 20000;
+  var PAGE = 40;
   var MISSING = "Team messages are off until the crm_team_messages table is applied. Nothing was sent.";
 
   var state = {
@@ -19,6 +21,10 @@
     rows: [],
     note: "",
     home: false,
+    hasMore: false,
+    followBottom: true,
+    pinOlder: false,
+    loadingOlder: false,
     toast: function () {},
     timer: null,
     pendingRead: {},
@@ -100,27 +106,55 @@
     });
   }
 
-  function unreadFor(rows, me) {
-    return applyPending(rows, {}).filter(function (row) {
-      if (!row || row.read_at || !me) return false;
-      var direct = row.to_team_id != null && row.to_team_id !== "" && String(row.to_team_id) === String(me.id);
-      if (direct) return true;
-      var everyone = row.to_team_id == null || row.to_team_id === "";
-      return everyone && !sentBy(row, me);
-    }).slice().sort(function (a, b) {
-      return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+  function visibleFor(rows, me) {
+    if (!me) return [];
+    return (rows || []).filter(function (row) {
+      if (!row) return false;
+      if (row.to_team_id == null || row.to_team_id === "") return true;
+      if (String(row.to_team_id) === String(me.id)) return true;
+      return sentBy(row, me);
     });
   }
 
-  function listHtml(rows, me, team) {
-    var unread = unreadFor(rows, me);
+  function isUnread(row, me) {
+    if (!row || row.read_at || !me) return false;
+    var direct = row.to_team_id != null && row.to_team_id !== "" && String(row.to_team_id) === String(me.id);
+    if (direct) return true;
+    var everyone = row.to_team_id == null || row.to_team_id === "";
+    return everyone && !sentBy(row, me);
+  }
+
+  function byTime(a, b) {
+    var c = String(a.created_at || "").localeCompare(String(b.created_at || ""));
+    if (c) return c;
+    return (+a.id || 0) - (+b.id || 0);
+  }
+
+  function unreadFor(rows, me) {
+    return visibleFor(applyPending(rows, {}), me).filter(function (row) {
+      return isUnread(row, me);
+    }).slice().sort(function (a, b) { return byTime(b, a); });
+  }
+
+  function rowInner(row, team) {
+    return "<span class='tm-top'><span class='tm-who'>" + esc(senderName(row, team)) + "</span>" +
+      "<span class='log'>" + esc(formatWhen(row.created_at)) + "</span></span>" +
+      "<span class='tm-body'>" + esc(row.body) + "</span>";
+  }
+
+  function listHtml(rows, me, team, hasMore) {
     if (!me) return "<p class='empty'>Sign in to see messages.</p>";
-    if (!unread.length) return "<p class='empty'>No unread messages.</p>";
-    return unread.map(function (row) {
-      return "<button type='button' class='tm-row' data-act='tm-read' data-id='" + esc(row.id) + "'>" +
-        "<span class='tm-top'><span class='tm-who'>" + esc(senderName(row, team)) + "</span>" +
-        "<span class='log'>" + esc(formatWhen(row.created_at)) + "</span></span>" +
-        "<span class='tm-body'>" + esc(row.body) + "</span></button>";
+    var ordered = visibleFor(rows, me).slice().sort(byTime);
+    var more = hasMore ? "<button type='button' class='ghost tm-more' data-act='tm-more'>Load earlier messages</button>" : "";
+    if (!ordered.length) {
+      return more + "<p class='empty'>No messages yet. Notes you send, and notes sent to you or to everyone, stay here.</p>";
+    }
+    return more + ordered.map(function (row) {
+      if (isUnread(row, me)) {
+        return "<button type='button' class='tm-row tm-unread' data-act='tm-read' data-id='" + esc(row.id) + "'>" +
+          rowInner(row, team) + "</button>";
+      }
+      return "<div class='tm-row tm-read'>" + rowInner(row, team) + "</div>";
     }).join("");
   }
 
@@ -132,20 +166,21 @@
     return options;
   }
 
-function viewModel(rows, me, team, note, pending) {
-  var visible = applyPending(rows, pending);
-  var unread = unreadFor(visible, me);
-  var blocked = !!(note && !(rows && rows.length));
-  var list = blocked ? "<p class='log'>" + esc(note) + "</p>" : listHtml(visible, me, team);
-  return { listHtml: list, unread: blocked ? 0 : unread.length, note: blocked ? "" : (note || "") };
-}
+  function viewModel(rows, me, team, note, pending, hasMore) {
+    var visible = visibleFor(applyPending(rows, pending), me);
+    var unread = unreadFor(visible, me);
+    var blocked = !!(note && !(rows && rows.length));
+    var list = blocked ? "<p class='log'>" + esc(note) + "</p>" : listHtml(visible, me, team, hasMore);
+    return { listHtml: list, unread: blocked ? 0 : unread.length, note: blocked ? "" : (note || ""), hasMore: !!hasMore && !blocked };
+  }
 
   function trainingHtml() {
     return "<div class='sect' id='training-team-messages' style='margin-top:28px'><h2>Team messages</h2>" +
-      "<p class='lead'>Short notes to one teammate, or to everyone, on the Pipeline home screen. They stay in the CRM.</p>" +
+      "<p class='lead'>Short notes to one teammate, or to everyone, on the Pipeline home screen. The history keeps every note. Nothing is cleared.</p>" +
       "<div class='panel' style='padding:14px'><ol class='crm-steps'>" +
-      "<li><b>Unread sits at the top of Pipeline.</b> A message to you, or to Everyone, shows the sender and the time in Central time. The Pipeline tab shows how many are unread.</li>" +
-      "<li><b>Click a message to mark it read.</b> That records the time you opened it. It does not delete the note.</li>" +
+      "<li><b>The history sits on Pipeline.</b> Newest is at the bottom. Scroll up to read older notes. When the list is long, Load earlier messages brings the next older page. Notes are not deleted on a timer.</li>" +
+      "<li><b>Unread notes are marked.</b> A message to you, or to Everyone, shows the sender and the time in Central time until you open it. The Pipeline tab shows how many are unread.</li>" +
+      "<li><b>Click an unread message to mark it read.</b> That records the time you opened it. It stays in the history.</li>" +
       "<li><b>Send from the same panel.</b> Pick a teammate (names A to Z) or Everyone, write the note, and send. Nothing is emailed or texted.</li>" +
       "<li><b>You see notes to you, notes to Everyone, and notes you sent.</b> A note addressed only to someone else is not in your list.</li>" +
       "</ol><p style='margin:8px 0 0'><button class='ghost' type='button' data-act='go-view' data-view='pipeline'>Open Pipeline</button></p></div></div>";
@@ -159,6 +194,13 @@ function viewModel(rows, me, team, note, pending) {
       parts.badge.hidden = !model.unread;
       parts.badge.textContent = model.unread ? String(model.unread) : "";
     }
+  }
+
+  function nextScrollTop(prevTop, prevHeight, nextHeight, flags) {
+    flags = flags || {};
+    if (flags.pinOlder) return prevTop + (nextHeight - prevHeight);
+    if (flags.followBottom) return nextHeight;
+    return prevTop;
   }
 
   function paintRecipients(sel, team, opts) {
@@ -182,6 +224,7 @@ function viewModel(rows, me, team, note, pending) {
     if (typeof document === "undefined") return {};
     return {
       root: document.getElementById("teamMessages"),
+      history: document.getElementById("tmHistory"),
       list: document.getElementById("tmList"),
       note: document.getElementById("tmNote"),
       to: document.getElementById("tmTo"),
@@ -193,7 +236,11 @@ function viewModel(rows, me, team, note, pending) {
 
   function paintNow() {
     var parts = els();
-    var model = viewModel(state.rows, state.me, state.team, state.note, state.pendingRead);
+    var history = parts.history;
+    var prevTop = history ? history.scrollTop : 0;
+    var prevHeight = history ? history.scrollHeight : 0;
+    var beforeHtml = parts.list ? parts.list.innerHTML : "";
+    var model = viewModel(state.rows, state.me, state.team, state.note, state.pendingRead, state.hasMore);
     paint(parts, model);
     if (parts.to) {
       paintRecipients(parts.to, state.team, {
@@ -201,13 +248,43 @@ function viewModel(rows, me, team, note, pending) {
       });
     }
     if (parts.root) parts.root.hidden = !state.home || !state.me;
+    var changed = !!(parts.list && parts.list.innerHTML !== beforeHtml);
+    if (!history || !changed) return;
+    var flags = { pinOlder: state.pinOlder, followBottom: state.followBottom };
+    state.pinOlder = false;
+    var apply = function () {
+      history.scrollTop = nextScrollTop(prevTop, prevHeight, history.scrollHeight, flags);
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(apply);
+    else apply();
   }
 
-  function load(db) {
-    return db.from(TABLE)
+  function mergeRows(existing, incoming) {
+    var map = {};
+    (existing || []).concat(incoming || []).forEach(function (row) {
+      if (row && row.id != null) map[String(row.id)] = row;
+    });
+    return Object.keys(map).map(function (id) { return map[id]; });
+  }
+
+  function extremeId(rows, wantMax) {
+    var id = null;
+    (rows || []).forEach(function (row) {
+      if (!row || row.id == null || row.id === "") return;
+      if (id == null || (wantMax ? +row.id > +id : +row.id < +id)) id = row.id;
+    });
+    return id;
+  }
+
+  function load(db, opts) {
+    opts = opts || {};
+    var page = opts.limit > 0 ? opts.limit : PAGE;
+    var q = db.from(TABLE)
       .select("id,created_at,from_user,to_team_id,body,read_at,deal_id,company_id")
-      .order("created_at", { ascending: false })
-      .limit(200);
+      .order("id", { ascending: false });
+    if (opts.beforeId != null && opts.beforeId !== "") q = q.lt("id", opts.beforeId);
+    if (opts.afterId != null && opts.afterId !== "") q = q.gt("id", opts.afterId);
+    return q.limit(page);
   }
 
   function send(db, row) {
@@ -228,28 +305,82 @@ function viewModel(rows, me, team, note, pending) {
   }
 
   var refreshGen = 0;
+  async function pullForward(gen) {
+    var floor = state.rows.length ? extremeId(state.rows, true) : null;
+    var cursor = null;
+    var guard = 0;
+    var last = { data: [], error: null };
+    while (guard < 100) {
+      guard += 1;
+      if (gen !== refreshGen) return { stopped: true };
+      var opts = { limit: PAGE };
+      if (floor != null) {
+        opts.afterId = floor;
+        if (cursor != null) opts.beforeId = cursor;
+      }
+      try { last = await load(state.db, opts); }
+      catch (err) { last = { data: null, error: { message: err && err.message || "Could not load messages" } }; }
+      if (gen !== refreshGen) return { stopped: true };
+      if (last.error) return last;
+      var batch = last.data || [];
+      state.rows = mergeRows(state.rows, batch);
+      if (floor == null) {
+        state.hasMore = batch.length === PAGE;
+        return last;
+      }
+      if (batch.length < PAGE) return last;
+      var oldest = extremeId(batch, false);
+      if (oldest == null || String(oldest) === String(cursor)) return last;
+      cursor = oldest;
+    }
+    return last;
+  }
+
   async function refresh() {
     if (!state.db || !state.me) return;
     if (typeof document !== "undefined" && document.hidden) return;
     var gen = ++refreshGen;
-    var res;
-    try { res = await load(state.db); } catch (err) { res = { data: null, error: { message: err && err.message || "Could not load messages" } }; }
-    if (gen !== refreshGen) return;
+    var res = await pullForward(gen);
+    if (gen !== refreshGen || res.stopped) return;
     if (res.error) {
       if (missingTable(res.error)) {
         state.rows = [];
+        state.hasMore = false;
         state.note = MISSING;
       } else if (!state.rows.length) {
         state.note = "Could not load team messages.";
       }
     } else {
-      state.rows = res.data || [];
       state.note = "";
       Object.keys(state.pendingRead).forEach(function (id) {
         var row = state.rows.find(function (item) { return String(item.id) === String(id); });
         if (row && row.read_at) delete state.pendingRead[id];
       });
     }
+    paintNow();
+  }
+
+  async function loadOlder() {
+    if (!state.db || !state.me || state.loadingOlder || !state.hasMore) return;
+    var before = extremeId(state.rows, false);
+    if (before == null) return;
+    state.loadingOlder = true;
+    state.pinOlder = true;
+    state.followBottom = false;
+    var gen = refreshGen;
+    var res;
+    try { res = await load(state.db, { beforeId: before, limit: PAGE }); }
+    catch (err) { res = { data: null, error: { message: err && err.message || "Could not load messages" } }; }
+    state.loadingOlder = false;
+    if (gen !== refreshGen) return;
+    if (res.error) {
+      state.pinOlder = false;
+      state.toast(explain(res.error), "bad");
+      return;
+    }
+    var batch = res.data || [];
+    state.hasMore = batch.length === PAGE;
+    state.rows = mergeRows(state.rows, batch);
     paintNow();
   }
 
@@ -282,7 +413,8 @@ function viewModel(rows, me, team, note, pending) {
     }
     if (parts.body) parts.body.value = "";
     state.note = "";
-    if (res.data) state.rows = [res.data].concat(state.rows.filter(function (row) { return String(row.id) !== String(res.data.id); }));
+    state.followBottom = true;
+    if (res.data) state.rows = mergeRows(state.rows, [res.data]);
     paintNow();
     state.toast("Message sent.");
     refresh();
@@ -317,6 +449,19 @@ function viewModel(rows, me, team, note, pending) {
       event.preventDefault();
       submit();
     });
+    document.addEventListener("click", function (event) {
+      var button = event.target && event.target.closest ? event.target.closest("[data-act='tm-more']") : null;
+      if (!button) return;
+      event.preventDefault();
+      loadOlder();
+    });
+    var history = document.getElementById("tmHistory");
+    if (history) {
+      history.addEventListener("scroll", function () {
+        var gap = history.scrollHeight - history.scrollTop - history.clientHeight;
+        state.followBottom = gap < 48;
+      });
+    }
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) refresh();
     });
@@ -347,6 +492,10 @@ function viewModel(rows, me, team, note, pending) {
     state.rows = [];
     state.note = "";
     state.home = false;
+    state.hasMore = false;
+    state.followBottom = true;
+    state.pinOlder = false;
+    state.loadingOlder = false;
     state.pendingRead = {};
     refreshGen += 1;
     if (typeof document !== "undefined") {
@@ -365,6 +514,7 @@ function viewModel(rows, me, team, note, pending) {
   return {
     TABLE: TABLE,
     POLL_MS: POLL_MS,
+    PAGE: PAGE,
     MISSING: MISSING,
     esc: esc,
     missingTable: missingTable,
@@ -372,14 +522,18 @@ function viewModel(rows, me, team, note, pending) {
     senderName: senderName,
     formatWhen: formatWhen,
     unreadFor: unreadFor,
+    visibleFor: visibleFor,
     applyPending: applyPending,
     listHtml: listHtml,
+    nextScrollTop: nextScrollTop,
+    mergeRows: mergeRows,
     recipientSelectHtml: recipientSelectHtml,
     viewModel: viewModel,
     trainingHtml: trainingHtml,
     paint: paint,
     paintRecipients: paintRecipients,
     load: load,
+    loadOlder: loadOlder,
     send: send,
     markRead: markRead,
     mark: mark,
