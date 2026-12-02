@@ -16,7 +16,7 @@ On New quote and Mass quote, **Add a customer** uses the same company name, city
 
 Archive is for a duplicate or a bad quote. It is not delete.
 
-Only commission role **full** (owner or admin) sees Archive and Restore. Setters do not. Delete of a test deal or quote is still a separate button, and it is still limited to the full role.
+Only commission role **full** (owner or admin) sees Archive and Restore. Setters do not. Delete of a test deal or quote is a separate button. Any signed-in teammate can use it. Shipped, invoiced, paid, and QuickBooks-linked deals stay. The confirm dialog is required, and the company keeps a note of who deleted the deal.
 
 The confirm dialog names the record. If the customer has deals, quotes, contacts, or orders, the dialog says so. Those links stay. Restore is under Companies → Archived.
 

@@ -1193,9 +1193,9 @@
 
   function deletingTraining() {
     var h = "<div class='sect' style='margin-top:28px'><h2>Deleting test quotes and deals</h2><div class='panel' style='padding:14px'><ol class='crm-steps'>";
-    h += "<li><b>Delete a test deal.</b> Open the deal and choose Delete deal. On the Pipeline, Show lost adds Delete on each lost row. That button does not open the deal. Clicking the rest of the row still does.</li>";
-    h += "<li><b>Confirm it.</b> The prompt says the deal, quote, lines, follow-ups, and history are removed and cannot be undone. Cancel leaves it. Delete removes it. The company keeps a note with the description, value, and who deleted it.</li>";
-    h += "<li><b>Delete a quote only.</b> In the quote editor, Delete quote removes that quote and its lines. The deal stays.</li>";
+    h += "<li><b>Delete a test deal.</b> Any signed-in teammate can do this. Open the deal and choose Delete deal. On the Pipeline, Show lost adds Delete on each lost row. That button does not open the deal. Clicking the rest of the row still does. The button tip says shipped, invoiced, paid, and QuickBooks-linked deals stay.</li>";
+    h += "<li><b>Confirm it.</b> The prompt says the deal, quote, lines, follow-ups, and history are removed and cannot be undone. Cancel leaves it. Delete removes it. The company keeps a note with the description, value, and who deleted it. Deals have no archive column, so this is a real delete, not an archive.</li>";
+    h += "<li><b>Delete a quote only.</b> In the quote editor, Delete quote removes that quote and its lines. The deal stays. The same teammate check applies.</li>";
     h += "<li><b>What stays.</b> A deal is kept when it is linked to QuickBooks, has an invoice, a payment, or an uninvoiced flag, or when it is in Shipped, Delivered, Invoice Sent, or Paid. Working on quote, Quote sent, lost, Customer PO, and Driven PO can be deleted when none of those apply.</li>";
     h += "</ol><p style='margin:8px 0 0'><button class='ghost' type='button' data-act='go-view' data-view='pipeline'>Open the pipeline</button></p></div></div>";
     return h;
@@ -1204,6 +1204,8 @@
   var TOUR = [
     { title: "Welcome to the Driven CRM", body: "Watch this quick intro first, then click Next for a walk around the screen.", video: true },
     { title: "Pipeline is home", body: "Deals move left to right through Sales, Operations, and Accounting. Drag a card to the next stage. Cards are packed a little tighter so more of the board fits on screen.", sel: ".tab[data-view='pipeline']", view: "pipeline" },
+    { title: "Team messages", body: "Notes to one teammate or to everyone stay in this history. Newest is at the bottom. Scroll up, or load earlier messages. Click an unread note to mark it read. Nothing here is deleted on a timer.", sel: "#teamMessages", view: "pipeline" },
+    { title: "Delete a test deal", body: "Any signed-in teammate can delete a test deal. Open the deal and choose Delete deal, then confirm. On the Pipeline, Show lost adds Delete on each lost row. Shipped, invoiced, paid, and QuickBooks-linked deals stay. The company keeps a note of who deleted it.", sel: "#showLost", view: "pipeline" },
     { title: "Search and new quotes", body: "New quote searches customers and can start from an open deal. Mass quote turns several open opportunities for one customer into one quote. New deal still starts on the customer list, including Add new customer.", sel: "[data-act='new-quote-pick']", view: "pipeline" },
     { title: "Expired quotes", body: "A deal that sits in Quote sent for more than 60 days is listed for Expired / Rejected. The column is on the pipeline. Deals move there after that stage is in the database.", sel: "[data-rejected='1']", view: "pipeline" },
     { title: "Companies", body: "Every customer and contact. Search before you add anything, so there are no duplicates.", sel: ".tab[data-view='companies']" },
@@ -1318,7 +1320,7 @@
     wireDrag();
   }
   function lostDealRow(d) {
-    return "<tr class='click' data-open-deal='" + d.id + "'><td>" + esc(d.description) + "</td><td>" + esc((co(d.company_id) || {}).name || "") + "</td><td>" + money(val(d)) + "</td><td>" + esc(stageName(d.stage)) + "</td><td>" + esc(d.lost_reason) + "</td><td><button type='button' class='danger' data-act='delete-deal' data-id='" + d.id + "'>Delete</button></td></tr>";
+    return "<tr class='click' data-open-deal='" + d.id + "'><td>" + esc(d.description) + "</td><td>" + esc((co(d.company_id) || {}).name || "") + "</td><td>" + money(val(d)) + "</td><td>" + esc(stageName(d.stage)) + "</td><td>" + esc(d.lost_reason) + "</td><td><button type='button' class='danger' data-act='delete-deal' data-id='" + d.id + "' title='Any signed-in teammate can delete a test deal. Confirm first. Shipped, invoiced, paid, and QuickBooks-linked deals stay. The company keeps a note of who deleted it.'>Delete</button></td></tr>";
   }
   function cardHtml(d) {
     var c = co(d.company_id) || {};
@@ -1372,7 +1374,7 @@
     h += notesHtml(d.company_id, d.id);
     var act = S.activity.filter(function (a) { return a.deal_id === d.id && a.kind !== "draft"; });
     h += "<fieldset><legend>History</legend><ul class='log'>" + (act.length ? act.map(function (a) { return "<li>" + shortDate(a.at) + " · " + esc(a.note) + "</li>"; }).join("") : "<li>Created.</li>") + "</ul>" + messageList(d.id, null) + "</fieldset></div>";
-    h += "<div class='dfoot'>" + (si < S.stages.length - 1 && d.status !== "lost" ? "<button class='primary' data-act='move' data-id='" + d.id + "' data-to='" + S.stages[si + 1].key + "'>Move to " + esc(S.stages[si + 1].name) + "</button>" : "") + (d.status === "lost" ? "<button class='ghost' data-act='reopen' data-id='" + d.id + "'>Reopen deal</button>" : (!isWon(d) ? "<button class='danger' data-act='lose' data-id='" + d.id + "'>Mark lost</button>" : "")) + "<button class='danger' data-act='delete-deal' data-id='" + d.id + "'>Delete deal</button><div class='spacer'></div><button class='ghost' data-act='open-company' data-id='" + (d.company_id || "") + "'>Open company</button></div>";
+    h += "<div class='dfoot'>" + (si < S.stages.length - 1 && d.status !== "lost" ? "<button class='primary' data-act='move' data-id='" + d.id + "' data-to='" + S.stages[si + 1].key + "'>Move to " + esc(S.stages[si + 1].name) + "</button>" : "") + (d.status === "lost" ? "<button class='ghost' data-act='reopen' data-id='" + d.id + "'>Reopen deal</button>" : (!isWon(d) ? "<button class='danger' data-act='lose' data-id='" + d.id + "'>Mark lost</button>" : "")) + "<button class='danger' data-act='delete-deal' data-id='" + d.id + "' title='Any signed-in teammate can delete a test deal. Confirm first. Shipped, invoiced, paid, and QuickBooks-linked deals stay. The company keeps a note of who deleted it.'>Delete deal</button><div class='spacer'></div><button class='ghost' data-act='open-company' data-id='" + (d.company_id || "") + "'>Open company</button></div>";
     openDrawer(h, true);
     $("#drawer").dataset.deal = d.id;
     $("#drawer").dataset.quote = "";
@@ -1872,7 +1874,7 @@
         return "<tr" + lineRowClass(l) + "><td>" + catalog + "</td><td><input data-ql='" + i + ":desc' value='" + esc(l.desc || "") + "' aria-label='Product'></td><td><select data-ql='" + i + ":category'><option value=''>Choose…</option>" + categoryOptions(l.category) + "</select></td><td><input data-ql='" + i + ":invoice_number' value='" + esc(l.invoice_number || "") + "' aria-label='Invoice number'></td><td class='n'><input type='number' step='any' data-ql='" + i + ":qty' value='" + esc(l.qty == null ? "" : l.qty) + "' aria-label='Quantity'></td><td class='s'><select data-ql='" + i + ":unit'>" + Q.UNITS.map(function (u) { return "<option" + (l.unit === u ? " selected" : "") + ">" + u + "</option>"; }).join("") + "</select></td><td>" + sel("data-ql='" + i + ":vendor_id'", vend, l.vendor_id, function (o) { return o.name; }) + "</td><td class='n'><input type='number' step='any' data-ql='" + i + ":cost' value='" + esc(l.cost == null ? "" : l.cost) + "' placeholder='" + esc(CRMLines.costPlaceholder(l)) + "' aria-label='Vendor cost'></td><td class='n'><input type='number' step='any' data-ql='" + i + ":price' value='" + esc(l.price == null ? "" : l.price) + "' aria-label='Sell price'></td><td class='calc'>" + sellWithFlag(l, fig, Orders.money) + "</td><td class='calc'>" + (fig.marginPct == null ? "—" : pct(fig.marginPct)) + "</td>" + optionControls("ql", i, l) + "<td>" + (q.lines.length > 1 ? "<button class='linkbtn' data-act='q-del-line' data-id='" + d.id + "' data-i='" + i + "'>Remove</button> " : "") + "<button type='button' class='linkbtn' data-act='q-lose-line' data-id='" + d.id + "' data-i='" + i + "'>Move to Lost Sale</button></td></tr>";
       }).join("") + "</tbody><tfoot><tr><td colspan='9'>Quote total" + (math.freight ? " · freight " + Orders.money(math.freight) : "") + "</td><td class='calc'>" + Orders.money(math.value) + "</td><td class='calc'>" + (math.marginPct == null ? "—" : pct(math.marginPct)) + "</td><td></td><td></td></tr></tfoot></table></div>" + optionalAddonHtml(math, Orders.money) + "<button class='ghost' data-act='q-add-line' data-id='" + d.id + "'>Add line</button> <button class='ghost' data-act='usual-order' data-id='" + d.id + "'>Use usual order</button><p class='log'>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick Included. Required lines and included optional lines make the quote total, margin, and deal value. Print and the PDF list the other optional lines with their prices. There is no customer page for the buyer to tick these; record their choice with Included. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). Move to Lost Sale takes that one line off this quote and creates a lost deal for the same company, rep, and contact. The new deal holds only that line. The lost reason is Removed from this quote number. Both deals get a note. No new pipeline stage is added. The first line still fills the deal's unit price, quantity, and vendor so older screens keep a product on the deal. Vendor cost and margin stay off the customer PDF. The catalog lists QuickBooks SKU and Description. Search matches the SKU, the product or service name, and the description. Click a row to fill this line. Type a description when it is not in the catalog. Tab and Enter stay in this form. The cursor, what you typed, and the scroll position come back after each save.</p></fieldset>";
     h += "<fieldset><legend>Terms on the quote</legend><div class='f'><textarea data-q='terms'>" + esc(q.terms || "") + "</textarea></div></fieldset></div>";
-    h += "<div class='dfoot'><button class='primary' data-act='q-download' data-id='" + d.id + "'>Download PDF</button><button class='ghost' data-act='q-print' data-id='" + d.id + "'>Print</button><button class='ghost' data-open-deal='" + d.id + "'>Open deal</button>" + (canArchive() ? "<button class='danger' data-act='archive-quote' data-id='" + d.id + "'>Archive quote " + esc(q.number || "") + "</button>" : "") + "<button class='danger' data-act='delete-quote' data-id='" + d.id + "'>Delete quote</button></div>";
+    h += "<div class='dfoot'><button class='primary' data-act='q-download' data-id='" + d.id + "'>Download PDF</button><button class='ghost' data-act='q-print' data-id='" + d.id + "'>Print</button><button class='ghost' data-open-deal='" + d.id + "'>Open deal</button>" + (canArchive() ? "<button class='danger' data-act='archive-quote' data-id='" + d.id + "'>Archive quote " + esc(q.number || "") + "</button>" : "") + "<button class='danger' data-act='delete-quote' data-id='" + d.id + "' title='Any signed-in teammate can delete a test quote. Confirm first. The deal stays. Shipped, invoiced, paid, and QuickBooks-linked deals keep their quote.'>Delete quote</button></div>";
     openDrawer(h, true);
     $("#drawer").dataset.quote = d.id;
     $("#drawer").dataset.deal = "";
@@ -2719,12 +2721,19 @@
   function askDeleteDeal(id) {
     var d = dealById(id);
     if (!d) return;
-    openModal("<h2>Delete this deal?</h2><p>Delete this deal and its quote permanently? This also removes its tasks, activity, quote and lines. This can't be undone.</p><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='danger' data-act='delete-deal-ok' data-id='" + d.id + "'>Delete</button></div>");
+    openModal("<h2>Delete this deal?</h2><p>Delete this deal and its quote permanently? This also removes its tasks, activity, quote and lines. This can't be undone.</p><p>Any signed-in teammate can delete a test deal. The company keeps a note of who deleted it.</p><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='danger' data-act='delete-deal-ok' data-id='" + d.id + "'>Delete</button></div>");
   }
   function askDeleteQuote(id) {
     var d = dealById(id);
     if (!d) return;
-    openModal("<h2>Delete this quote?</h2><p>Delete this quote permanently? The deal stays. This removes the quote and its lines. This can't be undone.</p><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='danger' data-act='delete-quote-ok' data-id='" + d.id + "'>Delete</button></div>");
+    openModal("<h2>Delete this quote?</h2><p>Delete this quote permanently? The deal stays. This removes the quote and its lines. This can't be undone.</p><p>Any signed-in teammate can delete a test quote. The deal stays on the board.</p><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='danger' data-act='delete-quote-ok' data-id='" + d.id + "'>Delete</button></div>");
+  }
+  function missingGuards(error) {
+    if (!error) return false;
+    var code = String(error.code || "");
+    var msg = String(error.message || error.details || "");
+    if (code === "PGRST202" || code === "42883") return true;
+    return /crm_deal_delete_guards/i.test(msg) && /schema cache|does not exist|could not find/i.test(msg);
   }
   async function commissionRole() {
     var email = (S.authEmail || "").trim();
@@ -2741,21 +2750,42 @@
     if (res.error) return { error: res.error };
     return { n: (res.data || []).length };
   }
+  async function guardCounts(id) {
+    var res = await CRMDB.db.rpc("crm_deal_delete_guards", { p_deal_id: id });
+    if (res.error) {
+      if (missingGuards(res.error)) return { missing: true };
+      return { error: res.error };
+    }
+    var row = res.data || {};
+    return { invoiceCount: +row.invoice_count || 0, flagCount: +row.flag_count || 0 };
+  }
   async function deleteBlock(d) {
     if (!window.CRMDelete) return "Delete checks did not load. Reload the page.";
     var fresh = await CRMDB.db.from("crm_deals").select("id,stage,qbo_doc_id,qbo_doc_type,qbo_customer_id,qbo_synced_at").eq("id", d.id).limit(1);
     if (fresh.error) return "Could not re-check this deal. " + CRMDB.explain(fresh.error);
     var row = (fresh.data || [])[0];
     if (!row) return "This deal is already gone.";
-    var role = await commissionRole();
-    if (role.error) return role.error + " Nothing was deleted.";
-    if (role.role !== "full") return "This was not deleted. QuickBooks invoices and uninvoiced flags are only visible to a full commission user, so this account cannot confirm the deal is safe to remove.";
-    var invoices = await rowsFor("crm_qb_invoices", "deal_id", d.id);
-    if (invoices.error) return "Could not check QuickBooks invoices. " + CRMDB.explain(invoices.error) + " Nothing was deleted.";
+    var invoiceCount;
+    var flagCount;
+    var guards = await guardCounts(d.id);
+    if (guards.missing) {
+      var role = await commissionRole();
+      if (role.error) return role.error + " Nothing was deleted.";
+      if (role.role !== "full") return "This was not deleted. QuickBooks invoices and uninvoiced flags are only visible to a full commission user, so this account cannot confirm the deal is safe to remove.";
+      var invoices = await rowsFor("crm_qb_invoices", "deal_id", d.id);
+      if (invoices.error) return "Could not check QuickBooks invoices. " + CRMDB.explain(invoices.error) + " Nothing was deleted.";
+      var flags = await rowsFor("crm_uninvoiced_flags", "deal_id", d.id);
+      if (flags.error) return "Could not check uninvoiced flags. " + CRMDB.explain(flags.error) + " Nothing was deleted.";
+      invoiceCount = invoices.n;
+      flagCount = flags.n;
+    } else if (guards.error) {
+      return "Could not check QuickBooks invoices and uninvoiced flags. " + CRMDB.explain(guards.error) + " Nothing was deleted.";
+    } else {
+      invoiceCount = guards.invoiceCount;
+      flagCount = guards.flagCount;
+    }
     var payments = await rowsFor("crm_order_payments", "deal_id", d.id);
     if (payments.error) return "Could not check payments. " + CRMDB.explain(payments.error) + " Nothing was deleted.";
-    var flags = await rowsFor("crm_uninvoiced_flags", "deal_id", d.id);
-    if (flags.error) return "Could not check uninvoiced flags. " + CRMDB.explain(flags.error) + " Nothing was deleted.";
     var lines = await CRMDB.db.from("crm_deal_lines").select("id,qb_invoice_id").eq("deal_id", d.id);
     if (lines.error) return "Could not check product lines. " + CRMDB.explain(lines.error) + " Nothing was deleted.";
     var lineInvoices = (lines.data || []).filter(function (l) { return l.qb_invoice_id != null && String(l.qb_invoice_id).trim() !== ""; }).length;
@@ -2764,9 +2794,9 @@
       stageName: stageName(row.stage),
       stages: S.stages,
       qbo: row,
-      invoiceCount: invoices.n,
+      invoiceCount: invoiceCount,
       paymentCount: payments.n,
-      flagCount: flags.n,
+      flagCount: flagCount,
       lineInvoiceCount: lineInvoices
     });
     if (why.length) return "This was not deleted. " + why.join(" ");
@@ -2798,7 +2828,7 @@
       if (!res.data || !res.data.length) { toast("This deal was not deleted. Its stage changed, or the database kept the row.", "bad"); return; }
       forgetDeal(d.id);
       closeDrawer();
-      if (companyId) await addActivity({ company_id: companyId, deal_id: null, kind: "note", note: "Deleted deal: " + desc + " (" + worth + ") by " + who, by: who });
+      await addActivity({ company_id: companyId || null, deal_id: null, kind: "note", note: "Deleted deal: " + desc + " (" + worth + ") by " + who, by: who });
       render();
       toast("Deleted.");
     } finally {
