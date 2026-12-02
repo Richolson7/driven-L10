@@ -1134,6 +1134,12 @@
     h += "<li><b>Prefill the link.</b> Add the invoice and amount, like <span class='log'>pay.html?invoice=20539&amp;amount=1964.80</span>. The customer sees those values filled in. Copy customer link on that page copies the same kind of link.</li>";
     h += "<li><b>They finish on PayTrace.</b> Continue to secure payment opens the PayTrace hosted page. The PayTrace link inside pay.html is the source. Driven never sees the card number.</li>";
     h += "</ol><p class='log'>Customer questions: 612-802-3187 or orders@drivensol.com.</p></div></div>";
+    h += "<div class='sect' id='training-vendor-order' style='margin-top:28px'><h2>Top vendors first</h2><p class='lead'>On the vendor portal, a category filter puts the vendors to call first. Staff only. Customers do not see this list.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
+    h += "<li><b>Pick a category, or search for one.</b> The board and the vendor list keep this order, including when a search is combined with a category. Product lines use it for the vendors on that line.</li>";
+    h += "<li><b>Stage first.</b> Buying from, then Approved, Vetting, Prospect, Dormant, and Do not use.</li>";
+    h += "<li><b>Then the tie-breakers.</b> Preferred for a product in that category, then the scorecard (Utilize, then a higher average; no score after scored vendors), then higher volume when it is on file, then a more recent last order, then the name. If nobody is marked preferred, that step changes nothing.</li>";
+    h += "<li><b>Setters do not see balances or supplier cost.</b> Those numbers are not on this list.</li>";
+    h += "</ol><p style='margin:8px 0 0'><a class='ghost' href='vendors.html' style='text-decoration:none'>Open the vendor portal</a> <a class='ghost' href='docs/vendor-category-order.md' style='text-decoration:none'>Open the guide</a></p></div></div>";
     h += "<div class='sect' id='training-quote-products' style='margin-top:28px'><h2>Adding a product to a quote</h2><p class='lead'>The catalog on a quote lists two columns. The quote line still stores the rest.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
     h += "<li><b>Open the quote.</b> Use New quote, or Open quote on a deal, then look at Line items.</li>";
     h += "<li><b>The catalog shows QuickBooks SKU and Description.</b> Rows stay A to Z by QuickBooks SKU, including after a search. Cost, price, category, and vendor are not columns on this list.</li>";
