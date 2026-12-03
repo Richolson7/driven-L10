@@ -290,7 +290,9 @@
       ".vm-decision.replace{border-left-color:var(--bad)}.vm-decision.watch{border-left-color:var(--warn)}",
       ".vm-video{margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}",
       ".vm-video video{width:100%;max-width:860px;border-radius:8px;background:#000;display:block}",
-      ".vm-steps{margin:0 0 12px;padding-left:18px}.vm-steps li{margin:6px 0}"
+      ".vm-steps{margin:0 0 12px;padding-left:18px}.vm-steps li{margin:6px 0}",
+      ".vm-order-tip{color:var(--muted);font-size:13px;border-bottom:1px dotted var(--muted);cursor:help}",
+      ".vm-order-help{margin:8px 0 0}"
     ].join("\n");
     var el = document.createElement("style");
     el.id = "vm-style";
@@ -426,12 +428,39 @@
     view.innerHTML = h + "</div>";
     wire();
   }
+  function exactCategoryQuery(q) {
+    q = words(q).trim();
+    if (!q) return "";
+    var hit = opts(V.rows.map(function (r) { return r.category; })).filter(function (c) { return words(c).trim() === q; })[0];
+    if (hit) return hit;
+    var t = V.types.filter(function (ty) {
+      return words(ty.name).trim() === q || (ty.aliases || []).some(function (a) { return words(a).trim() === q; });
+    })[0];
+    return t ? t.name : "";
+  }
+  /* Category select, a search that is exactly a category, or both together. */
+  function categoryOrderContext() {
+    if (!window.CRMVendorOrder) return null;
+    var label = V.category || exactCategoryQuery(V.q);
+    if (!label) return null;
+    return CRMVendorOrder.contextFor(label, V.types);
+  }
+  function sortForCategory(list, ctx) {
+    if (!ctx) return list;
+    if (!window.CRMVendorOrder) return list.slice().sort(function (a, b) { return (RANK[b.stage] || 0) - (RANK[a.stage] || 0) || cmpName(a.name, b.name); });
+    return CRMVendorOrder.sortEntities(list, ctx, { products: V.vprod, catalog: V.catalog });
+  }
+  function orderHelp() { return window.CRMVendorOrder ? CRMVendorOrder.help : "Top vendors first."; }
   function filterBar(withCrm) {
     var cats = opts(V.rows.map(function (r) { return r.category; }));
+    var help = orderHelp();
     var h = "<div class='bar'><input type='search' id='vmQ' placeholder='Search vendors, products, places' value='" + esc(V.q) + "'>" +
-      "<select id='vmCat'><option value=''>All categories</option>" + cats.map(function (c) { return "<option" + (V.category === c ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select>";
+      "<select id='vmCat' title='" + esc(help) + "'><option value=''>All categories</option>" + cats.map(function (c) { return "<option" + (V.category === c ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select>" +
+      "<span class='vm-order-tip' tabindex='0' title='" + esc(help) + "'>Top vendors first</span>";
     if (withCrm) h += "<select id='vmShow'><option value='crm'" + (V.listShow === "crm" ? " selected" : "") + ">In the CRM</option><option value='buying'" + (V.listShow === "buying" ? " selected" : "") + ">Buying from</option><option value='all'" + (V.listShow === "all" ? " selected" : "") + ">Everyone, prospects too</option><option value='overhead'" + (V.listShow === "overhead" ? " selected" : "") + ">Overhead vendors</option></select>";
-    return h + "</div>";
+    h += "</div>";
+    if (categoryOrderContext()) h += "<p class='log vm-order-help' id='vmOrderHelp'>" + esc(help) + "</p>";
+    return h;
   }
   function entMatch(e) {
     if (V.category && e.categories.indexOf(V.category) < 0) return false;
@@ -446,8 +475,10 @@
       "<div class='zone sales vm-src'>Sourcing<small>find and vet</small></div>" +
       "<div class='zone operations vm-buy'>Buying<small>approved and active</small></div>" +
       "<div class='zone vm-off'>Off<small>not buying</small></div>";
+    var ctx = categoryOrderContext();
     STAGES.forEach(function (st) {
-      var list = ents.filter(function (e) { return e.stage === st[0]; }).sort(cardSort);
+      var list = ents.filter(function (e) { return e.stage === st[0]; });
+      list = ctx ? sortForCategory(list, ctx) : list.sort(cardSort);
       var limit = V["lim_" + st[0]] || 40;
       h += "<div class='col' data-vm-drop='" + st[0] + "'><div class='colhead'><h3>" + st[1] + " <span class='ct'>" + list.length + "</span></h3>" +
         "<div class='tot'>" + colTotal(list, st[0]) + "</div></div><div class='cards'>" +
@@ -488,7 +519,9 @@
       if (V.listShow === "crm" && !e.companyId) return false;
       if (V.listShow === "buying" && e.stage !== "active") return false;
       return entMatch(e);
-    }).sort(function (a, b) { return cmpName(a.name, b.name); });
+    });
+    var ctx = categoryOrderContext();
+    ents = ctx ? sortForCategory(ents, ctx) : ents.sort(function (a, b) { return cmpName(a.name, b.name); });
     var cost = canCost();
     var h = filterBar(true);
     h += "<div class='panel tablewrap'><table><thead><tr><th>Vendor</th><th>Stage</th><th>Category</th><th>Last order</th><th>Last touch</th><th>Next follow-up</th><th class='vm-num'>Contacts</th>" +
@@ -1003,8 +1036,9 @@
   function vendorsForType(t) {
     if (!t) return [];
     var names = [t.name].concat(t.aliases || []).map(function (a) { return words(a).trim(); });
-    return V.ents.filter(function (e) { return !e.overhead && e.stage !== "do_not_use" && e.rows.some(function (r) { return names.indexOf(words(r.category).trim()) >= 0; }); })
-      .sort(function (a, b) { return (RANK[b.stage] || 0) - (RANK[a.stage] || 0) || cmpName(a.name, b.name); });
+    var list = V.ents.filter(function (e) { return !e.overhead && e.stage !== "do_not_use" && e.rows.some(function (r) { return names.indexOf(words(r.category).trim()) >= 0; }); });
+    var ctx = window.CRMVendorOrder ? CRMVendorOrder.contextFor(t.name, V.types) : null;
+    return sortForCategory(list, ctx);
   }
   function productType(p) { return p.category_id ? typeById(p.category_id) : null; }
 
@@ -1015,8 +1049,10 @@
       h += "<div class='vm-h3'>" + esc(c) + " <span class='vm-dim'>" + list.length + "</span></div>";
       h += list.length ? "<div class='panel tablewrap'><table class='vm-types'><colgroup><col style='width:28%'><col style='width:40%'><col style='width:10%'><col style='width:10%'><col style='width:12%'></colgroup><thead><tr><th>Product line</th><th>Also called</th><th class='vm-num'>Products</th><th class='vm-num'>Vendors</th><th></th></tr></thead><tbody>" + list.map(function (t) {
         var np = V.catalog.filter(function (p) { return String(p.category_id) === String(t.id); }).length;
+        var vs = vendorsForType(t);
+        var tip = "Top vendors first" + (vs.length ? ": " + vs.slice(0, 8).map(function (e) { return e.name; }).join(", ") : "");
         return "<tr" + (t.active === false ? " style='opacity:.55'" : "") + "><td><b>" + esc(t.name) + "</b>" + (t.active === false ? " <span class='chip'>Hidden</span>" : "") + (t.description ? "<div class='vm-dim'>" + esc(t.description) + "</div>" : "") + "</td>" +
-          "<td class='vm-wrap'>" + esc((t.aliases || []).join(", ")) + "</td><td class='vm-num'>" + (np ? "<button class='linkbtn' data-vm='type-products' data-id='" + t.id + "'>" + np + "</button>" : "0") + "</td><td class='vm-num'>" + vendorsForType(t).length + "</td>" +
+          "<td class='vm-wrap'>" + esc((t.aliases || []).join(", ")) + "</td><td class='vm-num'>" + (np ? "<button class='linkbtn' data-vm='type-products' data-id='" + t.id + "'>" + np + "</button>" : "0") + "</td><td class='vm-num' title='" + esc(tip) + "'>" + vs.length + "</td>" +
           "<td style='white-space:nowrap'><button class='ghost' data-vm='type-edit' data-id='" + t.id + "'>Edit</button> <button class='ghost' data-vm='type-merge' data-id='" + t.id + "'>Merge</button></td></tr>";
       }).join("") + "</tbody></table></div>" : "<p class='empty'>No product line in " + esc(c) + " yet. Add one, then link products and vendors to it.</p>";
     });
@@ -1111,9 +1147,10 @@
     document.getElementById("npCrm").value = isNew ? val("npNewCrm") : t ? t.crm_category : "";
     var box = document.getElementById("npVendors");
     var list = vendorsForType(t);
-    box.innerHTML = list.length ? list.slice(0, 30).map(function (e) {
+    var help = "<p class='log'><span class='vm-order-tip' tabindex='0' title='" + esc(orderHelp()) + "'>Top vendors first</span></p>";
+    box.innerHTML = help + (list.length ? list.slice(0, 30).map(function (e) {
       return "<label><input type='checkbox' data-np-vendor='" + e.key + "'> " + esc(e.name) + " <span class='vm-dim'>" + stageName(e.stage) + "</span></label>";
-    }).join("") + "<span class='vm-dim'>Tick the ones that make this product. They become its quote vendors.</span>" : "<span class='vm-dim'>" + (t ? "No vendors on file for this type yet. Link them later from the product." : isNew ? "Link vendors after the type is created." : "Pick a type to see its vendors.") + "</span>";
+    }).join("") + "<span class='vm-dim'>Tick the ones that make this product. They become its quote vendors.</span>" : "<span class='vm-dim'>" + (t ? "No vendors on file for this type yet. Link them later from the product." : isNew ? "Link vendors after the type is created." : "Pick a type to see its vendors.") + "</span>");
   }
   async function saveProduct() {
     var name = val("npName");
@@ -2003,6 +2040,12 @@
     h += "<div class='vm-h3'>How to add a product line</div><ol class='vm-steps'><li>Open Product lines. Under the search box, choose Product lines, then Add a product line.</li><li>Name the line and pick the CRM category it belongs under. The category list itself stays fixed.</li><li>Add products on that line, and link the vendors who make them. The link is stored on the vendor product row.</li></ol>";
     h += "<div class='vm-h3'>How to rate a vendor</div><ol class='vm-steps'><li>Open the vendor and choose Scorecard. Rich, Amber, and Annie can save a rating.</li><li>Score values fit, delivery speed, and communication from 1 to 5. Saving adds a new row. Older ratings stay.</li><li>The latest row is the decision. Arrows show whether each score moved versus the previous rating.</li><li>Read Tracked performance beside the scores. Quote turnaround and late POs are there when the dates exist. They do not replace the three scores.</li></ol>";
     h += "<div class='vm-h3'>How to read the scorecard</div><ul class='vm-steps'><li><b>Utilize</b> means all three scores are 4 or 5. Keep using them.</li><li><b>Watch</b> means any score is a 3, and none are 1 or 2. Use them only with a backup quote.</li><li><b>Replace</b> means any score is 1 or 2. Stop new orders until reviewed.</li><li><b>Not rated</b> means there is no complete rating yet.</li></ul>";
+    h += "<div class='vm-h3' id='vmOrderTrain'>Top vendors first</div><p class='log'>Use this when you pick a category, search for a category, or open the vendors on a product line. The scorecard can be empty today. The same order applies once a rating is saved. Setters do not see balances or supplier cost.</p><ol class='vm-steps'>";
+    h += "<li>Stage comes first: Buying from, Approved, Vetting, Prospect, Dormant, then Do not use.</li>";
+    h += "<li>In that stage, a vendor marked preferred for a product in the category comes first. If nobody is marked preferred, skip that step.</li>";
+    h += "<li>Then the scorecard. Utilize (all three scores 4 or 5) ranks above other scores. A higher average of values fit, delivery speed, and communication comes next. No complete score sorts after scored vendors.</li>";
+    h += "<li>Then higher volume on file when we have it for that category, then a more recent last order, then the name.</li>";
+    h += "</ol><p class='log'><a href='docs/vendor-category-order.md'>Open the guide</a></p>";
     h += "<div class='vm-h3'>Where this fits quote to order</div><ol class='vm-steps'><li>A quote starts from a product line and the vendors linked to it.</li><li>Vendor quotes collect backup prices before we promise a customer a date.</li><li>Awarding a quote writes the vendor onto the order line. Owners can store the vendor cost there.</li><li>Approved vendors become CRM companies. Follow-ups, the order calendar, and QuickBooks stay on the vendor we actually buy from.</li></ol>";
     h += "<p class='log'><button class='ghost' type='button' id='vmTourAgain'>Take the tour again</button></p>";
     return h;
@@ -2012,6 +2055,7 @@
     { title: "Move around", body: "Board is home. Vendors is the list. Product lines group what we buy. Scorecard is the keep-or-replace decision. Training is the how-to.", sel: ".vm-nav" },
     { title: "Add a vendor", body: "This is the main action. Approved and Buying from also land in the CRM so the rest of the team can follow up.", sel: "[data-vm='new-vendor']" },
     { title: "The board", body: "Drag a card to change stage. The decision chip on the card is the latest scorecard.", sel: "#vmBoard" },
+    { title: "Top vendors first", body: "Pick a category, or search inside one. Top vendors first: Buying from, then Approved, Vetting, Prospect, Dormant, and Do not use. In a stage, preferred for that category comes first, then the scorecard, then volume and last order, then the name.", sel: "#vmCat" },
     { title: "Scorecard", body: "Open Scorecard to see Utilize, Watch, and Replace. Arrows compare the latest rating with the one before it.", sel: "[data-vm='sub'][data-v='sourcing']" },
     { title: "Training", body: "Steps for adding a vendor, a product line, and a rating live here, with this intro video. You can replay this tour any time.", sel: "[data-vm='sub'][data-v='training']" }
   ];
