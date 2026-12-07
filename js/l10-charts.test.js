@@ -81,5 +81,25 @@ assert.ok(hub.indexOf("scorecardReady") >= 0);
 var training = fs.readFileSync(path.join(root, "js", "crm-app.js"), "utf8");
 assert.ok(training.indexOf("Scorecard graphs") >= 0);
 assert.ok(training.indexOf("four-week graph under the numbers") >= 0);
+assert.ok(training.indexOf("weekly scorecard only") >= 0);
+assert.ok(hub.indexOf("l10_scorecard_weeks") >= 0);
+assert.ok(hub.indexOf("scorecardWeeksOnly") >= 0);
+assert.ok(hub.indexOf("!scorecardReady || scorecardWeeksOnly") >= 0);
+
+var sql = fs.readFileSync(path.join(root, "supabase", "migrations", "20261207172000_l10_scorecard_weeks.sql"), "utf8");
+assert.ok(sql.indexOf("function public.l10_scorecard_weeks()") >= 0);
+assert.ok(sql.indexOf("security definer") >= 0);
+assert.ok(sql.indexOf("revoke all on function public.l10_scorecard_weeks() from public, anon") >= 0);
+assert.ok(sql.indexOf("grant execute on function public.l10_scorecard_weeks() to authenticated") >= 0);
+["rich@drivensol.com", "landon@drivensol.com", "orders@drivensol.com", "logistics@drivensol.com", "amber@drivensol.com"].forEach(function (email) {
+  assert.ok(sql.indexOf(email) >= 0);
+});
+["revenue_weekly", "sales_by_week", "rigid_sales", "flexible_sales", "pallets_sales", "commission_freight", "pipeline", "quote_close_rate", "open_quotes", "new_opportunities", "wins", "losses", "quote_time", "fulfillment_time", "vendor_performance", "on_time_delivery"].forEach(function (key) {
+  assert.ok(sql.indexOf("'" + key + "'") >= 0);
+});
+["cash_on_hand", "net_profit", "gross_margin", "ar_days", "labor_pct_sales", "cc_allowlist"].forEach(function (blocked) {
+  assert.strictEqual(sql.indexOf(blocked), -1, blocked);
+});
+assert.ok(sql.indexOf("insert into") < 0);
 
 console.log("l10-charts tests passed");
