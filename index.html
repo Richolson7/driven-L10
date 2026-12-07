@@ -184,6 +184,10 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 .chart-title{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--td);margin-bottom:10px}
 .chart-note{font-family:'Barlow',sans-serif;font-size:10px;font-weight:500;letter-spacing:.2px;color:var(--td);margin:-6px 0 8px}
 .chart-wrap{position:relative;height:190px}
+.kpi-section{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#scorecard-lock{margin:0 0 14px}
+#scorecard-lock .sec-sub{margin-bottom:10px}
+#scorecard-auth-msg{min-height:1.2em}
 
 .rock-row{display:grid;grid-template-columns:1fr 110px 90px auto 32px;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.05);background:var(--s2)}
 .issue-row{display:grid;grid-template-columns:1fr 110px 130px 32px;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.05);background:var(--s2)}
@@ -197,12 +201,16 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 .add-row{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .add-row input{flex:1;min-width:160px}
 
+@media (max-width:800px){
+  .chart-grid{grid-template-columns:1fr}
+}
 @media (max-width:640px){
   .nav-actions{padding-left:12px}
   .tabs{padding-right:12px;gap:22px}
+  .content{padding:16px 12px 40px}
 }
 @media print {
-  .sync-bar,.links-bar,.tbtn,.actual-inp,.tabs,.nav-chrome,.add-row,.trow-del,.task-add-bar,.filter-row{display:none!important}
+  .sync-bar,.links-bar,.tbtn,.actual-inp,.tabs,.nav-chrome,.add-row,.trow-del,.task-add-bar,.filter-row,#scorecard-lock{display:none!important}
   body{background:#fff;color:#000}
   .kpi-table td,.kpi-table th{color:#000;border-color:#ccc}
   .chart-card{border-color:#ccc;background:#fff}
@@ -362,7 +370,7 @@ body.print-scorecard-only #panel-l10{display:block!important}
   <!-- ═══ SALES ═══ -->
   <div class="panel" id="panel-sales">
     <div class="sec-title">💵 Sales</div>
-    <div class="sec-sub">4-week trend, same numbers as the Command Center. Edit values on the Scorecard tab.</div>
+    <div class="sec-sub">Four-week trend for each Sales metric, with the target as a purple dashed line. Edit values on the Scorecard tab.</div>
     <div class="chart-grid" id="sales-chart-grid"></div>
   </div>
 
@@ -374,7 +382,7 @@ body.print-scorecard-only #panel-l10{display:block!important}
   <!-- ═══ OPS ═══ -->
   <div class="panel" id="panel-ops">
     <div class="sec-title">⚙️ Ops</div>
-    <div class="sec-sub">4-week trend, same numbers as the Command Center. Edit values on the Scorecard tab.</div>
+    <div class="sec-sub">Four-week trend for each Ops metric, with the target as a purple dashed line. Edit values on the Scorecard tab.</div>
     <div class="chart-grid" id="ops-chart-grid"></div>
   </div>
 
@@ -384,21 +392,35 @@ body.print-scorecard-only #panel-l10{display:block!important}
       <div class="sec-title" style="margin:0">📋 Sales</div>
       <button class="tbtn green" onclick="printScorecardOnly()">🖨️ Print Scorecard Only</button>
     </div>
+    <p class="sec-sub" id="scorecard-guide">Each graph sits with its numbers and shows the last four saved weeks. The solid line is the weekly number. The purple dashed line is the target. A week that was never entered is left blank, not drawn as zero. Sign in with your CRM email if the weeks do not load.</p>
+    <div class="chart-card" id="scorecard-lock" hidden>
+      <div class="chart-title">Sign in to load the scorecard</div>
+      <p class="sec-sub">Same email and password as the CRM. The Command Center list is what unlocks these weeks. Tasks and the rest of the hub stay available either way. Create the password on the CRM first if you have not yet.</p>
+      <form id="scorecard-auth" class="add-row">
+        <input class="tinp" id="scorecard-email" type="email" autocomplete="username" placeholder="you@drivensol.com" required>
+        <input class="tinp" id="scorecard-password" type="password" autocomplete="current-password" placeholder="Password" required>
+        <button class="tbtn green" id="scorecard-signin" type="submit">Sign in</button>
+        <button class="tbtn" id="scorecard-google" type="button">Google</button>
+      </form>
+      <button class="tbtn" id="scorecard-signout" type="button" hidden>Sign out</button>
+      <p class="sec-sub" id="scorecard-auth-msg" role="status"></p>
+    </div>
     <div id="kpi-Sales"></div>
+    <div class="chart-grid" id="scorecard-charts-Sales" aria-label="Sales trends"></div>
     <div class="sec-title">⚙️ Ops</div>
     <div id="kpi-Ops"></div>
-    <div class="sec-title">📈 Scorecard — Sales + Ops (4-Week Trend)</div>
-    <div class="sec-sub">Everything above and below prints on this same page — hit Print for the full packet.</div>
-    <div class="chart-grid" id="chart-grid"></div>
+    <div class="chart-grid" id="scorecard-charts-Ops" aria-label="Ops trends"></div>
   </div>
 
 </div>
 
+<script src="js/l10-charts.js"></script>
 <script>
 const {createClient} = supabase;
 const db = createClient(
   'https://igaylyhkssahczubiztb.supabase.co',
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnYXlseWhrc3NhaGN6dWJpenRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyOTk3MzQsImV4cCI6MjA5Mjg3NTczNH0.iiRC320be1-kLa8tQoTupqWTu_8yTaEaJGVpdI4dnAo'
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnYXlseWhrc3NhaGN6dWJpenRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyOTk3MzQsImV4cCI6MjA5Mjg3NTczNH0.iiRC320be1-kLa8tQoTupqWTu_8yTaEaJGVpdI4dnAo',
+  { auth: { detectSessionInUrl: true, persistSession: true } }
 );
 const DB_ROW = 'driven_cmd';
 
@@ -483,6 +505,9 @@ function showPanel(id, el, opts){
   if (id === 'meeting'){
     try { renderAgendaSidebar(); renderStepMain(); } catch(e){ console.error(e); }
   }
+  if (id === 'l10' || id === 'sales' || id === 'ops'){
+    requestAnimationFrame(()=>{ Object.values(chartInstances).forEach(c=>{ try { c.resize(); } catch(err){} }); });
+  }
   if (!opts.keepScroll) window.scrollTo(0, 0);
   if (!opts.fromHistory){
     const same = history.state && history.state.hub && history.state.panel === id;
@@ -509,11 +534,24 @@ function goBack(){
   else window.scrollTo(0, 0);
 }
 
+function authCallbackPending(){
+  return /access_token=|refresh_token=|error=|error_description=/.test(location.hash + location.search);
+}
 function initHubNav(){
+  const params = new URLSearchParams(location.search);
   const hash = (location.hash || '').replace(/^#/, '');
-  const start = (/^[a-z0-9_-]+$/i.test(hash) && document.getElementById('panel-'+hash)) ? hash : HOME_PANEL;
-  const url = start === HOME_PANEL ? (location.pathname + location.search) : ('#' + start);
-  history.replaceState({panel:start, hub:true, seq:0}, '', url);
+  const oauth = authCallbackPending();
+  const start = (!oauth && params.get('scorecard') === '1')
+    ? 'l10'
+    : ((/^[a-z0-9_-]+$/i.test(hash) && document.getElementById('panel-'+hash)) ? hash : HOME_PANEL);
+  if (!oauth && params.get('scorecard') === '1'){
+    params.delete('scorecard');
+    history.replaceState({panel:'l10', hub:true, seq:0}, '', location.pathname + (params.toString() ? '?'+params.toString() : '') + '#l10');
+  }
+  if (!oauth){
+    const url = start === HOME_PANEL ? (location.pathname + location.search) : ('#' + start);
+    history.replaceState({panel:start, hub:true, seq:0}, '', url);
+  }
   if (start !== HOME_PANEL) showPanel(start, null, {fromHistory:true});
   else updateNavButtons();
   window.addEventListener('popstate', (e)=>{
@@ -530,24 +568,71 @@ function getStatus(value, kpi){
   return v>=kpi.target ? 'g' : v>=kpi.floor ? 'a' : 'r';
 }
 
+let scorecardReady = false;
+function scorecardMsg(text){
+  const el = document.getElementById('scorecard-auth-msg');
+  if (el) el.textContent = text || '';
+}
+async function refreshScorecardLock(){
+  const box = document.getElementById('scorecard-lock');
+  if (!box) return;
+  if (scorecardReady){ box.hidden = true; scorecardMsg(''); return; }
+  box.hidden = false;
+  const sessionRes = await db.auth.getSession();
+  const session = sessionRes.data && sessionRes.data.session;
+  const form = document.getElementById('scorecard-auth');
+  const out = document.getElementById('scorecard-signout');
+  if (form) form.hidden = !!session;
+  if (out) out.hidden = !session;
+  if (session){
+    const email = session.user && session.user.email ? session.user.email : 'This account';
+    scorecardMsg(email + ' is signed in, but it is not on the Command Center list, so these weeks stay hidden.');
+  }
+}
 async function loadData(){
   let loadOk = false;
   try {
-    const {data:row,error} = await db.from('dashboard_data').select('*').eq('id',DB_ROW).single();
-    if (error) throw error;
-    data = (row && row.week_data) || {};
-    issues = (row && row.issues) || [];
-    notes = (row && row.meeting_notes) || { segueByPerson:{}, headlines:'', cascade:'', rating:'' };
-    if (!notes.segueByPerson) notes.segueByPerson = {};
-    participants = (row && row.participants) || DEFAULT_PARTICIPANTS.slice();
-    meetingHistory = (row && row.meeting_history) || [];
-    loadOk = true;
-    setSync('live');
-    if (row && row.updated_at){
-      const ago = Math.round((Date.now()-new Date(row.updated_at))/60000);
-      document.getElementById('last-sync').textContent = ago<2?'just now':ago<60?ago+'m ago':Math.round(ago/60)+'h ago';
+    await db.auth.getSession();
+    if (new URLSearchParams(location.search).get('scorecard') === '1' && !authCallbackPending()){
+      const params = new URLSearchParams(location.search);
+      params.delete('scorecard');
+      history.replaceState({panel:'l10', hub:true, seq:(history.state && history.state.seq) || 0}, '', location.pathname + (params.toString() ? '?'+params.toString() : '') + '#l10');
+      if (currentPanel !== 'l10') showPanel('l10', null, {fromHistory:true});
     }
-  } catch(e){ setSync('error'); toast('⚠️ Could not load saved data — showing nothing to avoid overwriting it. Reload to retry.'); }
+    const res = await db.from('dashboard_data').select('*').eq('id',DB_ROW).maybeSingle();
+    if (res.error && res.error.code !== 'PGRST116') throw res.error;
+    const row = res.error ? null : res.data;
+    if (!row){
+      data = {};
+      issues = [];
+      notes = { segueByPerson:{}, headlines:'', cascade:'', rating:'' };
+      meetingHistory = [];
+      scorecardReady = false;
+      setSync('error');
+      await refreshScorecardLock();
+    } else {
+      data = row.week_data || {};
+      issues = row.issues || [];
+      notes = row.meeting_notes || { segueByPerson:{}, headlines:'', cascade:'', rating:'' };
+      if (!notes.segueByPerson) notes.segueByPerson = {};
+      participants = row.participants || DEFAULT_PARTICIPANTS.slice();
+      meetingHistory = row.meeting_history || [];
+      loadOk = true;
+      scorecardReady = true;
+      setSync('live');
+      await refreshScorecardLock();
+      if (row.updated_at){
+        const ago = Math.round((Date.now()-new Date(row.updated_at))/60000);
+        document.getElementById('last-sync').textContent = ago<2?'just now':ago<60?ago+'m ago':Math.round(ago/60)+'h ago';
+      }
+    }
+  } catch(e){
+    data = {};
+    scorecardReady = false;
+    setSync('error');
+    await refreshScorecardLock();
+    scorecardMsg('The scorecard did not load. Sign in and try again. Nothing was overwritten.');
+  }
 
   await Promise.all([loadRocks(), loadTasks(), loadSprints()]);
 
@@ -569,6 +654,8 @@ function debouncedSave(){ clearTimeout(saveTimer); saveTimer=setTimeout(saveAllD
 async function saveAllData(){
   // Rocks and Tasks save themselves per-row (see ROCKS / TASKS sections below).
   // This only covers the remaining meeting-blob fields (week_data, issues, notes, participants, history).
+  // Skip the write until the row has loaded. An empty week_data object would replace the saved weeks.
+  if (!scorecardReady) return;
   try {
     await db.from('dashboard_data').upsert({
       id: DB_ROW, week_data: data, issues: issues,
@@ -580,6 +667,7 @@ async function saveAllData(){
 }
 
 db.channel('driven-l10-rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'dashboard_data',filter:'id=eq.'+DB_ROW}, payload=>{
+  if (!scorecardReady) return;
   data = payload.new.week_data || {};
   issues = payload.new.issues || [];
   notes = payload.new.meeting_notes || notes;
@@ -1232,57 +1320,12 @@ function renderIssues(){
 // ══════════════════════════════════════════════════════════
 // KPI TABLES / CHARTS
 // ══════════════════════════════════════════════════════════
-// Scale to the four weekly values. A target is drawn only when it fits on that
-// scale without squeezing the W1–W4 trend into a flat line.
-function weeklyAxis(trend, target){
-  const nums = trend.map(v => Number.isFinite(+v) ? +v : 0);
-  const lo = Math.min(...nums);
-  const hi = Math.max(...nums);
-  const span = hi - lo;
-  const pad = span > 0 ? span * 0.25 : (Math.abs(hi) > 0 ? Math.abs(hi) * 0.2 : 1);
-  let yMin = lo - pad;
-  let yMax = hi + pad;
-  const nonNeg = nums.every(v => v >= 0);
-  if (nonNeg && yMin < 0) yMin = 0;
-  if (yMax <= yMin) yMax = yMin + 1;
-
-  let showTarget = false;
-  if (target == null || target === '') return { yMin, yMax, showTarget };
-  const t = Number(target);
-  if (Number.isFinite(t)) {
-    if (t >= yMin && t <= yMax) {
-      showTarget = true;
-    } else if (span > 0) {
-      const extMin = Math.min(yMin, t);
-      const extMax = Math.max(yMax, t);
-      const axis = extMax - extMin || 1;
-      if ((hi - lo) / axis >= 0.4) {
-        yMin = extMin;
-        yMax = extMax;
-        showTarget = true;
-      }
-    }
-    if (showTarget) {
-      const slack = (yMax - yMin) * 0.06 || 1;
-      if (t > hi) yMax = t + slack;
-      if (t < lo) yMin = nonNeg ? Math.max(0, t - slack) : t - slack;
-    }
-  }
-  return { yMin, yMax, showTarget };
-}
 function sparkline(key, kpi){
-  const trend = ['w1','w2','w3','w4'].map(w=>getW(key,w));
-  const status = getStatus(trend[3], kpi);
-  const color = status==='g' ? '#5CB800' : status==='a' ? '#FFB800' : trend[3] ? '#FF4444' : '#4A5E58';
-  const { yMin, yMax } = weeklyAxis(trend, null);
-  const range = (yMax - yMin) || 1;
-  const w=100, h=32;
-  const pts = trend.map((v,i)=>{
-    const x = (i/3)*w;
-    const y = 1 + (h-2) * (1 - (v - yMin) / range);
-    return `${x},${y}`;
-  }).join(' ');
-  return `<svg class="mini-chart" viewBox="0 0 ${w} ${h}"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const trend = L10Charts.weekSeries(data, key);
+  const current = trend[3];
+  const status = current != null ? getStatus(current, kpi) : 'n';
+  const color = status==='g' ? '#5CB800' : status==='a' ? '#FFB800' : current != null ? '#FF4444' : '#4A5E58';
+  return L10Charts.sparkline(trend, kpi, color);
 }
 function renderKPITable(tab){
   const kpis = KPIS[tab];
@@ -1311,14 +1354,15 @@ function renderKPITable(tab){
 function renderChartsInto(containerId, tabs){
   const grid = document.getElementById(containerId);
   if (!grid) return;
+  const labels = L10Charts.weekLabels(data);
   let html = '';
   tabs.forEach(tab=>{
     KPIS[tab].forEach((kpi,idx)=>{
       const id = `chart-${containerId}-${tab}-${idx}-${kpi.key}`;
-      const trend = ['w1','w2','w3','w4'].map(w=>getW(kpi.key,w));
-      const axis = weeklyAxis(trend, kpi.target);
-      const note = axis.showTarget ? '' : `<div class="chart-note">Target ${Number(kpi.target).toLocaleString()} off this scale</div>`;
-      html += `<div class="chart-card"><div class="chart-title">${kpi.label}</div>${note}<div class="chart-wrap"><canvas id="${id}"></canvas></div></div>`;
+      const trend = L10Charts.weekSeries(data, kpi.key);
+      const known = trend.some(v => v != null);
+      const note = known ? '' : `<div class="chart-note">${scorecardReady ? 'No weeks saved yet' : 'Sign in to load saved weeks'}</div>`;
+      html += `<div class="chart-card"><div class="chart-title">${kpi.label}</div>${note}<div class="chart-wrap"><canvas id="${id}" aria-label="${kpi.label} over the last four weeks"></canvas></div></div>`;
     });
   });
   grid.innerHTML = html;
@@ -1326,23 +1370,17 @@ function renderChartsInto(containerId, tabs){
     KPIS[tab].forEach((kpi,idx)=>{
       const id = `chart-${containerId}-${tab}-${idx}-${kpi.key}`;
       const ctx = document.getElementById(id);
-      if (!ctx) return;
-      const trend = ['w1','w2','w3','w4'].map(w=>getW(kpi.key,w));
-      const axis = weeklyAxis(trend, kpi.target);
-      const datasets = [
-        { label:kpi.label, data:trend, borderColor:'#39FF14', backgroundColor:'#39FF1422', tension:.3, fill:true, pointRadius:3 }
-      ];
-      if (axis.showTarget) {
-        datasets.push({ label:'Target', data:[kpi.target,kpi.target,kpi.target,kpi.target], borderColor:'#7c3aed', borderDash:[4,3], pointRadius:0 });
-      }
+      if (!ctx || typeof Chart === 'undefined') return;
+      const trend = L10Charts.weekSeries(data, kpi.key);
+      const built = L10Charts.lineDatasets(trend, kpi, '#39FF14');
       chartInstances[id] = new Chart(ctx, {
         type:'line',
-        data:{ labels:['W1','W2','W3','W4'], datasets },
+        data:{ labels, datasets: built.datasets },
         options:{ responsive:true, maintainAspectRatio:false,
           plugins:{ legend:{labels:{color:'#8FA8A0',font:{size:10}}} },
           scales:{
-            x:{ticks:{color:'#8FA8A0'},grid:{color:'rgba(255,255,255,.05)'}},
-            y:{min:axis.yMin, max:axis.yMax, ticks:{color:'#8FA8A0', callback:v=>Number(v).toLocaleString()}, grid:{color:'rgba(255,255,255,.05)'}}
+            x:{ticks:{color:'#8FA8A0', maxRotation:0, autoSkip:false},grid:{color:'rgba(255,255,255,.05)'}},
+            y:{min:built.axis.yMin, max:built.axis.yMax, ticks:{color:'#8FA8A0', callback:v=>Number(v).toLocaleString()}, grid:{color:'rgba(255,255,255,.05)'}}
           }
         }
       });
@@ -1352,11 +1390,13 @@ function renderChartsInto(containerId, tabs){
 function renderCharts(){
   Object.values(chartInstances).forEach(c=>c.destroy());
   chartInstances = {};
-  renderChartsInto('chart-grid', ['Sales','Ops']);
+  renderChartsInto('scorecard-charts-Sales', ['Sales']);
+  renderChartsInto('scorecard-charts-Ops', ['Ops']);
   renderChartsInto('sales-chart-grid', ['Sales']);
   renderChartsInto('ops-chart-grid', ['Ops']);
 }
 async function shiftWeeks(){
+  if (!scorecardReady){ toast('Sign in before shifting weeks. Nothing was changed.'); return; }
   const allKeys = new Set();
   ['Sales','Ops'].forEach(tab => KPIS[tab].forEach(k=>allKeys.add(k.key)));
   allKeys.forEach(key=>{
@@ -1475,7 +1515,7 @@ function renderStepMain(){
     const ambers = allKpis.filter(k => getW(k.key,'w4') && getStatus(getW(k.key,'w4'),k)==='a');
     main.innerHTML = `
       <div class="step-title">SCORECARD — 10 min</div>
-      <div class="step-sub">Full detail lives on the Scorecard tab. Quick status here:</div>
+      <div class="step-sub">Full detail and the four-week graphs live on the Scorecard tab. The purple dashed line is the target. Quick status here:</div>
       <div style="display:flex;gap:16px;font-family:'Barlow Condensed',sans-serif;font-weight:700;margin-bottom:16px">
         <span style="color:#5CB800">${allKpis.length-reds.length-ambers.length} On Target</span>
         <span style="color:var(--amb)">${ambers.length} Watch</span>
@@ -1690,7 +1730,57 @@ function renderAll(){
   try { renderStepMain(); } catch(e){ console.error('renderStepMain', e); document.getElementById('meeting-main').innerHTML = `<div style="color:var(--red);font-size:12px">Meeting step error: ${e.message}<br>Open the browser console (F12) and send me what it says.</div>`; }
 }
 
+function plainScorecardAuthError(error){
+  const msg = (error && error.message) || '';
+  const code = String((error && error.code) || '');
+  const low = msg.toLowerCase();
+  if (code === 'invalid_credentials' || low.includes('invalid login')) return 'That email or password is wrong.';
+  if (low.includes('rate limit') || low.includes('too many')) return 'Too many tries. Wait a minute and try again.';
+  return msg || 'Sign-in did not work.';
+}
+function bindScorecardAuth(){
+  const form = document.getElementById('scorecard-auth');
+  if (!form) return;
+  form.addEventListener('submit', async (event)=>{
+    event.preventDefault();
+    const email = document.getElementById('scorecard-email').value.trim();
+    const password = document.getElementById('scorecard-password').value;
+    if (email.indexOf('@') < 1 || email.indexOf(' ') >= 0){ scorecardMsg('Enter the work email on the Command Center list.'); return; }
+    if (!password || password.length < 8){ scorecardMsg('Use a password of at least 8 characters.'); return; }
+    const btn = document.getElementById('scorecard-signin');
+    if (btn) btn.disabled = true;
+    scorecardMsg('Checking the password…');
+    const res = await db.auth.signInWithPassword({ email, password });
+    if (btn) btn.disabled = false;
+    if (res.error){ scorecardMsg(plainScorecardAuthError(res.error)); return; }
+    scorecardMsg('');
+    await loadData();
+  });
+  const google = document.getElementById('scorecard-google');
+  if (google) google.addEventListener('click', async ()=>{
+    scorecardMsg('Opening Google…');
+    const res = await db.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: location.origin + location.pathname + '?scorecard=1' }
+    });
+    if (res.error) scorecardMsg(plainScorecardAuthError(res.error));
+  });
+  const out = document.getElementById('scorecard-signout');
+  if (out) out.addEventListener('click', async ()=>{
+    scorecardReady = false;
+    data = {};
+    issues = [];
+    notes = { segueByPerson:{}, headlines:'', cascade:'', rating:'' };
+    meetingHistory = [];
+    await db.auth.signOut();
+    setSync('error');
+    await refreshScorecardLock();
+    renderAll();
+  });
+}
+
 document.getElementById('timer-segment').textContent = fmtClock(segSec);
+bindScorecardAuth();
 initHubNav();
 loadData();
 </script>
