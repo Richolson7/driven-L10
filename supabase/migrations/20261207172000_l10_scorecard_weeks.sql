@@ -1,19 +1,20 @@
--- Scorecard-only read. NOT applied until Rich approves this file.
+-- Team scorecard feed. Approved by Rich to go live.
 --
--- dashboard_data (the Command Center row) stays locked to the Command Center
--- allowlist: Rich, Dan, and Josh. This function does not change that policy
--- and does not add anyone to that list.
+-- dashboard_data stays locked to the Command Center allowlist: Rich, Dan,
+-- and Josh. This function does not change that policy and does not add
+-- anyone to that list. Amber is not on that list.
 --
--- It returns only the Sales and Ops week values the Level 10 scorecard graphs
--- draw, plus the four week dates. Cash, profit, margin, A/R, labor, and every
--- other key in week_data stay in the row. Meeting notes, issues, and history
--- are not returned. There is no write.
+-- It returns only weekly KPI numbers: sales activity, wins and losses,
+-- sales dollars, pipeline, quote time, ops metrics, and A/R days, plus the
+-- four week dates. Cash, net profit, gross margin, and labor percent are
+-- not copied out. Neither are meeting notes, issues, or history.
+-- There is no write.
 --
--- Callers: an active crm_team email that is one of Rich, Landon, Annie
--- (orders@drivensol.com), Patrick (logistics@drivensol.com), or Amber.
--- The check uses the JWT email, not user_metadata. House has no email and
--- is not included. Dan and Josh are not on this list; they already read the
--- full row through the Command Center allowlist.
+-- Callers: Rich, Landon, Annie (orders@drivensol.com), Patrick
+-- (logistics@drivensol.com), Amber, Dan, and Josh. The five CRM teammates
+-- must also be active on crm_team. Dan and Josh are not on crm_team; they
+-- are named here so the same feed works for them. The check uses the JWT
+-- email, not user_metadata.
 
 create or replace function public.l10_scorecard_weeks()
 returns jsonb
@@ -29,7 +30,13 @@ declare
     'landon@drivensol.com',
     'orders@drivensol.com',
     'logistics@drivensol.com',
-    'amber@drivensol.com'
+    'amber@drivensol.com',
+    'drdanyoung79@gmail.com',
+    'josh@drivensol.com'
+  ];
+  command_center text[] := array[
+    'drdanyoung79@gmail.com',
+    'josh@drivensol.com'
   ];
   metrics text[] := array[
     'revenue_weekly',
@@ -47,7 +54,8 @@ declare
     'quote_time',
     'fulfillment_time',
     'vendor_performance',
-    'on_time_delivery'
+    'on_time_delivery',
+    'ar_days'
   ];
   weeks text[] := array['w1', 'w2', 'w3', 'w4'];
   wd jsonb;
@@ -67,7 +75,7 @@ begin
     from public.crm_team t
     where t.active is true
       and lower(t.email) = caller
-  ) then
+  ) and not (caller = any (command_center)) then
     raise exception 'not allowed' using errcode = '42501';
   end if;
 
@@ -90,6 +98,18 @@ begin
     end loop;
   end loop;
 
+  -- Close rate is stored as close_rate. The scorecard graph uses quote_close_rate.
+  foreach week in array weeks loop
+    field := 'quote_close_rate_' || week;
+    if result ? field then
+      continue;
+    end if;
+    raw := wd -> ('close_rate_' || week);
+    if raw is not null and jsonb_typeof(raw) = 'number' then
+      result := result || jsonb_build_object(field, (raw #>> '{}')::numeric);
+    end if;
+  end loop;
+
   slots := wd -> 'slot_weeks';
   if slots is not null and jsonb_typeof(slots) = 'object' then
     result := result || jsonb_build_object('slot_weeks', '{}'::jsonb);
@@ -109,4 +129,4 @@ revoke all on function public.l10_scorecard_weeks() from public, anon;
 grant execute on function public.l10_scorecard_weeks() to authenticated;
 
 comment on function public.l10_scorecard_weeks() is
-  'Sales and Ops week values for the Level 10 graphs. Does not open dashboard_data. No finance keys. No writes.';
+  'Weekly scorecard KPIs for the team graphs. No cash, net profit, gross margin, or labor. Does not open dashboard_data. No writes.';
