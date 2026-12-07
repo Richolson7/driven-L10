@@ -1179,6 +1179,7 @@
     h += "<li><b>Expired / Rejected.</b> A deal that sits in Quote sent for more than 60 days is ready for Expired / Rejected. The column is on the pipeline before the database has that stage. Deals move there only after 20261116193000_quote_rejected_stage.sql is applied and the page is reloaded. Lost deals are left alone.</li>";
     h += "<li><b>Already signed in.</b> The CRM, vendor portal, and huddle skip the login card on the first paint when this browser already has a session. Saving a tab no longer jumps to the top. Switching tabs still does.</li>";
     h += "<li><b>Morning huddle.</b> The scoreboard is Customer service, Financial snapshot, Logistics, then Sales rep (Rich, Landon, Annie, Patrick, Team). The financial snapshot is hidden for setter logins. Patrick's week stays under his row. Check a task to mark it done, or add one for yourself.</li>";
+    h += "<li><b>Scorecard graphs.</b> On the Level 10 hub, open Scorecard. Every Sales and Ops metric has a four-week graph under the numbers. The solid line is the weekly value. The purple dashed line is the target. Sign in with your CRM email if the weeks are blank.</li>";
     h += "</ol><p style='margin:8px 0 0'><a class='ghost' href='docs/crm-updates.md' style='text-decoration:none'>Open the guide</a></p></div></div>";
     h += "<div class='sect' id='training-move-to-lost' style='margin-top:28px'><h2>Move a quote line to a lost sale</h2><p class='lead'>One line can leave the quote without a new pipeline stage.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
     h += "<li><b>Open the quote.</b> Each line has Move to Lost Sale, including a quote with only one line.</li>";
@@ -1220,7 +1221,8 @@
     { title: "Log it the same day", body: "Log call, Log email, and Log touch save your work under your name for the huddle.", sel: "[data-act='quick-log'][data-kind='call']" },
     { title: "Tools up top", body: "The route planner and the packaging calculator are one click away.", sel: "#calcBtn" },
     { title: "Orders", body: "When a deal reaches Customer PO it lands in Open orders. Delivery dates live on the Order calendar.", sel: ".tab[data-view='orders']" },
-    { title: "Training", body: "The intro and these steps live here. Replay this tour any time with Take the tour.", sel: ".tab[data-view='training']" }
+    { title: "Scorecard graphs", body: "On the Level 10 hub, open Scorecard. Every Sales and Ops metric has a four-week graph under the numbers. The purple dashed line is the target. Sign in with your CRM email if the weeks are blank." },
+    { title: "Training", body: "The intro and these steps live here, including Scorecard graphs. Replay this tour any time with Take the tour.", sel: ".tab[data-view='training']" }
   ];
   var tourStep = 0;
   function tourClearHl() { document.querySelectorAll(".tour-hl").forEach(function (el) { el.classList.remove("tour-hl"); }); }
