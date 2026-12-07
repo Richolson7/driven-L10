@@ -81,5 +81,11 @@ assert.ok(hub.indexOf("scorecardReady") >= 0);
 var training = fs.readFileSync(path.join(root, "js", "crm-app.js"), "utf8");
 assert.ok(training.indexOf("Scorecard graphs") >= 0);
 assert.ok(training.indexOf("four-week graph under the numbers") >= 0);
+assert.ok(training.indexOf("Use Google if that is how you sign in") >= 0);
+assert.ok(hub.indexOf("Use Google if that is how you sign in") >= 0);
+var allow = fs.readFileSync(path.join(root, "supabase", "migrations", "20261207170500_amber_scorecard_allowlist.sql"), "utf8");
+assert.ok(allow.indexOf("amber@drivensol.com") >= 0);
+assert.ok(allow.indexOf("on conflict (email) do nothing") >= 0);
+assert.ok(allow.indexOf("member") >= 0);
 
 console.log("l10-charts tests passed");
