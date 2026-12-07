@@ -392,10 +392,10 @@ body.print-scorecard-only #panel-l10{display:block!important}
       <div class="sec-title" style="margin:0">📋 Sales</div>
       <button class="tbtn green" onclick="printScorecardOnly()">🖨️ Print Scorecard Only</button>
     </div>
-    <p class="sec-sub" id="scorecard-guide">Each graph sits with its numbers and shows the last four saved weeks. The solid line is the weekly number. The purple dashed line is the target. A week that was never entered is left blank, not drawn as zero. Sign in with your CRM email if the weeks do not load.</p>
+    <p class="sec-sub" id="scorecard-guide">Each graph sits with its numbers and shows the last four saved weeks. The solid line is the weekly number. The purple dashed line is the target. A week that was never entered is left blank, not drawn as zero. Sign in the same way you open the CRM if the weeks do not load. Use Google if that is how you sign in. The team graphs are sales, wins, ops, and A/R days. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</p>
     <div class="chart-card" id="scorecard-lock" hidden>
-      <div class="chart-title">Sign in to load the scorecard</div>
-      <p class="sec-sub">Same email and password as the CRM. The Command Center list is what unlocks these weeks. Tasks and the rest of the hub stay available either way. Create the password on the CRM first if you have not yet.</p>
+      <div class="chart-title" id="scorecard-lock-title">Sign in to load the scorecard</div>
+      <p class="sec-sub" id="scorecard-lock-lead">Use the same sign-in as the CRM. Choose Google if that is how you open the CRM. A password only works if you already created one. The team sees the weekly scorecard graphs. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</p>
       <form id="scorecard-auth" class="add-row">
         <input class="tinp" id="scorecard-email" type="email" autocomplete="username" placeholder="you@drivensol.com" required>
         <input class="tinp" id="scorecard-password" type="password" autocomplete="current-password" placeholder="Password" required>
@@ -444,7 +444,8 @@ const KPIS = {
     { key: 'quote_time', label: 'Quote Time (hrs)', target: 4, floor: 24, reverse: true },
     { key: 'fulfillment_time', label: 'Order Fulfillment (days)', target: 2, floor: 5, reverse: true },
     { key: 'vendor_performance', label: 'Vendor Performance %', target: 95, floor: 75 },
-    { key: 'on_time_delivery', label: 'On Time Delivery %', target: 95, floor: 85 }
+    { key: 'on_time_delivery', label: 'On Time Delivery %', target: 95, floor: 85 },
+    { key: 'ar_days', label: 'A/R Days', target: null, floor: null, reverse: true }
   ]
 };
 
@@ -563,15 +564,23 @@ function initHubNav(){
 function getW(key, w){ return parseFloat(data[`${key}_${w}`]) || 0; }
 function setW(key, w, val){ data[`${key}_${w}`] = parseFloat(val) || 0; }
 function getStatus(value, kpi){
+  if (kpi.target == null || kpi.floor == null) return 'n';
   const v = parseFloat(value) || 0;
   if (kpi.reverse){ if (v<=kpi.floor) return 'g'; if (v<=kpi.target) return 'a'; return 'r'; }
   return v>=kpi.target ? 'g' : v>=kpi.floor ? 'a' : 'r';
 }
 
 let scorecardReady = false;
+let scorecardWeeksOnly = false;
 function scorecardMsg(text){
   const el = document.getElementById('scorecard-auth-msg');
   if (el) el.textContent = text || '';
+}
+function setScorecardLockCopy(title, lead){
+  const titleEl = document.getElementById('scorecard-lock-title');
+  const leadEl = document.getElementById('scorecard-lock-lead');
+  if (titleEl && title) titleEl.textContent = title;
+  if (leadEl && lead) leadEl.textContent = lead;
 }
 async function refreshScorecardLock(){
   const box = document.getElementById('scorecard-lock');
@@ -582,12 +591,31 @@ async function refreshScorecardLock(){
   const session = sessionRes.data && sessionRes.data.session;
   const form = document.getElementById('scorecard-auth');
   const out = document.getElementById('scorecard-signout');
+  if (scorecardWeeksOnly){
+    if (form) form.hidden = true;
+    if (out) out.hidden = !session;
+    setScorecardLockCopy(
+      'Weekly scorecard',
+      'These graphs are the weekly scorecard: sales, wins, ops, and A/R days. Cash, net profit, gross margin, and labor stay closed. The week boxes are read-only here.'
+    );
+    scorecardMsg('');
+    return;
+  }
   if (form) form.hidden = !!session;
   if (out) out.hidden = !session;
+  setScorecardLockCopy(
+    'Sign in to load the scorecard',
+    'Use the same sign-in as the CRM. Choose Google if that is how you open the CRM. A password only works if you already created one. The team sees the weekly scorecard graphs. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.'
+  );
   if (session){
     const email = session.user && session.user.email ? session.user.email : 'This account';
-    scorecardMsg(email + ' is signed in, but it is not on the Command Center list, so these weeks stay hidden.');
+    scorecardMsg(email + ' is signed in, but these weeks did not load. The Command Center record stays closed.');
   }
+}
+async function loadScorecardWeeks(){
+  const res = await db.rpc('l10_scorecard_weeks');
+  if (res.error || !res.data || typeof res.data !== 'object' || Array.isArray(res.data)) return null;
+  return res.data;
 }
 async function loadData(){
   let loadOk = false;
@@ -603,14 +631,23 @@ async function loadData(){
     if (res.error && res.error.code !== 'PGRST116') throw res.error;
     const row = res.error ? null : res.data;
     if (!row){
-      data = {};
       issues = [];
       notes = { segueByPerson:{}, headlines:'', cascade:'', rating:'' };
       meetingHistory = [];
       scorecardReady = false;
-      setSync('error');
+      const weeks = await loadScorecardWeeks();
+      if (weeks){
+        data = weeks;
+        scorecardWeeksOnly = true;
+        setSync('weeks');
+      } else {
+        data = {};
+        scorecardWeeksOnly = false;
+        setSync('error');
+      }
       await refreshScorecardLock();
     } else {
+      scorecardWeeksOnly = false;
       data = row.week_data || {};
       issues = row.issues || [];
       notes = row.meeting_notes || { segueByPerson:{}, headlines:'', cascade:'', rating:'' };
@@ -629,6 +666,7 @@ async function loadData(){
   } catch(e){
     data = {};
     scorecardReady = false;
+    scorecardWeeksOnly = false;
     setSync('error');
     await refreshScorecardLock();
     scorecardMsg('The scorecard did not load. Sign in and try again. Nothing was overwritten.');
@@ -655,7 +693,7 @@ async function saveAllData(){
   // Rocks and Tasks save themselves per-row (see ROCKS / TASKS sections below).
   // This only covers the remaining meeting-blob fields (week_data, issues, notes, participants, history).
   // Skip the write until the row has loaded. An empty week_data object would replace the saved weeks.
-  if (!scorecardReady) return;
+  if (!scorecardReady || scorecardWeeksOnly) return;
   try {
     await db.from('dashboard_data').upsert({
       id: DB_ROW, week_data: data, issues: issues,
@@ -667,7 +705,7 @@ async function saveAllData(){
 }
 
 db.channel('driven-l10-rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'dashboard_data',filter:'id=eq.'+DB_ROW}, payload=>{
-  if (!scorecardReady) return;
+  if (!scorecardReady || scorecardWeeksOnly) return;
   data = payload.new.week_data || {};
   issues = payload.new.issues || [];
   notes = payload.new.meeting_notes || notes;
@@ -706,6 +744,7 @@ db.channel('driven-sprints-rt').on('postgres_changes',{event:'*',schema:'public'
 function setSync(status){
   const dot = document.getElementById('sync-dot'); const lbl = document.getElementById('sync-lbl');
   if (status==='live'){ dot.className='sdot live'; lbl.textContent='Live — synced with the Command Center in real time'; }
+  else if (status==='weeks'){ dot.className='sdot live'; lbl.textContent='Live — weekly scorecard only'; }
   else { dot.className='sdot off'; lbl.textContent='Offline — changes will retry'; }
 }
 
@@ -1324,23 +1363,27 @@ function sparkline(key, kpi){
   const trend = L10Charts.weekSeries(data, key);
   const current = trend[3];
   const status = current != null ? getStatus(current, kpi) : 'n';
-  const color = status==='g' ? '#5CB800' : status==='a' ? '#FFB800' : current != null ? '#FF4444' : '#4A5E58';
+  const color = kpi.target == null
+    ? (current != null ? '#39FF14' : '#4A5E58')
+    : status==='g' ? '#5CB800' : status==='a' ? '#FFB800' : current != null ? '#FF4444' : '#4A5E58';
   return L10Charts.sparkline(trend, kpi, color);
 }
 function renderKPITable(tab){
   const kpis = KPIS[tab];
   let rows = kpis.map(k=>{
     const w1=getW(k.key,'w1'), w2=getW(k.key,'w2'), w3=getW(k.key,'w3'), w4=getW(k.key,'w4');
-    const status = w4 ? getStatus(w4,k) : 'n';
-    const chip = status==='g'?'<span class="status-chip st-g">On Target</span>':status==='a'?'<span class="status-chip st-a">Watch</span>':status==='r'?'<span class="status-chip st-r">Below Floor</span>':'<span class="status-chip st-n">No Data</span>';
+    const status = k.target == null ? (w4 ? 'logged' : 'n') : (w4 ? getStatus(w4,k) : 'n');
+    const chip = status==='g'?'<span class="status-chip st-g">On Target</span>':status==='a'?'<span class="status-chip st-a">Watch</span>':status==='r'?'<span class="status-chip st-r">Below Floor</span>':status==='logged'?'<span class="status-chip st-n">Logged</span>':'<span class="status-chip st-n">No Data</span>';
+    const edit = scorecardWeeksOnly ? ' readonly tabindex="-1"' : '';
+    const changed = scorecardWeeksOnly ? '' : ` onchange="setW('${k.key}','$1',this.value);debouncedSave();renderAll()"`;
     return `<tr>
       <td class="kpi-name">${k.label}</td>
-      <td class="kpi-floor">${k.floor.toLocaleString()}</td>
-      <td class="kpi-target">${k.target.toLocaleString()}</td>
-      <td><input type="number" class="actual-inp ${w1?getStatus(w1,k):''}" value="${w1||''}" onchange="setW('${k.key}','w1',this.value);debouncedSave();renderAll()"></td>
-      <td><input type="number" class="actual-inp ${w2?getStatus(w2,k):''}" value="${w2||''}" onchange="setW('${k.key}','w2',this.value);debouncedSave();renderAll()"></td>
-      <td><input type="number" class="actual-inp ${w3?getStatus(w3,k):''}" value="${w3||''}" onchange="setW('${k.key}','w3',this.value);debouncedSave();renderAll()"></td>
-      <td><input type="number" class="actual-inp ${w4?getStatus(w4,k):''}" value="${w4||''}" onchange="setW('${k.key}','w4',this.value);debouncedSave();renderAll()"></td>
+      <td class="kpi-floor">${k.floor == null ? '—' : k.floor.toLocaleString()}</td>
+      <td class="kpi-target">${k.target == null ? '—' : k.target.toLocaleString()}</td>
+      <td><input type="number" class="actual-inp ${w1?getStatus(w1,k):''}" value="${w1||''}"${edit}${changed.replace('$1','w1')}></td>
+      <td><input type="number" class="actual-inp ${w2?getStatus(w2,k):''}" value="${w2||''}"${edit}${changed.replace('$1','w2')}></td>
+      <td><input type="number" class="actual-inp ${w3?getStatus(w3,k):''}" value="${w3||''}"${edit}${changed.replace('$1','w3')}></td>
+      <td><input type="number" class="actual-inp ${w4?getStatus(w4,k):''}" value="${w4||''}"${edit}${changed.replace('$1','w4')}></td>
       <td>${sparkline(k.key,k)}</td>
       <td>${chip}</td>
     </tr>`;
@@ -1361,7 +1404,7 @@ function renderChartsInto(containerId, tabs){
       const id = `chart-${containerId}-${tab}-${idx}-${kpi.key}`;
       const trend = L10Charts.weekSeries(data, kpi.key);
       const known = trend.some(v => v != null);
-      const note = known ? '' : `<div class="chart-note">${scorecardReady ? 'No weeks saved yet' : 'Sign in to load saved weeks'}</div>`;
+      const note = known ? '' : `<div class="chart-note">${(scorecardReady || scorecardWeeksOnly) ? 'No weeks saved yet' : 'Sign in to load saved weeks'}</div>`;
       html += `<div class="chart-card"><div class="chart-title">${kpi.label}</div>${note}<div class="chart-wrap"><canvas id="${id}" aria-label="${kpi.label} over the last four weeks"></canvas></div></div>`;
     });
   });
@@ -1396,7 +1439,7 @@ function renderCharts(){
   renderChartsInto('ops-chart-grid', ['Ops']);
 }
 async function shiftWeeks(){
-  if (!scorecardReady){ toast('Sign in before shifting weeks. Nothing was changed.'); return; }
+  if (!scorecardReady || scorecardWeeksOnly){ toast('These weeks are read-only here. Nothing was changed.'); return; }
   const allKeys = new Set();
   ['Sales','Ops'].forEach(tab => KPIS[tab].forEach(k=>allKeys.add(k.key)));
   allKeys.forEach(key=>{
@@ -1768,6 +1811,7 @@ function bindScorecardAuth(){
   const out = document.getElementById('scorecard-signout');
   if (out) out.addEventListener('click', async ()=>{
     scorecardReady = false;
+    scorecardWeeksOnly = false;
     data = {};
     issues = [];
     notes = { segueByPerson:{}, headlines:'', cascade:'', rating:'' };
