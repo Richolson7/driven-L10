@@ -87,6 +87,21 @@ assert.strictEqual(fromLine.source_deal_id, 8);
 
 var lines = [fromHeader, fromLine];
 assert.strictEqual(Q.describe({ lines: lines }), "Red film + 1 more");
+
+var keptBrief = Q.dealPatch({ lines: [{ desc: "38 x 31 x 1050 shrink tubing" }] }, { part: "line", index: 0, key: "desc", value: "38 x 31 x 1050 shrink tubing" });
+assert.strictEqual(keptBrief.description, undefined);
+var keptProduct = Q.dealPatch({ lines: [{ desc: "Long sales description", price: 4 }] }, { part: "line", index: 0, key: "product_id", value: 9 });
+assert.strictEqual(keptProduct.description, undefined);
+assert.strictEqual(keptProduct.price_per_unit, 4);
+
+var catalog = [{ id: 9, name: "RVC-Green", description: "23.5 x 35.5 4-Way, Closed Deck, Hardwood, KDHT, Block pallet", qbo_item_id: "55" }];
+assert.strictEqual(Q.opportunityLabel({ brief: "Green block pallet", description: catalog[0].description }, catalog), "Green block pallet");
+assert.strictEqual(Q.opportunityLabel({ description: catalog[0].description, quote: { lines: [{ desc: catalog[0].description, product_id: 9 }] } }, catalog), "RVC-Green");
+assert.strictEqual(Q.opportunityLabel({ description: "Stretch wrap" }, catalog), "Stretch wrap");
+assert.strictEqual(Q.quickBooksDescription({ brief: "Green block pallet", description: catalog[0].description, quote: { lines: [{ product_id: 9, desc: catalog[0].description }] } }, catalog), catalog[0].description);
+assert.strictEqual(Q.briefFieldValue({ description: catalog[0].description, quote: { lines: [{ product_id: 9, desc: catalog[0].description }] } }, catalog), "");
+assert.strictEqual(Q.briefFieldValue({ brief: "Green block pallet", description: catalog[0].description }, catalog), "Green block pallet");
+assert.strictEqual(Q.opportunityLabel({ description: catalog[0].description + " + 2 more" }, catalog), "RVC-Green + 2 more");
 assert.strictEqual(lines.length, 2);
 
 var sent = { stage: "quote_sent", status: "open", stage_changed_at: "2026-01-01" };

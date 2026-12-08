@@ -159,7 +159,7 @@ assert.strictEqual(snap.ops.on_time_delivery, null);
 assert.strictEqual(snap.loads.yesterday.actual, 1);
 assert.strictEqual(snap.loads.people[0].name, "Patrick");
 
-var html = Card.sectionHtml({ snapshot: snap, note: "" });
+var html = Card.sectionHtml({ snapshot: snap, note: "", showPrivateFinance: true });
 assert.ok(html.indexOf("Customer service") > -1);
 assert.ok(html.indexOf("Financial snapshot") > -1);
 assert.ok(html.indexOf("Logistics") > -1);
@@ -187,6 +187,27 @@ assert.ok(hiddenFinance.indexOf("Customer service") > -1);
 assert.ok(hiddenFinance.indexOf("Financial snapshot") < 0);
 assert.ok(hiddenFinance.indexOf("Cash on hand") < 0);
 assert.ok(hiddenFinance.indexOf("$23,236") < 0);
+var teamBoard = Card.sectionHtml({ snapshot: snap, note: "" });
+assert.ok(teamBoard.indexOf("Customer service") > -1);
+assert.ok(teamBoard.indexOf("Financial snapshot") > -1);
+assert.ok(teamBoard.indexOf("Revenue") > -1);
+assert.ok(teamBoard.indexOf("$23,236") > -1);
+assert.ok(teamBoard.indexOf("Cash on hand") < 0);
+assert.ok(teamBoard.indexOf("Net profit") < 0);
+assert.ok(teamBoard.indexOf("Gross margin") < 0);
+assert.ok(teamBoard.indexOf("Labor % of sales") < 0);
+assert.ok(teamBoard.indexOf("$82,169") < 0);
+assert.ok(teamBoard.indexOf("-$19,354") < 0);
+assert.ok(teamBoard.indexOf("Rich, Dan, and Josh") > -1);
+var stripped = Card.withoutPrivate({ revenue_weekly_w4: 10, cash_on_hand_w4: 5, net_profit_w4: 6, gross_margin_w4: 7, labor_pct_sales_w4: 8, ar_days_w4: 9 });
+assert.strictEqual(stripped.revenue_weekly_w4, 10);
+assert.strictEqual(stripped.ar_days_w4, 9);
+assert.strictEqual(stripped.cash_on_hand_w4, undefined);
+assert.strictEqual(stripped.net_profit_w4, undefined);
+var hiddenSnap = Card.hidePrivate(snap);
+assert.strictEqual(hiddenSnap.command.cash_on_hand, null);
+assert.strictEqual(hiddenSnap.command.revenue_weekly, 23236.38);
+assert.strictEqual(snap.command.cash_on_hand, -19354.24);
 
 var blank = Card.sectionHtml({ snapshot: null, huddleDay: "2026-11-05", note: "No snapshot was saved at 10:00 AM CT for this huddle." });
 assert.ok(blank.indexOf("not captured") > -1);
@@ -210,7 +231,8 @@ var noneHtml = Card.sectionHtml({
     weekData: { cash_on_hand_w4: 0, labor_pct_sales_w4: 0 },
     weekOf: ""
   }),
-  note: ""
+  note: "",
+  showPrivateFinance: true
 });
 assert.ok(noneHtml.indexOf("none logged") > -1);
 assert.ok(noneHtml.indexOf("Cash on hand") > -1);

@@ -81,7 +81,8 @@
       else if (change.key === "po") patch.customer_po_number = change.value || "";
       return patch;
     }
-    if (change.key === "desc" || change.key === "add" || change.key === "remove") patch.description = describe(quote) || "";
+    /* Line text is the QuickBooks sales description. It stays on the line.
+       It does not replace the brief description stored on the deal. */
     if (change.index === 0 && change.key === "price") patch.price_per_unit = change.value;
     if (change.index === 0 && change.key === "qty") {
       patch.quantity = change.value;
@@ -95,7 +96,6 @@
     /* Any line's rep updates the deal. Commission reads the deal rep first. */
     if (change.key === "rep" || change.key === "sales_rep") patch.sales_rep = change.value || "";
     if (change.index === 0 && change.key === "product_id") {
-      patch.description = describe(quote) || "";
       patch.price_per_unit = quote.lines[0].price;
     }
     return patch;
@@ -130,7 +130,10 @@
     var line = q.lines && q.lines[0];
     if (!line) return changed;
     var desc = deal.description || "";
-    if (desc && desc !== "New quote" && !summaryDesc(desc) && line.desc !== desc) {
+    /* A catalog line keeps its QuickBooks description. A brief name on the
+       deal fills a line that is not tied to a catalog item. */
+    var lineLocked = !!(line.product_id || (line.qb_item_id && String(line.qb_item_id).trim()) || (line.qb_desc && String(line.qb_desc).trim()));
+    if (!lineLocked && desc && desc !== "New quote" && !summaryDesc(desc) && line.desc !== desc) {
       line.desc = desc;
       changed = true;
     }
@@ -145,6 +148,66 @@
 
   /* One opportunity becomes one quote line. The line keeps source_deal_id
      so later edits can find the opportunity it came from. */
+  function textOf(value) { return value == null ? "" : String(value).trim(); }
+  function catalogProduct(line, products) {
+    var list = products || [];
+    var i;
+    for (i = 0; i < list.length; i++) {
+      var row = list[i];
+      if (!row || !line) continue;
+      if (line.product_id != null && line.product_id !== "" && String(row.id) === String(line.product_id)) return row;
+    }
+    for (i = 0; i < list.length; i++) {
+      var item = list[i];
+      if (line && line.qb_item_id && item && item.qbo_item_id && String(item.qbo_item_id) === String(line.qb_item_id)) return item;
+    }
+    return null;
+  }
+  function productBySalesText(text, products) {
+    var want = textOf(text);
+    if (!want) return null;
+    var list = products || [];
+    for (var i = 0; i < list.length; i++) {
+      if (textOf(list[i] && list[i].description) === want) return list[i];
+    }
+    return null;
+  }
+  /* Short name for pipeline cards. The QuickBooks sales description stays
+     on the line and is not this label. */
+  function opportunityLabel(deal, products) {
+    var brief = textOf(deal && deal.brief);
+    if (brief) return brief;
+    var desc = textOf(deal && deal.description);
+    var more = desc.match(/^(.*) \+ (\d+) more$/);
+    var line = deal && deal.quote && deal.quote.lines && deal.quote.lines[0];
+    var product = catalogProduct(line, products) || productBySalesText(more ? more[1] : desc, products) || productBySalesText(line && line.desc, products);
+    var sales = textOf(product && product.description);
+    var name = textOf(product && product.name);
+    if (name && sales && sales !== name) {
+      if (more && more[1] === sales) return name + " + " + more[2] + " more";
+      if (desc === sales || textOf(line && line.desc) === sales) return name;
+    }
+    return desc;
+  }
+  function quickBooksDescription(deal, products) {
+    var label = opportunityLabel(deal, products);
+    var line = deal && deal.quote && deal.quote.lines && deal.quote.lines[0];
+    var desc = textOf(deal && deal.description);
+    var product = catalogProduct(line, products) || productBySalesText(desc, products) || productBySalesText(line && line.desc, products);
+    var sales = textOf(product && product.description) || textOf(line && line.qb_desc);
+    var lineDesc = textOf(line && line.desc);
+    var longText = sales || (lineDesc.length > 60 ? lineDesc : "");
+    if (!longText || longText === label) return "";
+    return longText;
+  }
+  function briefFieldValue(deal, products) {
+    var brief = textOf(deal && deal.brief);
+    if (brief) return brief;
+    var desc = textOf(deal && deal.description);
+    var qb = quickBooksDescription(deal, products);
+    if (qb && (desc === qb || desc.indexOf(qb) === 0)) return "";
+    return desc;
+  }
   function lineFromOpportunity(deal) {
     var d = deal || {};
     var existing = d.quote && d.quote.lines && d.quote.lines[0] ? d.quote.lines[0] : {};
@@ -367,6 +430,9 @@
     headerBackfill: headerBackfill,
     applyDealOntoQuote: applyDealOntoQuote,
     lineFromOpportunity: lineFromOpportunity,
+    opportunityLabel: opportunityLabel,
+    quickBooksDescription: quickBooksDescription,
+    briefFieldValue: briefFieldValue,
     quoteExpired: quoteExpired,
     quoteAgeBase: quoteAgeBase,
     QUOTE_SENT_LIMIT: QUOTE_SENT_LIMIT,
