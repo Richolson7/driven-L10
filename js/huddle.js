@@ -23,6 +23,13 @@
     sales_landed: "Sales landed",
     wins: "Wins"
   };
+  /* Cash, net profit, gross margin, and labor. Rich, Dan, and Josh only.
+     Amber is not on this list. */
+  var PRIVATE_FINANCE_EMAILS = {
+    "rich@drivensol.com": true,
+    "drdanyoung79@gmail.com": true,
+    "josh@drivensol.com": true
+  };
   var me = null;
   var taskWrite = false;
 
@@ -78,13 +85,15 @@
       load();
     }, wait);
   }
-  function snapshotProblem(error) {
+  function missingSnapshot(error) {
+    if (!error) return false;
     var msg = CRMDB.explain(error);
-    var code = error && error.code || "";
-    if (code === "PGRST205" || code === "42P01" || /huddle_snapshots/i.test(msg) || /schema cache/i.test(msg) || /does not exist/i.test(msg)) {
-      return "The snapshot table is not in the database yet. Apply supabase/migrations/20261105160000_huddle_snapshots.sql on the Driven project. Until then this scorecard stays blank. Live numbers were not used.";
-    }
-    return "The saved snapshot did not load. " + msg + " Live numbers were not used.";
+    var code = error.code || "";
+    return code === "PGRST205" || code === "42P01" || /huddle_snapshots/i.test(msg) || /schema cache/i.test(msg) || /does not exist/i.test(msg);
+  }
+  function seesPrivateFinance(person) {
+    var email = String(person && person.email || "").trim().toLowerCase();
+    return !!PRIVATE_FINANCE_EMAILS[email];
   }
   function payloadOf(row) {
     if (!row) return null;
@@ -95,39 +104,32 @@
     if (!payload || typeof payload !== "object") return null;
     return payload;
   }
-  async function isSetter(person) {
-    var name = String(person && person.name || "").trim().toLowerCase();
-    if (name === "annie" || name === "patrick") return true;
-    try {
-      var res = await CRMDB.db.from("crm_commission_rates").select("rep,plan").limit(40);
-      if (!res.error && res.data && res.data.length) {
-        return res.data.some(function (row) {
-          return String(row.plan || "") === "setter_tier" && String(row.rep || "").trim().toLowerCase() === name;
-        });
-      }
-    } catch (e) { /* the name check above still applies */ }
-    return false;
-  }
   async function readSnapshot(day) {
     var res = await CRMDB.db.from("huddle_snapshots").select("huddle_day,payload,captured_for").eq("huddle_day", day).maybeSingle();
     return { error: res.error || null, payload: payloadOf(res.data) };
   }
-  async function resolveScorecard(result, deals, wonKeys) {
-    var showFinancial = !(me && me.setter);
-    var decision = Card.plan(new Date());
-    var read = await readSnapshot(decision.displayDay);
-    if (read.error) return { snapshot: null, huddleDay: decision.displayDay, note: snapshotProblem(read.error), showFinancial: showFinancial };
-    if (read.payload) return { snapshot: read.payload, huddleDay: decision.displayDay, note: "", showFinancial: showFinancial };
-    if (!decision.capture || result.today !== decision.displayDay) {
-      return { snapshot: null, huddleDay: decision.displayDay, note: "No snapshot was saved at 10:00 AM CT for this huddle. Refresh loads the saved snapshot only. It does not recompute the tiles.", showFinancial: showFinancial };
+  async function operatingWeeks() {
+    try {
+      var res = await CRMDB.db.rpc("l10_scorecard_weeks");
+      if (res.error || !res.data || typeof res.data !== "object" || Array.isArray(res.data)) {
+        return { data: {}, error: res.error || null };
+      }
+      return { data: Card.withoutPrivate(res.data), error: null };
+    } catch (e) {
+      return { data: {}, error: e };
     }
-    var dash = await CRMDB.db.from("dashboard_data").select('week_data,"Week Of"').eq("id", "driven_cmd").maybeSingle();
-    if (dash.error || !Card.plan(new Date()).capture) {
-      var why = dash.error ? CRMDB.explain(dash.error) : "Huddle start passed before the snapshot could be saved.";
-      return { snapshot: null, huddleDay: decision.displayDay, note: "No snapshot was saved. " + why + " The tiles were left blank.", showFinancial: showFinancial };
+  }
+  async function privateWeeks() {
+    try {
+      var dash = await CRMDB.db.from("dashboard_data").select("week_data").eq("id", "driven_cmd").maybeSingle();
+      if (dash.error || !dash.data) return null;
+      return dash.data.week_data || {};
+    } catch (e) {
+      return null;
     }
-    var row = dash.data || {};
-    var payload = Card.build({
+  }
+  function liveScorecard(result, deals, wonKeys, weekData) {
+    return Card.build({
       today: result.today,
       yesterday: result.yesterday,
       weekStart: result.weekStart,
@@ -137,24 +139,59 @@
       deals: deals,
       wonStageKeys: wonKeys,
       team: result.team && result.team.cells,
-      weekData: row.week_data || {},
-      weekOf: row["Week Of"] || row.week_of || ""
+      weekData: Card.withoutPrivate(weekData || {}),
+      weekOf: (weekData && weekData.slot_weeks && weekData.slot_weeks.w4) || ""
     });
-    var saved = await CRMDB.db.from("huddle_snapshots").insert({
-      huddle_day: decision.displayDay,
-      captured_for: Card.huddleStart(decision.displayDay).toISOString(),
-      payload: payload
-    }).select("huddle_day,payload,captured_for").single();
-    if (saved.error) {
-      if (saved.error.code === "23505") {
-        var again = await readSnapshot(decision.displayDay);
-        if (again.payload) return { snapshot: again.payload, huddleDay: decision.displayDay, note: "", showFinancial: showFinancial };
+  }
+  async function resolveScorecard(result, deals, wonKeys) {
+    var showPrivate = seesPrivateFinance(me);
+    var decision = Card.plan(new Date());
+    var read = await readSnapshot(decision.displayDay);
+    var missing = missingSnapshot(read.error);
+    var note = "";
+    var snapshot = null;
+    var live = false;
+    if (read.payload && !missing) snapshot = read.payload;
+    else if (read.error && !missing) note = "The saved snapshot did not load. " + CRMDB.explain(read.error) + " ";
+    if (!snapshot) {
+      var weeks = await operatingWeeks();
+      if (weeks.error && !missing) note += "Weekly scorecard numbers did not load. ";
+      snapshot = liveScorecard(result, deals, wonKeys, weeks.data);
+      live = true;
+      if (missing) {
+        note += "The 10:00 AM snapshot table is not in the database yet, so this scoreboard uses live operating numbers. It is not frozen.";
+        if (!showPrivate) note += " Cash, net profit, gross margin, and labor are not on this board.";
+      } else {
+        note += "No 10:00 AM snapshot is saved for this huddle, so these tiles use live operating numbers.";
       }
-      return { snapshot: null, huddleDay: decision.displayDay, note: "The snapshot could not be saved, so the tiles were left blank. " + CRMDB.explain(saved.error), showFinancial: showFinancial };
+      if (!missing && !read.error && decision.capture && result.today === decision.displayDay) {
+        var saved = await CRMDB.db.from("huddle_snapshots").insert({
+          huddle_day: decision.displayDay,
+          captured_for: Card.huddleStart(decision.displayDay).toISOString(),
+          payload: snapshot
+        }).select("huddle_day,payload,captured_for").single();
+        if (!saved.error) {
+          var stored = payloadOf(saved.data);
+          if (stored) { snapshot = stored; live = false; note = ""; }
+        } else if (saved.error.code === "23505") {
+          var again = await readSnapshot(decision.displayDay);
+          if (again.payload) { snapshot = again.payload; live = false; note = ""; }
+        }
+      }
     }
-    var stored = payloadOf(saved.data);
-    if (!stored) return { snapshot: null, huddleDay: decision.displayDay, note: "The snapshot did not save a row, so the tiles were left blank.", showFinancial: showFinancial };
-    return { snapshot: stored, huddleDay: decision.displayDay, note: "", showFinancial: showFinancial };
+    if (!showPrivate) snapshot = Card.hidePrivate(snapshot);
+    else {
+      var priv = await privateWeeks();
+      if (priv) snapshot = Card.overlayPrivate(snapshot, priv);
+      else snapshot = Card.hidePrivate(snapshot);
+    }
+    return {
+      snapshot: snapshot,
+      huddleDay: decision.displayDay,
+      note: note.replace(/\s+/g, " ").trim(),
+      showPrivateFinance: showPrivate,
+      live: live
+    };
   }
 
   function showGate() {
@@ -215,7 +252,7 @@
       sales += "<label>" + esc(who + " · " + (METRIC_LABEL[g.metric] || g.metric) + " / " + g.period) + "<input data-goal-id='" + g.id + "' type='number' min='0' step='1' value='" + esc(g.target) + "'></label>";
     });
     sales += "<button type='submit'>Save goals</button></form></details>";
-    var html = Card.sectionHtml(scorecard || { snapshot: null, huddleDay: result.today, note: "", showFinancial: !(me && me.setter) });
+    var html = Card.sectionHtml(scorecard || { snapshot: null, huddleDay: result.today, note: "", showPrivateFinance: seesPrivateFinance(me), live: true });
     html = html.replace("<div id='huddleSalesSlot'></div>", sales);
     html += Tasks.sectionHtml(taskSummary, taskNote, {
       interactive: true,
@@ -365,7 +402,6 @@
       return;
     }
     me = person;
-    me.setter = await isSetter(person);
     showShell();
     setStatus("Loading yesterday…");
     var goalsRes = await CRMDB.db.from("huddle_goals").select("id,company,scope,rep,metric,period,target,active").eq("company", "driven").eq("active", true);

@@ -3,7 +3,7 @@
   "use strict";
   var C = {
     role: null, rep: null, email: "", lines: [], rates: [], tiers: [], adjustments: [],
-    companies: [], ready: false, note: "", repFilter: "", period: "", q: ""
+    companies: [], ready: false, note: "", repFilter: "", period: "", q: "", sync: null
   };
   var M = window.CRMCommissionMath;
 
@@ -52,6 +52,8 @@
       var cos = await CRMDB.db.from("crm_companies").select("id,name,kind,booked_by").order("name");
       C.companies = cos.error ? [] : (cos.data || []);
     } else C.companies = [];
+    var sync = await CRMDB.db.from("crm_qb_sync_state").select("connected,last_synced_at,note").eq("id", 1).maybeSingle();
+    C.sync = sync.error ? null : (sync.data || null);
     C.ready = !lines.error;
   }
 
@@ -88,6 +90,15 @@
     return h + "</div>";
   }
 
+  function syncBanner() {
+    var s = C.sync;
+    if (!s) return "";
+    var when = s.last_synced_at ? String(s.last_synced_at).replace("T", " ").slice(0, 16) + " UTC" : "never";
+    var h = "<p class='banner'>QuickBooks last updated payment status at " + esc(when) + ".";
+    if (s.note) h += " " + esc(s.note);
+    h += " Sale and margin on each row come from the CRM order. A row becomes Payable only when a QuickBooks invoice is matched and paid in full. Deals and items that are not in QuickBooks yet stay on the CRM numbers. Changing them in the CRM does not change QuickBooks, and changing QuickBooks does not change them, until that invoice exists in QuickBooks and the connector can sign in.</p>";
+    return h;
+  }
   function render() {
     var view = document.getElementById("view");
     if (!view) return;
@@ -110,6 +121,7 @@
     h += "<p class='banner'>No commission is payable until the customer's invoice for that order is paid in full. A partial payment stays at Earned, awaiting full payment. Payable lines are the ones whose invoice is paid in full. Only those can be marked Paid, and the pay period is the next payroll after that date.</p>";
     if (window.CRMSupply) h += CRMSupply.banner();
     if (C.note) h += "<p class='banner'>" + esc(C.note) + "</p>";
+    h += syncBanner();
     h += how();
     h += "<div class='bar'><input type='search' id='cq' placeholder='Customer, invoice, rep' value='" + esc(C.q) + "'>";
     if (C.role === "full") {

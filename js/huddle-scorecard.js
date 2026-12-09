@@ -493,20 +493,55 @@
     html += sourcedTile("A/R days outstanding", ar, "number", ar == null ? "n/a" : "This week");
     return html;
   }
-  function financeTiles(snapshot) {
+  var PRIVATE_FINANCE = { gross_margin: 1, net_profit: 1, cash_on_hand: 1, labor_pct_sales: 1 };
+  function financeTiles(snapshot, showPrivate) {
     var html = "";
     FINANCE_FIELDS.forEach(function (field) {
+      if (PRIVATE_FINANCE[field.key] && !showPrivate) return;
       var value = snapshot && snapshot.command ? snapshot.command[field.key] : null;
       html += sourcedTile(field.label, value, field.unit, value == null ? "n/a" : field.sub);
     });
     return html;
   }
+  function hidePrivate(snapshot) {
+    if (!snapshot) return snapshot;
+    var copy = JSON.parse(JSON.stringify(snapshot));
+    Object.keys(PRIVATE_FINANCE).forEach(function (key) {
+      if (copy.command) copy.command[key] = null;
+      if (copy.ownership && key === "cash_on_hand") copy.ownership.cash_on_hand = null;
+    });
+    return copy;
+  }
+  function overlayPrivate(snapshot, weekData) {
+    if (!snapshot) return snapshot;
+    var copy = JSON.parse(JSON.stringify(snapshot));
+    copy.command = copy.command || {};
+    Object.keys(PRIVATE_FINANCE).forEach(function (key) {
+      copy.command[key] = weekValue(weekData || {}, key);
+    });
+    copy.ownership = copy.ownership || {};
+    copy.ownership.cash_on_hand = copy.command.cash_on_hand;
+    return copy;
+  }
+  function withoutPrivate(weekData) {
+    var out = {};
+    Object.keys(weekData || {}).forEach(function (key) {
+      var base = key.replace(/_w[1-4]$/, "");
+      if (PRIVATE_FINANCE[base] || key === "net_operating_income_90d" || key === "cash_runway" || key === "net_profit_basis") return;
+      out[key] = weekData[key];
+    });
+    return out;
+  }
   function sectionHtml(view) {
     var snapshot = view && view.snapshot;
     var note = view && view.note || "";
+    var showPrivate = !!(view && view.showPrivateFinance);
+    var showFinanceBlock = !view || view.showFinancial !== false;
     var html = "<section class='scoreboard' id='huddleScorecard' aria-label='Scoreboard'>";
     html += "<h2>Scoreboard</h2>";
-    if (snapshot) {
+    if (snapshot && view && view.live) {
+      html += "<p class='frozen'>Live operating numbers · " + esc(pretty(snapshot.huddleDay)) + "</p>";
+    } else if (snapshot) {
       html += "<p class='frozen'>Snapshot at 10:00 AM CT · " + esc(pretty(snapshot.huddleDay)) + "</p>";
     } else {
       html += "<p class='frozen'>Snapshot at 10:00 AM CT · " + esc(pretty(view && view.huddleDay)) + " · not captured</p>";
@@ -515,9 +550,9 @@
     html += "<h3 id='customer-service'>" + letter("A") + "Customer service</h3><div class='tile-grid'>";
     html += serviceTiles(snapshot);
     html += "</div>";
-    if (!view || view.showFinancial !== false) {
+    if (showFinanceBlock) {
       html += "<h3 id='financial-snapshot'>" + letter("B") + "Financial snapshot</h3><div class='tile-grid'>";
-      html += financeTiles(snapshot);
+      html += financeTiles(snapshot, showPrivate);
       html += "</div>";
     }
     html += "<h3 id='logistics'>" + letter("C") + "Logistics</h3>";
@@ -543,9 +578,12 @@
     }
     if (snapshot && snapshot.loads.capped) html += "<p class='fine'>The deal list hit 2,000 rows, so some deliveries may be missing from this snapshot.</p>";
     if (snapshot) {
-      html += "<p class='fine'>Loads are in-house truck deliveries from CRM orders at Customer PO or later, using the delivery date, or the ship date when delivery is blank. Quotes won and sales landed are the huddle team totals from this same 10:00 AM snapshot. A/R days uses the weekly scorecard when that value is saved. Order fulfillment, on time delivery, and vendor performance have no scorecard field yet, so they stay n/a.";
-      if (!view || view.showFinancial !== false) html += " The financial snapshot uses the weekly scorecard for revenue, gross margin, net profit, and cash on hand. A/P days and labor percent of sales have no field yet.";
-      html += " Refresh reloads the snapshot. It does not recompute these tiles.</p>";
+      html += "<p class='fine'>Loads are in-house truck deliveries from CRM orders at Customer PO or later, using the delivery date, or the ship date when delivery is blank. Quotes won and sales landed are the huddle team totals from " + (view && view.live ? "this huddle" : "this same 10:00 AM snapshot") + ". A/R days uses the weekly scorecard when that value is saved. Order fulfillment, on time delivery, and vendor performance have no scorecard field yet, so they stay n/a.";
+      if (showFinanceBlock && showPrivate) html += " The financial snapshot uses the weekly scorecard for revenue, gross margin, net profit, and cash on hand. A/P days and labor percent of sales have no field yet.";
+      else if (showFinanceBlock) html += " Revenue on this board is the weekly scorecard. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.";
+      html += (view && view.live)
+        ? " Refresh loads the current operating numbers.</p>"
+        : " Refresh reloads the snapshot. It does not recompute these tiles.</p>";
     }
     html += "<div id='huddleSalesSlot'></div></section>";
     return html;
@@ -568,6 +606,9 @@
     weekValue: weekValue,
     countLoads: countLoads,
     build: build,
+    hidePrivate: hidePrivate,
+    overlayPrivate: overlayPrivate,
+    withoutPrivate: withoutPrivate,
     sectionHtml: sectionHtml,
     patrickWeek: patrickWeek,
     patrickSectionHtml: patrickSectionHtml,
