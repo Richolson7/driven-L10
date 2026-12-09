@@ -44,7 +44,7 @@
     "Gross Profit ($)",
     "Margin %"
   ];
-  var STATUS_HEADERS = ["Stage", "Customer PO", "Est. ship", "Est. delivery", "Invoice sent", "Paid"];
+  var STATUS_HEADERS = ["Stage", "Customer PO", "Driven PO", "Vendor Invoice", "Est. ship", "Est. delivery", "Invoice sent", "Paid"];
 
   function num(v) {
     if (v == null || v === "") return null;
@@ -113,12 +113,28 @@
         r.freight == null ? "" : r.freight, r.sellPrice == null ? "" : r.sellPrice,
         c.revenue == null ? "" : c.revenue, c.vendorCost == null ? "" : c.vendorCost,
         c.overall == null ? "" : c.overall, c.profit == null ? "" : c.profit, marginExport(c.margin),
-        r.stage, r.po, mdy(r.estShip), mdy(r.estDelivery), mdy(r.invoiceSent), mdy(r.paid)
+        r.stage, r.po, r.drivenPo || "", r.vendorInvoice || "", mdy(r.estShip), mdy(r.estDelivery), mdy(r.invoiceSent), mdy(r.paid)
       ].map(cell).join(","));
     });
     return lines.join("\n");
   }
 
+  /* A blank line freight stays blank in the database. The screen can show
+     the freight already stored on the quote, then on the deal. Zero is a
+     real freight amount. This does not write anything. */
+  function shownFreight(lineFreight, quoteFreight, dealFreight) {
+    if (lineFreight != null && lineFreight !== "") return lineFreight;
+    if (quoteFreight != null && quoteFreight !== "") return quoteFreight;
+    if (dealFreight != null && dealFreight !== "") return dealFreight;
+    return null;
+  }
+  /* A QuickBooks bill number already linked to the order is shown as-is.
+     Otherwise the column is the text stored on the deal. */
+  function vendorInvoiceValue(customValue, linkedBillNumber) {
+    var linked = linkedBillNumber == null ? "" : String(linkedBillNumber).trim();
+    if (linked) return { value: linked, locked: true };
+    return { value: customValue == null ? "" : String(customValue), locked: false };
+  }
   function parseCsv(text) {
     var rows = [];
     var row = [];
@@ -175,6 +191,8 @@
     pct: pct,
     mdy: mdy,
     csv: csv,
+    shownFreight: shownFreight,
+    vendorInvoiceValue: vendorInvoiceValue,
     parseProductCsv: parseProductCsv
   };
 });
