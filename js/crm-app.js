@@ -273,7 +273,8 @@
       vendor_po_number: row.vendor_po_number || "", bill_url: row.bill_url || "",
       custom: userCustom(c), status: c._status || "open", won_at: c._won_at || null, lost_reason: c._lost_reason || "",
       order_lines: c._order_lines || [], quote: c._quote || null, contact_id: c._contact_id || null,
-      on_quote: c._on_quote || null, mass: !!c._mass, brief: c._brief || ""
+      on_quote: c._on_quote || null, mass: !!c._mass, brief: c._brief || "",
+      vendor_invoice: c._vendor_invoice || ""
     };
     if (d.quote && d.quote.lines && d.quote.lines[0]) {
       var line = d.quote.lines[0];
@@ -301,6 +302,7 @@
     bag._mass = !!d.mass;
     if (d.contact_id) bag._contact_id = d.contact_id;
     if (d.brief) bag._brief = d.brief;
+    bag._vendor_invoice = d.vendor_invoice || "";
     return bag;
   }
   function mapTask(row) {
@@ -1659,7 +1661,10 @@
         if (!CRMLines.countsInTotal(l)) return;
         var customer = co(d.company_id);
         var vendor = co(l.vendor_id);
-        var calc = Orders.calc(l);
+        var freightShown = Orders.shownFreight(l.freight, d.quote && d.quote.freight, d.freight);
+        var calc = Orders.calc({ qty: l.qty, price: l.price, cost: l.cost, freight: freightShown });
+        var linkedBill = window.CRMSupply && CRMSupply.billNumber ? CRMSupply.billNumber(d.id) : "";
+        var vendorInv = Orders.vendorInvoiceValue(d.vendor_invoice, linkedBill);
         rows.push({
           dealId: d.id, index: i, line: l, calc: calc,
           lineDate: l.line_date || d.won_at || d.stage_changed_at || "",
@@ -1667,8 +1672,10 @@
           description: l.desc || "", invoice: l.invoice_number || "",
           rep: l.sales_rep || (d.quote && d.quote.rep) || d.sales_rep || "",
           category: l.category || "", vendorId: l.vendor_id || "", vendor: vendor ? vendor.name : "",
-          qty: l.qty, unit: l.unit || "", vendorPrice: l.cost, freight: l.freight, sellPrice: l.price,
+          qty: l.qty, unit: l.unit || "", vendorPrice: l.cost, freight: freightShown, sellPrice: l.price,
           stage: stageName(d.stage), po: d.customer_po_number || "",
+          drivenPo: d.driven_po_url || "",
+          vendorInvoice: vendorInv.value, vendorInvoiceLocked: vendorInv.locked,
           estShip: d.est_ship_date || "", estDelivery: d.est_delivery_date || "",
           invoiceSent: d.invoice_sent_date || "", paid: d.paid_date || ""
         });
@@ -1680,7 +1687,7 @@
       if (orderF.rep && r.rep !== orderF.rep) return false;
       if (orderF.category && r.category !== orderF.category) return false;
       if (orderF.vendor && String(r.vendorId) !== String(orderF.vendor)) return false;
-      if (q && (r.customer + " " + r.description + " " + r.invoice + " " + r.vendor).toLowerCase().indexOf(q) < 0) return false;
+      if (q && (r.customer + " " + r.description + " " + r.invoice + " " + r.vendor + " " + r.drivenPo + " " + r.vendorInvoice).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
     var dir = orderF.dir;
@@ -1695,6 +1702,11 @@
     return { rows: rows, customers: customers, vendors: vendors };
   }
   function vOrders() {
+    var place = null;
+    var view = $("#view");
+    if (view && window.CRMFormFocus && view.querySelector(".olog")) {
+      place = CRMFormFocus.capture(view, document.activeElement);
+    }
     var pack = orderRows();
     var rows = pack.rows;
     var tot = Orders.totals(rows);
@@ -1717,12 +1729,12 @@
     h += "<select id='oscope'><option value='open'" + (orderF.scope === "open" ? " selected" : "") + ">Open (not paid)</option><option value='paid'" + (orderF.scope === "paid" ? " selected" : "") + ">Paid</option><option value='all'" + (orderF.scope === "all" ? " selected" : "") + ">All lines</option></select>";
     h += "<button class='ghost' data-act='orders-csv'>Export CSV</button></div>";
     if (S.linesNote) h += "<p class='banner'>" + esc(S.linesNote) + "</p>";
-    h += "<p class='log'>Same columns as the KPI Order Log, one row per product line. The green columns are calculated. Vendor is a company picklist. Sales rep adds House and Brady from the sheet; they are not team rows. QuickBooks sync is off, so reaching Customer PO does not create an Estimate. The Google Sheet is not connected.</p>";
-    h += "<div class='panel tablewrap'><table class='olog'><thead><tr>";
+    h += "<p class='log'>Same columns as the KPI Order Log, one row per product line. The green columns are calculated. Vendor is a company picklist. Sales rep adds House and Brady from the sheet; they are not team rows. A blank line freight shows the freight saved on the quote or the deal, and that number is not copied onto the line. QuickBooks sync is off, so reaching Customer PO does not create an Estimate. The Google Sheet is not connected.</p>";
+    h += "<div class='panel tablewrap orders-scroll'><table class='olog'><thead><tr>";
     h += th("Line Created Date", "lineDate") + th("Customer", "customer") + th("Product Description", "description") + th("Invoice #", "invoice") + th("Sales Rep", "rep") + th("Category", "category") + th("Vendor", "vendor") + th("Qty Ordered", "qty") + th("Unit", "unit") + th("Vendor Price (ea)", "vendorPrice") + th("Freight Cost ($)", "freight") + th("Sell Price (ea)", "sellPrice");
     h += "<th>Order Revenue ($)</th><th>Vendor Cost ($)</th><th>Overall Cost ($)</th><th>Gross Profit ($)</th><th>Margin %</th>";
-    h += th("Stage", "stage") + th("Customer PO", "po") + th("Vendor PO", "vendorPo") + th("Est. ship", "estShip") + th("Est. delivery", "estDelivery") + th("Invoice sent", "invoiceSent") + th("Paid", "paid") + "<th>Invoice payment</th><th>Bill</th><th></th></tr></thead><tbody>";
-    if (!rows.length) h += "<tr><td colspan='27' class='empty'>No lines in this view. An order line shows up when a deal reaches Customer PO, or choose All lines.</td></tr>";
+    h += th("Stage", "stage") + th("Customer PO", "po") + th("Driven PO", "drivenPo") + th("Vendor Invoice", "vendorInvoice") + th("Est. ship", "estShip") + th("Est. delivery", "estDelivery") + th("Invoice sent", "invoiceSent") + th("Paid", "paid") + "<th>Invoice payment</th><th>Bill</th><th></th></tr></thead><tbody>";
+    if (!rows.length) h += "<tr><td colspan='28' class='empty'>No lines in this view. An order line shows up when a deal reaches Customer PO, or choose All lines.</td></tr>";
     rows.forEach(function (r) {
       var id = "data-ol='" + r.dealId + ":" + r.index;
       h += "<tr>";
@@ -1741,7 +1753,10 @@
       h += "<td class='calc'>" + Orders.money(r.calc.revenue) + "</td><td class='calc'>" + Orders.money(r.calc.vendorCost) + "</td><td class='calc'>" + Orders.money(r.calc.overall) + "</td><td class='calc'>" + Orders.money(r.calc.profit) + "</td><td class='calc'>" + Orders.pct(r.calc.margin) + "</td>";
       h += "<td>" + esc(r.stage) + "</td>";
       h += "<td><input data-od='" + r.dealId + ":customer_po_number' value='" + esc(r.po) + "' aria-label='Customer PO'></td>";
-      h += "<td><input data-od='" + r.dealId + ":vendor_po_number' value='" + esc((dealById(r.dealId) || {}).vendor_po_number || "") + "' aria-label='Vendor PO'></td>";
+      h += "<td><input data-od='" + r.dealId + ":driven_po_url' value='" + esc(r.drivenPo) + "' aria-label='Driven PO'></td>";
+      h += r.vendorInvoiceLocked
+        ? "<td>" + esc(r.vendorInvoice) + "</td>"
+        : "<td><input data-od='" + r.dealId + ":vendor_invoice' value='" + esc(r.vendorInvoice) + "' aria-label='Vendor invoice'></td>";
       h += "<td><input type='date' data-od='" + r.dealId + ":est_ship_date' value='" + esc(r.estShip) + "' aria-label='Est ship'></td>";
       h += "<td><input type='date' data-od='" + r.dealId + ":est_delivery_date' value='" + esc(r.estDelivery) + "' aria-label='Est delivery'></td>";
       h += "<td><input type='date' data-od='" + r.dealId + ":invoice_sent_date' value='" + esc(r.invoiceSent) + "' aria-label='Invoice sent'></td>";
@@ -1750,7 +1765,7 @@
       h += "<td>" + ((dealById(r.dealId) || {}).bill_url ? "<a href='" + esc((dealById(r.dealId) || {}).bill_url) + "' target='_blank' rel='noopener'>Bill</a>" : "<input data-od='" + r.dealId + ":bill_url' placeholder='Bill link' aria-label='Bill link'>") + "</td>";
       h += "<td><button class='linkbtn' data-open-deal='" + r.dealId + "'>Deal</button></td></tr>";
     });
-    h += "</tbody><tfoot><tr><td colspan='12'>Totals</td><td class='calc'>" + Orders.money(tot.revenue) + "</td><td class='calc'>" + Orders.money(tot.vendorCost) + "</td><td class='calc'>" + Orders.money(tot.overall) + "</td><td class='calc'>" + Orders.money(tot.profit) + "</td><td class='calc'>" + Orders.pct(tot.margin) + "</td><td colspan='10'>" + rows.length + " lines</td></tr></tfoot></table></div>";
+    h += "</tbody><tfoot><tr><td colspan='12'>Totals</td><td class='calc'>" + Orders.money(tot.revenue) + "</td><td class='calc'>" + Orders.money(tot.vendorCost) + "</td><td class='calc'>" + Orders.money(tot.overall) + "</td><td class='calc'>" + Orders.money(tot.profit) + "</td><td class='calc'>" + Orders.pct(tot.margin) + "</td><td colspan='11'>" + rows.length + " lines</td></tr></tfoot></table></div>";
     $("#view").innerHTML = h;
     var oq = $("#oq");
     oq.addEventListener("input", function (e) { orderF.q = e.target.value; var p = e.target.selectionStart; vOrders(); var n = $("#oq"); n.focus(); if (p != null) n.setSelectionRange(p, p); });
@@ -1767,6 +1782,7 @@
         vOrders();
       });
     });
+    if (place) CRMFormFocus.restore($("#view"), place);
   }
 
   function whenText(r) {
@@ -3582,6 +3598,19 @@
     var d = dealById(+parts[0]);
     if (!d) return;
     var field = parts.slice(1).join(":");
+    if (field === "vendor_invoice") {
+      d.vendor_invoice = value || "";
+      var bag = dealBag(d);
+      if (window.CRMCommissions && CRMCommissions.role() !== "full" && bag._quote && typeof bag._quote === "object") {
+        var quoteCopy = {};
+        Object.keys(bag._quote).forEach(function (k) { if (k !== "freight") quoteCopy[k] = bag._quote[k]; });
+        bag._quote = quoteCopy;
+      }
+      var savedInvoice = await CRMDB.update("crm_deals", d.id, { custom: bag }, "vendor invoice");
+      if (!savedInvoice) return;
+      render();
+      return;
+    }
     var v = value === "" ? null : value;
     if (field === "company_id") v = value === "" ? null : +value;
     var prev = d[field];

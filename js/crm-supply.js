@@ -26,6 +26,12 @@
   function posFor(dealId) {
     return S.posOpen.filter(function (p) { return String(p.deal_id) === String(dealId); });
   }
+  function billNumber(dealId) {
+    var hit = S.bills.filter(function (b) {
+      return String(b.deal_id) === String(dealId) && b.bill_number && String(b.bill_number).trim();
+    })[0];
+    return hit ? String(hit.bill_number).trim() : "";
+  }
 
   async function load() {
     if (!window.CRMDB) return;
@@ -183,6 +189,7 @@
     },
     markPaidInFull: markPaidInFull,
     payFor: payFor,
+    billNumber: billNumber,
     handle: async function (a) {
       if (a.dataset.act === "sup-resolve") { resolve(a.dataset.id); return; }
       if (a.dataset.act === "sup-resolve-ok") { await resolveOk(a.dataset.id); return; }

@@ -12,6 +12,8 @@
     var d = el.dataset || {};
     if (d.ql) return "ql:" + d.ql;
     if (d.dl) return "dl:" + d.dl;
+    if (d.ol) return "ol:" + d.ol;
+    if (d.od) return "od:" + d.od;
     if (d.q) return "q:" + d.q;
     if (d.k) return "k:" + d.k;
     if (d.x) return "x:" + d.x;
@@ -29,6 +31,8 @@
     if (kind === "id") return "#" + rest.replace(/([ #;?%&,.+*~':"!^$[\]()=>|/@])/g, "\\$1");
     if (kind === "ql") return "[data-ql='" + rest + "']";
     if (kind === "dl") return "[data-dl='" + rest + "']";
+    if (kind === "ol") return "[data-ol='" + rest + "']";
+    if (kind === "od") return "[data-od='" + rest + "']";
     if (kind === "q") return "[data-q='" + rest + "']";
     if (kind === "k") return "[data-k='" + rest + "']";
     if (kind === "x") return "[data-x='" + rest + "']";
@@ -61,11 +65,16 @@
     var body = root && root.querySelector ? root.querySelector(".dbody") : null;
     var wraps = root && root.querySelectorAll ? root.querySelectorAll(".tablewrap") : [];
     var tables = [];
-    for (var i = 0; i < wraps.length; i++) tables.push(wraps[i].scrollLeft || 0);
+    var tableTops = [];
+    for (var i = 0; i < wraps.length; i++) {
+      tables.push(wraps[i].scrollLeft || 0);
+      tableTops.push(wraps[i].scrollTop || 0);
+    }
     return {
       top: body ? body.scrollTop || 0 : (root && root.scrollTop) || 0,
       left: body ? body.scrollLeft || 0 : (root && root.scrollLeft) || 0,
       tables: tables,
+      tableTops: tableTops,
       focus: focus
     };
   }
@@ -96,6 +105,12 @@
         var wraps = root.querySelectorAll(".tablewrap");
         for (var i = 0; i < place.tables.length; i++) {
           if (wraps[i]) wraps[i].scrollLeft = place.tables[i];
+        }
+      }
+      if (root.querySelectorAll && place.tableTops) {
+        var topWraps = root.querySelectorAll(".tablewrap");
+        for (var t = 0; t < place.tableTops.length; t++) {
+          if (topWraps[t]) topWraps[t].scrollTop = place.tableTops[t];
         }
       }
     }

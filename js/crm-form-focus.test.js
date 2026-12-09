@@ -32,6 +32,10 @@ function rootWith(list, body, wraps) {
   };
 }
 
+assert.strictEqual(F.fieldKey({ dataset: { ol: "16:0:freight" } }), "ol:16:0:freight");
+assert.strictEqual(F.fieldKey({ dataset: { od: "16:driven_po_url" } }), "od:16:driven_po_url");
+assert.strictEqual(F.selectorFor("ol:16:0:desc"), "[data-ol='16:0:desc']");
+assert.strictEqual(F.selectorFor("od:16:vendor_invoice"), "[data-od='16:vendor_invoice']");
 assert.strictEqual(F.fieldKey({ dataset: { ql: "1:desc" } }), "ql:1:desc");
 assert.strictEqual(F.fieldKey({ dataset: { dl: "0:cost" } }), "dl:0:cost");
 assert.strictEqual(F.fieldKey({ dataset: { q: "rep" } }), "q:rep");
@@ -45,7 +49,7 @@ assert.strictEqual(F.selectorFor("q:rep"), "[data-q='rep']");
 assert.strictEqual(F.selectorFor("ql:2:sales_rep"), "[data-ql='2:sales_rep']");
 
 var body = { scrollTop: 180, scrollLeft: 12 };
-var wrap = { scrollLeft: 640 };
+var wrap = { scrollLeft: 640, scrollTop: 88 };
 var typed = el({
   dataset: { q: "po" },
   value: "PO-441 typed",
@@ -60,6 +64,7 @@ assert.strictEqual(place.focus.start, 3);
 assert.strictEqual(place.focus.end, 6);
 assert.strictEqual(place.top, 180);
 assert.strictEqual(place.tables[0], 640);
+assert.strictEqual(place.tableTops[0], 88);
 
 var rebuilt = el({ dataset: { q: "po" }, value: "PO-441", sel: "[data-q='po']" });
 var body2 = { scrollTop: 0, scrollLeft: 0 };
@@ -72,6 +77,7 @@ assert.strictEqual(rebuilt.selectionStart, 3);
 assert.strictEqual(rebuilt.selectionEnd, 6);
 assert.strictEqual(body2.scrollTop, 180);
 assert.strictEqual(wrap2.scrollLeft, 640);
+assert.strictEqual(wrap2.scrollTop, 88);
 
 var box = el({ dataset: {}, type: "checkbox", checked: true, id: "opt", sel: "#opt" });
 var checked = F.capture(rootWith([box], null, []), box);
