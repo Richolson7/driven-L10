@@ -122,6 +122,24 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 .att-chip .att-x{color:var(--tm);cursor:pointer;font-weight:800;margin-left:2px}
 .att-chip .att-x:hover{color:var(--red)}
 
+/* ── PROJECT DELEGATION (under the task list) ── */
+.project-delegation{margin-top:28px}
+.project-delegation .sec-title{margin-top:0}
+.deleg-date{display:flex;flex-direction:column;gap:3px;color:var(--td);font-size:10px;font-weight:700;letter-spacing:.4px;text-transform:uppercase}
+.deleg-date input{text-transform:none;letter-spacing:0;font-weight:400;color:var(--tx)}
+.deleg-scroll{overflow-x:auto;border:1px solid var(--br);border-radius:4px;background:var(--s2)}
+.deleg-table{width:100%;border-collapse:collapse;min-width:760px}
+.deleg-table th{background:var(--s);color:var(--td);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:11px;letter-spacing:1px;text-transform:uppercase;padding:8px 10px;text-align:left;border-bottom:1px solid var(--br);white-space:nowrap}
+.deleg-table td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle;font-size:13px}
+.deleg-table tr.deleg-overdue{background:var(--rbg)}
+.deleg-table tr.deleg-overdue td:first-child{box-shadow:inset 3px 0 0 var(--red)}
+.deleg-project{cursor:pointer;white-space:pre-wrap}
+.deleg-project:hover{color:var(--g)}
+.deleg-empty{color:var(--td);font-size:12px;padding:12px 10px}
+.deleg-actions{width:72px;text-align:right;white-space:nowrap}
+.deleg-table .tinp,.deleg-table .tsel{width:100%;min-width:0}
+.deleg-table input[type=date]{min-width:9.5rem}
+
 /* ── L10 MEETING STEPPER ── */
 .meeting-shell{display:grid;grid-template-columns:230px 1fr;gap:0;border:1px solid var(--br);border-radius:6px;overflow:hidden;min-height:560px}
 .meeting-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:12px}
@@ -333,6 +351,32 @@ body.print-scorecard-only #panel-l10{display:block!important}
 
     <div class="filter-row" id="task-filter-pills"></div>
     <div id="task-group-list"></div>
+
+    <section class="project-delegation" id="project-delegation" aria-label="Project Delegation">
+      <div class="sec-title">Project Delegation</div>
+      <div class="sec-sub">Projects Rich still needs to finish. Pick who it was handed to, the day it was delegated, and the day it needs to be done.</div>
+      <div class="task-add-bar">
+        <input type="text" class="tinp" id="deleg-project" placeholder="Project Rich needs to finish" onkeydown="if(event.key==='Enter')addDelegation()">
+        <select class="tsel" id="deleg-who" aria-label="Delegated to"></select>
+        <label class="deleg-date">Date delegated<input type="date" class="tinp" id="deleg-on"></label>
+        <label class="deleg-date">Due date<input type="date" class="tinp" id="deleg-due" aria-label="Due date, the day it needs to be accomplished"></label>
+        <button class="tbtn green" type="button" onclick="addDelegation()">+ Add</button>
+      </div>
+      <div class="deleg-scroll">
+        <table class="deleg-table">
+          <thead>
+            <tr>
+              <th>Project Rich needs to finish</th>
+              <th>Delegated to</th>
+              <th>Date delegated</th>
+              <th>Due date</th>
+              <th class="deleg-actions"></th>
+            </tr>
+          </thead>
+          <tbody id="delegation-rows"></tbody>
+        </table>
+      </div>
+    </section>
   </div>
 
   <!-- ═══ L10 MEETING — STEPPER ═══ -->
@@ -415,6 +459,7 @@ body.print-scorecard-only #panel-l10{display:block!important}
 </div>
 
 <script src="js/l10-charts.js"></script>
+<script src="js/project-delegation.js"></script>
 <script>
 const {createClient} = supabase;
 const db = createClient(
@@ -464,6 +509,7 @@ const MISFILED_TASK_TEXTS = ['Level 10 notes and Rocks updated','What to do with
 
 let data = {};
 let tasks = [];
+let delegations = [];
 let rocks = [];
 let issues = [];
 let notes = { segueByPerson:{}, headlines:'', cascade:'', rating:'' };
@@ -672,7 +718,7 @@ async function loadData(){
     scorecardMsg('The scorecard did not load. Sign in and try again. Nothing was overwritten.');
   }
 
-  await Promise.all([loadRocks(), loadTasks(), loadSprints()]);
+  await Promise.all([loadRocks(), loadTasks(), loadSprints(), loadDelegations()]);
 
   if (loadOk){
     let patched = false;
@@ -732,6 +778,15 @@ db.channel('driven-tasks-rt').on('postgres_changes',{event:'*',schema:'public',t
   else if (payload.eventType==='UPDATE'){ const i=tasks.findIndex(t=>t.id===payload.new.id); if(i>-1) tasks[i]=rowToTask(payload.new); }
   else if (payload.eventType==='DELETE'){ tasks = tasks.filter(t=>t.id!==payload.old.id); }
   renderTasks();
+}).subscribe();
+
+db.channel('driven-delegations-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_project_delegations'}, payload=>{
+  if (!window.ProjectDelegation) return;
+  if (payload.eventType==='INSERT'){ const row = ProjectDelegation.rowFromRecord(payload.new); if (row.id != null && !delegations.find(d=>d.id===row.id)) delegations.push(row); }
+  else if (payload.eventType==='UPDATE'){ const row = ProjectDelegation.rowFromRecord(payload.new); const i=delegations.findIndex(d=>d.id===row.id); if(i>-1) delegations[i]=row; }
+  else if (payload.eventType==='DELETE'){ const gone = ProjectDelegation.rowFromRecord(payload.old).id; delegations = delegations.filter(d=>d.id!==gone); }
+  delegations.sort((a,b)=>a.id-b.id);
+  renderDelegations();
 }).subscribe();
 
 db.channel('driven-sprints-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_sprints'}, payload=>{
@@ -1028,6 +1083,102 @@ function renderTasks(){
     const openTasks = tasks.filter(t=>!t.done);
     openList.innerHTML = openTasks.length ? openTasks.map(taskRowHtml).join('') : '<div style="color:var(--td);font-size:12px">Nothing open. Nice.</div>';
   }
+}
+
+// ══════════════════════════════════════════════════════════
+// PROJECT DELEGATION — same per-row save as the task list
+// ══════════════════════════════════════════════════════════
+let editingDelegationId = null;
+
+function renderDelegations(){
+  const who = document.getElementById('deleg-who');
+  if (who && window.ProjectDelegation){
+    const current = who.value;
+    who.innerHTML = ProjectDelegation.peopleOptions(participants, current, true);
+  }
+  const body = document.getElementById('delegation-rows');
+  if (!body || !window.ProjectDelegation) return;
+  body.innerHTML = ProjectDelegation.bodyHtml(delegations, todayStr(), editingDelegationId, participants);
+}
+async function loadDelegations(){
+  try {
+    const {data, error} = await db.from('driven_project_delegations').select('*').order('id', {ascending:true});
+    if (error) throw error;
+    delegations = (data||[]).map(ProjectDelegation.rowFromRecord).filter(row=>row.id != null);
+  } catch(e){ delegations = []; }
+}
+async function addDelegation(){
+  if (!window.ProjectDelegation) return;
+  const built = ProjectDelegation.newRow(
+    document.getElementById('deleg-project').value,
+    document.getElementById('deleg-who').value,
+    document.getElementById('deleg-on').value,
+    document.getElementById('deleg-due').value
+  );
+  if (!built.row){
+    toast(built.error === 'project' ? '⚠️ Add the project name first' : '⚠️ Use a real date');
+    return;
+  }
+  try {
+    const {data:row, error} = await db.from('driven_project_delegations').insert(built.row).select().single();
+    if (error) throw error;
+    const mapped = ProjectDelegation.rowFromRecord(row);
+    if (mapped.id != null && !delegations.find(d=>d.id===mapped.id)) delegations.push(mapped);
+    document.getElementById('deleg-project').value = '';
+    document.getElementById('deleg-on').value = '';
+    document.getElementById('deleg-due').value = '';
+    renderDelegations();
+  } catch(e){ toast('⚠️ Could not add that project — try again'); }
+}
+function startEditDelegation(id){
+  editingDelegationId = id;
+  renderDelegations();
+  const input = document.querySelector("#delegation-rows tr[data-id='" + id + "'] .deleg-edit-project");
+  if (input){
+    input.focus();
+    const len = input.value.length;
+    if (input.setSelectionRange) input.setSelectionRange(len, len);
+  }
+}
+function cancelEditDelegation(){ editingDelegationId = null; renderDelegations(); }
+async function saveDelegation(id){
+  const tr = document.querySelector("#delegation-rows tr[data-id='" + id + "']");
+  if (!tr || !window.ProjectDelegation) return;
+  const built = ProjectDelegation.newRow(
+    tr.querySelector('.deleg-edit-project').value,
+    tr.querySelector('.deleg-edit-who').value,
+    tr.querySelector('.deleg-edit-on').value,
+    tr.querySelector('.deleg-edit-due').value
+  );
+  if (!built.row){ toast('⚠️ Project name can\'t be empty'); return; }
+  const row = delegations.find(d=>d.id===id);
+  if (row){
+    row.project = built.row.project;
+    row.delegated_to = built.row.delegated_to;
+    row.delegated_on = built.row.delegated_on || '';
+    row.due = built.row.due || '';
+  }
+  editingDelegationId = null;
+  renderDelegations();
+  try {
+    const {error} = await db.from('driven_project_delegations').update({
+      project: built.row.project,
+      delegated_to: built.row.delegated_to,
+      delegated_on: built.row.delegated_on,
+      due: built.row.due,
+      updated_at: new Date().toISOString()
+    }).eq('id', id);
+    if (error) throw error;
+  } catch(e){ toast('⚠️ Could not save the edit — try again'); }
+}
+async function deleteDelegation(id){
+  delegations = delegations.filter(d=>d.id!==id);
+  if (editingDelegationId === id) editingDelegationId = null;
+  renderDelegations();
+  try {
+    const {error} = await db.from('driven_project_delegations').delete().eq('id', id);
+    if (error) throw error;
+  } catch(e){ toast('⚠️ Could not remove that row — try again'); }
 }
 
 // ══════════════════════════════════════════════════════════
@@ -1769,6 +1920,7 @@ function renderAll(){
   try { renderKPITable('Ops'); } catch(e){ console.error('renderKPITable Ops', e); }
   try { renderCharts(); } catch(e){ console.error('renderCharts', e); }
   try { renderTasks(); } catch(e){ console.error('renderTasks', e); }
+  try { renderDelegations(); } catch(e){ console.error('renderDelegations', e); }
   try { renderAgendaSidebar(); } catch(e){ console.error('renderAgendaSidebar', e); document.getElementById('agenda-sidebar').innerHTML = `<div style="color:var(--red);font-size:11px;padding:16px">Sidebar error: ${e.message}</div>`; }
   try { renderStepMain(); } catch(e){ console.error('renderStepMain', e); document.getElementById('meeting-main').innerHTML = `<div style="color:var(--red);font-size:12px">Meeting step error: ${e.message}<br>Open the browser console (F12) and send me what it says.</div>`; }
 }
