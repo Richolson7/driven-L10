@@ -1,8 +1,7 @@
-/* App shell for the Driven L10 board and the Driven CRM.
-   Same-origin pages and scripts are cached after a successful load.
-   Supabase and other hosts are left to the network. */
-var CACHE = "driven-shell-v1";
-var SHELL = [
+/* App shell only. HTML, scripts, icons, and the two manifests.
+   Supabase, JSON, and anything outside this list are never stored. */
+var CACHE = "driven-shell-v2";
+var PRECACHE = [
   "./index.html",
   "./crm.html",
   "./manifest.json",
@@ -15,9 +14,25 @@ var SHELL = [
   "./icons/icon-crm-512.png"
 ];
 
+function isShell(url) {
+  if (url.origin !== self.location.origin) return false;
+  if (/access_token|refresh_token|error_description|code=/i.test(url.search + url.hash)) return false;
+  var path = url.pathname;
+  if (/\/js\/[A-Za-z0-9._-]+\.js$/.test(path)) return true;
+  if (/\/icons\/icon-(l10|crm)-(180|192|512)\.png$/.test(path)) return true;
+  if (/\/(index\.html|crm\.html|huddle\.html|vendors\.html|weekly\.html|calculator\.html|manifest\.json|crm-manifest\.json|sw\.js)$/.test(path)) return true;
+  if (path.endsWith("/")) return true;
+  return false;
+}
+
+function shellRequest(url) {
+  var path = url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname;
+  return new Request(url.origin + path);
+}
+
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE).then(function (cache) {
-    return cache.addAll(SHELL);
+    return cache.addAll(PRECACHE);
   }).then(function () { return self.skipWaiting(); }));
 });
 
@@ -37,18 +52,19 @@ self.addEventListener("fetch", function (event) {
   if (req.method !== "GET") return;
   var url;
   try { url = new URL(req.url); } catch (e) { return; }
-  if (url.origin !== self.location.origin) return;
+  if (!isShell(url)) return;
   event.respondWith(fetch(req).then(function (res) {
-    if (res && res.ok) {
+    var type = (res.headers.get("content-type") || "").toLowerCase();
+    if (res && res.ok && type.indexOf("application/json") < 0) {
       var copy = res.clone();
-      caches.open(CACHE).then(function (cache) { cache.put(req, copy); });
+      caches.open(CACHE).then(function (cache) { cache.put(shellRequest(url), copy); });
     }
     return res;
   }).catch(function () {
-    return caches.match(req).then(function (hit) {
+    return caches.match(shellRequest(url)).then(function (hit) {
       if (hit) return hit;
       if (req.mode === "navigate") return shellFallback(url);
-      return hit;
+      return caches.match(req);
     });
   }));
 });

@@ -264,9 +264,41 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 }
 body.print-scorecard-only .panel{display:none!important}
 body.print-scorecard-only #panel-l10{display:block!important}
+body:not(.l10-in) > :not(#authGate):not(script){display:none!important}
+#authGate{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--dk)}
+#authGate[hidden],body.l10-in #authGate{display:none!important}
+.gate-card{width:min(440px,100%);background:var(--s2);border:1px solid var(--br);border-radius:12px;padding:28px 24px}
+.gate-card h1{font-family:'Bebas Neue',sans-serif;font-size:2.4rem;letter-spacing:2px;color:var(--g);font-weight:400;margin:0 0 8px}
+.gate-card p{color:var(--td);margin:0 0 16px}
+.gate-card label{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
+.gate-card input{width:100%;background:var(--s);border:1px solid var(--br);border-radius:6px;padding:12px;margin-bottom:12px;color:var(--tx);font:16px Barlow,sans-serif}
+.gate-card .tbtn{width:100%;min-height:44px;height:auto;margin-bottom:8px}
+.gate-card .linkbtn{display:block;width:100%;text-align:center;margin:8px 0;background:none;border:0;color:var(--g);font:inherit;cursor:pointer}
+.gate-msg{min-height:1.3em;margin:8px 0 0;color:var(--tx)}
+.gate-msg.bad{color:var(--red)}
 </style>
 </head>
 <body>
+
+<div id="authGate">
+  <form class="gate-card" id="gateForm">
+    <h1>DRIVEN L10</h1>
+    <p id="gateLead">Sign in with your work email and password. Day-to-day sign-in does not send email.</p>
+    <label for="gateEmail">Email</label>
+    <input id="gateEmail" name="email" type="email" autocomplete="username" required placeholder="you@drivensol.com">
+    <label for="gatePassword" id="gatePasswordLabel">Password</label>
+    <input id="gatePassword" name="password" type="password" autocomplete="current-password" required>
+    <div id="gatePassword2Wrap" hidden>
+      <label for="gatePassword2">Password again</label>
+      <input id="gatePassword2" name="password2" type="password" autocomplete="new-password">
+    </div>
+    <button class="tbtn green" type="submit" id="gateSubmit">Sign in</button>
+    <button class="tbtn" type="button" id="gateGoogle">Sign in with Google</button>
+    <button class="tbtn" type="button" id="gateMode">First time? Create your password</button>
+    <button class="linkbtn" type="button" id="gateForgot">Forgot password</button>
+    <p id="gateMsg" class="gate-msg" role="status"></p>
+  </form>
+</div>
 
 <div class="header">
   <div class="h-top">
@@ -279,6 +311,7 @@ body.print-scorecard-only #panel-l10{display:block!important}
       <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
         <button class="tbtn green" onclick="shiftWeeks()">➜ Shift Weeks</button>
         <button class="tbtn" onclick="window.print()">🖨️ Print</button>
+        <button class="tbtn" type="button" id="l10-signout">Sign out</button>
         <span style="font-size:10px;color:var(--td);align-self:center;font-family:'DM Mono',monospace">Last sync: <span id="last-sync">—</span></span>
       </div>
     </div>
@@ -457,14 +490,12 @@ body.print-scorecard-only #panel-l10{display:block!important}
 
 </div>
 
+<script src="js/crm-db.js"></script>
+<script src="js/crm-auth.js"></script>
+<script src="js/staff-gate.js"></script>
 <script src="js/l10-charts.js"></script>
 <script>
-const {createClient} = supabase;
-const db = createClient(
-  'https://igaylyhkssahczubiztb.supabase.co',
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnYXlseWhrc3NhaGN6dWJpenRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyOTk3MzQsImV4cCI6MjA5Mjg3NTczNH0.iiRC320be1-kLa8tQoTupqWTu_8yTaEaJGVpdI4dnAo',
-  { auth: { detectSessionInUrl: true, persistSession: true } }
-);
+const db = window.CRMDB && CRMDB.db;
 const DB_ROW = 'driven_cmd';
 
 const KPIS = {
@@ -661,6 +692,7 @@ async function loadScorecardWeeks(){
   return res.data;
 }
 async function loadData(){
+  if (!document.body.classList.contains("l10-in")) return;
   let loadOk = false;
   try {
     await db.auth.getSession();
@@ -747,42 +779,43 @@ async function saveAllData(){
   } catch(e){}
 }
 
-db.channel('driven-l10-rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'dashboard_data',filter:'id=eq.'+DB_ROW}, payload=>{
-  if (!scorecardReady || scorecardWeeksOnly) return;
-  data = payload.new.week_data || {};
-  issues = payload.new.issues || [];
-  notes = payload.new.meeting_notes || notes;
-  participants = payload.new.participants || participants;
-  meetingHistory = payload.new.meeting_history || [];
-  renderAll();
-  document.getElementById('last-sync').textContent = 'just now';
-}).subscribe();
-
-// ══════════════════════════════════════════════════════════
-// ROCKS & TASKS — real-time incremental sync (each row is its
-// own database row now, so two tabs saving at once can never
-// wipe each other out — only the one row either of them touched changes)
-// ══════════════════════════════════════════════════════════
-db.channel('driven-rocks-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_rocks'}, payload=>{
-  if (payload.eventType==='INSERT'){ if (!rocks.find(r=>r.id===payload.new.id)) rocks.push(rowToRock(payload.new)); }
-  else if (payload.eventType==='UPDATE'){ const i=rocks.findIndex(r=>r.id===payload.new.id); if(i>-1) rocks[i]=rowToRock(payload.new); }
-  else if (payload.eventType==='DELETE'){ rocks = rocks.filter(r=>r.id!==payload.old.id); }
-  renderRocks();
-}).subscribe();
-
-db.channel('driven-tasks-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_tasks'}, payload=>{
-  if (payload.eventType==='INSERT'){ if (!tasks.find(t=>t.id===payload.new.id)) tasks.push(rowToTask(payload.new)); }
-  else if (payload.eventType==='UPDATE'){ const i=tasks.findIndex(t=>t.id===payload.new.id); if(i>-1) tasks[i]=rowToTask(payload.new); }
-  else if (payload.eventType==='DELETE'){ tasks = tasks.filter(t=>t.id!==payload.old.id); }
-  renderTasks();
-}).subscribe();
-
-db.channel('driven-sprints-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_sprints'}, payload=>{
-  if (payload.eventType==='INSERT'){ if (!sprints.find(s=>s.id===payload.new.id)) sprints.push(rowToSprint(payload.new)); }
-  else if (payload.eventType==='UPDATE'){ const i=sprints.findIndex(s=>s.id===payload.new.id); if(i>-1) sprints[i]=rowToSprint(payload.new); }
-  else if (payload.eventType==='DELETE'){ sprints = sprints.filter(s=>s.id!==payload.old.id); }
-  renderSprints();
-}).subscribe();
+let liveStarted = false;
+function startLive(){
+  if (liveStarted || !db) return;
+  liveStarted = true;
+  db.channel('driven-l10-rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'dashboard_data',filter:'id=eq.'+DB_ROW}, payload=>{
+    if (!scorecardReady || scorecardWeeksOnly) return;
+    data = payload.new.week_data || {};
+    issues = payload.new.issues || [];
+    notes = payload.new.meeting_notes || notes;
+    participants = payload.new.participants || participants;
+    meetingHistory = payload.new.meeting_history || [];
+    renderAll();
+    document.getElementById('last-sync').textContent = 'just now';
+  }).subscribe();
+  db.channel('driven-rocks-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_rocks'}, payload=>{
+    if (payload.eventType==='INSERT'){ if (!rocks.find(r=>r.id===payload.new.id)) rocks.push(rowToRock(payload.new)); }
+    else if (payload.eventType==='UPDATE'){ const i=rocks.findIndex(r=>r.id===payload.new.id); if(i>-1) rocks[i]=rowToRock(payload.new); }
+    else if (payload.eventType==='DELETE'){ rocks = rocks.filter(r=>r.id!==payload.old.id); }
+    renderRocks();
+  }).subscribe();
+  db.channel('driven-tasks-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_tasks'}, payload=>{
+    if (payload.eventType==='INSERT'){ if (!tasks.find(t=>t.id===payload.new.id)) tasks.push(rowToTask(payload.new)); }
+    else if (payload.eventType==='UPDATE'){ const i=tasks.findIndex(t=>t.id===payload.new.id); if(i>-1) tasks[i]=rowToTask(payload.new); }
+    else if (payload.eventType==='DELETE'){ tasks = tasks.filter(t=>t.id!==payload.old.id); }
+    renderTasks();
+  }).subscribe();
+  db.channel('driven-sprints-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_sprints'}, payload=>{
+    if (payload.eventType==='INSERT'){ if (!sprints.find(s=>s.id===payload.new.id)) sprints.push(rowToSprint(payload.new)); }
+    else if (payload.eventType==='UPDATE'){ const i=sprints.findIndex(s=>s.id===payload.new.id); if(i>-1) sprints[i]=rowToSprint(payload.new); }
+    else if (payload.eventType==='DELETE'){ sprints = sprints.filter(s=>s.id!==payload.old.id); }
+    renderSprints();
+  }).subscribe();
+}
+function stopLive(){
+  liveStarted = false;
+  if (db && db.removeAllChannels) db.removeAllChannels();
+}
 
 function setSync(status){
   const dot = document.getElementById('sync-dot'); const lbl = document.getElementById('sync-lbl');
@@ -1866,10 +1899,58 @@ function bindScorecardAuth(){
   });
 }
 
+let admittedEmail = "";
+function showL10Gate(message){
+  admittedEmail = "";
+  document.body.classList.remove("l10-in");
+  const gate = document.getElementById("authGate");
+  if (gate) gate.hidden = false;
+  stopLive();
+  if (message && window.CRMAuth) CRMAuth.setMessage(message, "bad");
+}
+async function enterBoard(session){
+  if (window.CRMAuth && CRMAuth.isRecovery()) return;
+  const email = String((session && session.user && session.user.email) || "").trim();
+  if (!email){ showL10Gate("That sign-in had no email."); return; }
+  if (admittedEmail.toLowerCase() === email.toLowerCase() && document.body.classList.contains("l10-in")) return;
+  const pattern = StaffGate.escapeLike(email);
+  let res = await db.from("crm_team").select("id,name,email,active").ilike("email", pattern).eq("active", true).limit(2);
+  if (res.error) res = await db.from("crm_team").select("id,name,email,active").ilike("email", pattern).eq("active", true).limit(2);
+  const person = StaffGate.match(email, res.error ? [] : res.data);
+  if (res.error || !person){
+    if (window.CRMAuth) CRMAuth.hold(true);
+    try { await db.auth.signOut(); } catch(e){}
+    showL10Gate(res.error ? ("Could not confirm " + email + " on the team.") : (email + " is not an active Driven team address."));
+    if (window.CRMAuth) CRMAuth.hold(false);
+    return;
+  }
+  admittedEmail = email;
+  document.body.classList.add("l10-in");
+  document.getElementById("authGate").hidden = true;
+  startLive();
+  await loadData();
+}
 document.getElementById('timer-segment').textContent = fmtClock(segSec);
-bindScorecardAuth();
-initHubNav();
-loadData();
+const l10Out = document.getElementById("l10-signout");
+if (l10Out) l10Out.addEventListener("click", async function(){
+  if (window.CRMAuth) CRMAuth.hold(true);
+  showL10Gate("Signed out.");
+  try { if (db) await db.auth.signOut(); } catch(e){}
+  if (window.CRMAuth) CRMAuth.hold(false);
+});
+if (!db || !window.CRMAuth || !window.StaffGate){
+  const msg = document.getElementById("gateMsg");
+  if (msg) msg.textContent = "Sign-in did not load. Reload the page.";
+} else {
+  bindScorecardAuth();
+  initHubNav();
+  CRMAuth.bind({
+    place: "L10",
+    onSession: function(session){ enterBoard(session); },
+    onSignedOut: function(){ if (!document.body.classList.contains("l10-in")) return; showL10Gate("Signed out."); },
+    onRecovery: function(){ showL10Gate(""); }
+  });
+}
 </script>
 <script>
 if ("serviceWorker" in navigator) {
