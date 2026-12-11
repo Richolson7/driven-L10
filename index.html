@@ -2,8 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060808">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Driven L10">
 <title>Driven Solutions — L10 Hub</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-l10-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
@@ -93,13 +100,13 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 .mic-btn{background:var(--s2);border:1px solid var(--br);border-radius:3px;color:var(--td);cursor:pointer;font-size:13px;padding:6px 9px;flex-shrink:0}
 .mic-btn:hover{border-color:var(--gd);color:var(--g)}
 .mic-btn.recording{background:var(--rbg);border-color:var(--rbr);color:var(--red);animation:pulse 1s infinite}
-.trow{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-left:3px solid var(--red);background:var(--s2);border-radius:0 4px 4px 0;margin-bottom:2px}
+.trow{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-left:3px solid var(--red);background:var(--s2);border-radius:0 4px 4px 0;margin-bottom:2px;max-width:100%}
 .trow.ok{border-left-color:var(--gd)}
 .trow.done{opacity:.4}
 .trow.done .trow-title{text-decoration:line-through}
 .trow input[type=checkbox]{margin-top:2px;width:16px;height:16px}
-.trow-body{flex:1}
-.trow-title{font-size:14px;color:var(--tx);margin-bottom:6px;white-space:pre-wrap}
+.trow-body{flex:1;min-width:0}
+.trow-title{font-size:14px;color:var(--tx);margin-bottom:6px;white-space:pre-wrap;overflow-wrap:anywhere}
 .trow-title.can-edit{cursor:pointer}
 .trow-title.can-edit:hover{color:var(--g)}
 .chip-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -204,10 +211,46 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 @media (max-width:800px){
   .chart-grid{grid-template-columns:1fr}
 }
-@media (max-width:640px){
-  .nav-actions{padding-left:12px}
-  .tabs{padding-right:12px;gap:22px}
-  .content{padding:16px 12px 40px}
+@media (max-width:480px){
+  html,body{overflow-x:hidden;max-width:100%}
+  body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+  .header{padding:14px 14px 12px}
+  .h-title{font-size:1.7rem;letter-spacing:1px}
+  .h-top{align-items:stretch}
+  .sync-bar,.links-bar{padding:8px 12px}
+  .sync-note{margin-left:0;flex-basis:100%}
+  .link-chip{min-height:44px;font-size:14px;padding:8px 12px}
+  .nav-chrome{position:static;flex-direction:column}
+  .nav-actions{padding:8px 12px;flex-wrap:wrap}
+  .nav-actions .tbtn{min-height:44px;height:auto}
+  .tabs{flex-wrap:wrap;overflow:visible;gap:0;padding:0 8px 8px}
+  .tab{flex:1 1 46%;min-height:48px;padding:10px 12px;font-size:14px;white-space:normal}
+  .content{padding:14px 12px 32px}
+  .stat-grid{grid-template-columns:1fr 1fr}
+  .task-add-bar input[type=text]{min-width:0;flex:1 1 100%;font-size:16px}
+  .tinp,.tsel{min-height:44px;font-size:16px}
+  .tbtn,.pill,.mic-btn{min-height:44px;height:auto}
+  .trow{min-height:48px}
+  .trow input[type=checkbox]{width:22px;height:22px}
+  .attach-btn,.trow-del{min-width:44px;min-height:44px}
+  .owner-row{min-height:48px}
+  .meeting-shell{grid-template-columns:1fr;min-height:0}
+  .agenda-sidebar{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--br);padding:8px}
+  .agenda-item{flex:1 1 46%;min-height:48px}
+  .meeting-main{padding:16px 12px}
+  .meeting-top,.timer-block{align-items:flex-start}
+  .segue-grid{grid-template-columns:1fr}
+  .rock-row{grid-template-columns:1fr;gap:8px}
+  .add-row input{min-width:0;flex:1 1 100%}
+  .kpi-section{overflow-x:visible}
+  .kpi-table,.kpi-table thead,.kpi-table tbody,.kpi-table tr,.kpi-table th,.kpi-table td{display:block;width:100%}
+  .kpi-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .kpi-table tr{border:1px solid var(--br);border-radius:8px;margin:0 0 10px;padding:10px 12px;background:var(--s2)}
+  .kpi-table td{border:0;padding:6px 0}
+  .kpi-table td[data-label]::before{content:attr(data-label);display:block;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--td);margin-bottom:2px}
+  .kpi-name{font-size:16px;font-weight:700}
+  .actual-inp{width:100%;min-height:44px;font-size:16px}
+  .chart-wrap{height:220px}
 }
 @media print {
   .sync-bar,.links-bar,.tbtn,.actual-inp,.tabs,.nav-chrome,.add-row,.trow-del,.task-add-bar,.filter-row,#scorecard-lock{display:none!important}
@@ -221,9 +264,41 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 }
 body.print-scorecard-only .panel{display:none!important}
 body.print-scorecard-only #panel-l10{display:block!important}
+body:not(.l10-in) > :not(#authGate):not(script){display:none!important}
+#authGate{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--dk)}
+#authGate[hidden],body.l10-in #authGate{display:none!important}
+.gate-card{width:min(440px,100%);background:var(--s2);border:1px solid var(--br);border-radius:12px;padding:28px 24px}
+.gate-card h1{font-family:'Bebas Neue',sans-serif;font-size:2.4rem;letter-spacing:2px;color:var(--g);font-weight:400;margin:0 0 8px}
+.gate-card p{color:var(--td);margin:0 0 16px}
+.gate-card label{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
+.gate-card input{width:100%;background:var(--s);border:1px solid var(--br);border-radius:6px;padding:12px;margin-bottom:12px;color:var(--tx);font:16px Barlow,sans-serif}
+.gate-card .tbtn{width:100%;min-height:44px;height:auto;margin-bottom:8px}
+.gate-card .linkbtn{display:block;width:100%;text-align:center;margin:8px 0;background:none;border:0;color:var(--g);font:inherit;cursor:pointer}
+.gate-msg{min-height:1.3em;margin:8px 0 0;color:var(--tx)}
+.gate-msg.bad{color:var(--red)}
 </style>
 </head>
 <body>
+
+<div id="authGate">
+  <form class="gate-card" id="gateForm">
+    <h1>DRIVEN L10</h1>
+    <p id="gateLead">Sign in with your work email and password. Day-to-day sign-in does not send email.</p>
+    <label for="gateEmail">Email</label>
+    <input id="gateEmail" name="email" type="email" autocomplete="username" required placeholder="you@drivensol.com">
+    <label for="gatePassword" id="gatePasswordLabel">Password</label>
+    <input id="gatePassword" name="password" type="password" autocomplete="current-password" required>
+    <div id="gatePassword2Wrap" hidden>
+      <label for="gatePassword2">Password again</label>
+      <input id="gatePassword2" name="password2" type="password" autocomplete="new-password">
+    </div>
+    <button class="tbtn green" type="submit" id="gateSubmit">Sign in</button>
+    <button class="tbtn" type="button" id="gateGoogle">Sign in with Google</button>
+    <button class="tbtn" type="button" id="gateMode">First time? Create your password</button>
+    <button class="linkbtn" type="button" id="gateForgot">Forgot password</button>
+    <p id="gateMsg" class="gate-msg" role="status"></p>
+  </form>
+</div>
 
 <div class="header">
   <div class="h-top">
@@ -236,6 +311,7 @@ body.print-scorecard-only #panel-l10{display:block!important}
       <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
         <button class="tbtn green" onclick="shiftWeeks()">➜ Shift Weeks</button>
         <button class="tbtn" onclick="window.print()">🖨️ Print</button>
+        <button class="tbtn" type="button" id="l10-signout">Sign out</button>
         <span style="font-size:10px;color:var(--td);align-self:center;font-family:'DM Mono',monospace">Last sync: <span id="last-sync">—</span></span>
       </div>
     </div>
@@ -244,7 +320,7 @@ body.print-scorecard-only #panel-l10{display:block!important}
 
 <div class="sync-bar">
   <div class="sync-txt"><div class="sdot off" id="sync-dot"></div><span id="sync-lbl">Connecting…</span></div>
-  <div style="margin-left:auto;font-size:10px;color:var(--td);font-family:'DM Mono',monospace">Same live data as the Command Center — edits here show there too</div>
+  <div class="sync-note" style="margin-left:auto;font-size:10px;color:var(--td);font-family:'DM Mono',monospace">Same live data as the Command Center — edits here show there too</div>
 </div>
 
 <div class="links-bar">
@@ -414,14 +490,12 @@ body.print-scorecard-only #panel-l10{display:block!important}
 
 </div>
 
+<script src="js/crm-db.js"></script>
+<script src="js/crm-auth.js"></script>
+<script src="js/staff-gate.js"></script>
 <script src="js/l10-charts.js"></script>
 <script>
-const {createClient} = supabase;
-const db = createClient(
-  'https://igaylyhkssahczubiztb.supabase.co',
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnYXlseWhrc3NhaGN6dWJpenRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyOTk3MzQsImV4cCI6MjA5Mjg3NTczNH0.iiRC320be1-kLa8tQoTupqWTu_8yTaEaJGVpdI4dnAo',
-  { auth: { detectSessionInUrl: true, persistSession: true } }
-);
+const db = window.CRMDB && CRMDB.db;
 const DB_ROW = 'driven_cmd';
 
 const KPIS = {
@@ -618,6 +692,7 @@ async function loadScorecardWeeks(){
   return res.data;
 }
 async function loadData(){
+  if (!document.body.classList.contains("l10-in")) return;
   let loadOk = false;
   try {
     await db.auth.getSession();
@@ -704,42 +779,43 @@ async function saveAllData(){
   } catch(e){}
 }
 
-db.channel('driven-l10-rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'dashboard_data',filter:'id=eq.'+DB_ROW}, payload=>{
-  if (!scorecardReady || scorecardWeeksOnly) return;
-  data = payload.new.week_data || {};
-  issues = payload.new.issues || [];
-  notes = payload.new.meeting_notes || notes;
-  participants = payload.new.participants || participants;
-  meetingHistory = payload.new.meeting_history || [];
-  renderAll();
-  document.getElementById('last-sync').textContent = 'just now';
-}).subscribe();
-
-// ══════════════════════════════════════════════════════════
-// ROCKS & TASKS — real-time incremental sync (each row is its
-// own database row now, so two tabs saving at once can never
-// wipe each other out — only the one row either of them touched changes)
-// ══════════════════════════════════════════════════════════
-db.channel('driven-rocks-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_rocks'}, payload=>{
-  if (payload.eventType==='INSERT'){ if (!rocks.find(r=>r.id===payload.new.id)) rocks.push(rowToRock(payload.new)); }
-  else if (payload.eventType==='UPDATE'){ const i=rocks.findIndex(r=>r.id===payload.new.id); if(i>-1) rocks[i]=rowToRock(payload.new); }
-  else if (payload.eventType==='DELETE'){ rocks = rocks.filter(r=>r.id!==payload.old.id); }
-  renderRocks();
-}).subscribe();
-
-db.channel('driven-tasks-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_tasks'}, payload=>{
-  if (payload.eventType==='INSERT'){ if (!tasks.find(t=>t.id===payload.new.id)) tasks.push(rowToTask(payload.new)); }
-  else if (payload.eventType==='UPDATE'){ const i=tasks.findIndex(t=>t.id===payload.new.id); if(i>-1) tasks[i]=rowToTask(payload.new); }
-  else if (payload.eventType==='DELETE'){ tasks = tasks.filter(t=>t.id!==payload.old.id); }
-  renderTasks();
-}).subscribe();
-
-db.channel('driven-sprints-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_sprints'}, payload=>{
-  if (payload.eventType==='INSERT'){ if (!sprints.find(s=>s.id===payload.new.id)) sprints.push(rowToSprint(payload.new)); }
-  else if (payload.eventType==='UPDATE'){ const i=sprints.findIndex(s=>s.id===payload.new.id); if(i>-1) sprints[i]=rowToSprint(payload.new); }
-  else if (payload.eventType==='DELETE'){ sprints = sprints.filter(s=>s.id!==payload.old.id); }
-  renderSprints();
-}).subscribe();
+let liveStarted = false;
+function startLive(){
+  if (liveStarted || !db) return;
+  liveStarted = true;
+  db.channel('driven-l10-rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'dashboard_data',filter:'id=eq.'+DB_ROW}, payload=>{
+    if (!scorecardReady || scorecardWeeksOnly) return;
+    data = payload.new.week_data || {};
+    issues = payload.new.issues || [];
+    notes = payload.new.meeting_notes || notes;
+    participants = payload.new.participants || participants;
+    meetingHistory = payload.new.meeting_history || [];
+    renderAll();
+    document.getElementById('last-sync').textContent = 'just now';
+  }).subscribe();
+  db.channel('driven-rocks-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_rocks'}, payload=>{
+    if (payload.eventType==='INSERT'){ if (!rocks.find(r=>r.id===payload.new.id)) rocks.push(rowToRock(payload.new)); }
+    else if (payload.eventType==='UPDATE'){ const i=rocks.findIndex(r=>r.id===payload.new.id); if(i>-1) rocks[i]=rowToRock(payload.new); }
+    else if (payload.eventType==='DELETE'){ rocks = rocks.filter(r=>r.id!==payload.old.id); }
+    renderRocks();
+  }).subscribe();
+  db.channel('driven-tasks-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_tasks'}, payload=>{
+    if (payload.eventType==='INSERT'){ if (!tasks.find(t=>t.id===payload.new.id)) tasks.push(rowToTask(payload.new)); }
+    else if (payload.eventType==='UPDATE'){ const i=tasks.findIndex(t=>t.id===payload.new.id); if(i>-1) tasks[i]=rowToTask(payload.new); }
+    else if (payload.eventType==='DELETE'){ tasks = tasks.filter(t=>t.id!==payload.old.id); }
+    renderTasks();
+  }).subscribe();
+  db.channel('driven-sprints-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_sprints'}, payload=>{
+    if (payload.eventType==='INSERT'){ if (!sprints.find(s=>s.id===payload.new.id)) sprints.push(rowToSprint(payload.new)); }
+    else if (payload.eventType==='UPDATE'){ const i=sprints.findIndex(s=>s.id===payload.new.id); if(i>-1) sprints[i]=rowToSprint(payload.new); }
+    else if (payload.eventType==='DELETE'){ sprints = sprints.filter(s=>s.id!==payload.old.id); }
+    renderSprints();
+  }).subscribe();
+}
+function stopLive(){
+  liveStarted = false;
+  if (db && db.removeAllChannels) db.removeAllChannels();
+}
 
 function setSync(status){
   const dot = document.getElementById('sync-dot'); const lbl = document.getElementById('sync-lbl');
@@ -1377,15 +1453,15 @@ function renderKPITable(tab){
     const edit = scorecardWeeksOnly ? ' readonly tabindex="-1"' : '';
     const changed = scorecardWeeksOnly ? '' : ` onchange="setW('${k.key}','$1',this.value);debouncedSave();renderAll()"`;
     return `<tr>
-      <td class="kpi-name">${k.label}</td>
-      <td class="kpi-floor">${k.floor == null ? '—' : k.floor.toLocaleString()}</td>
-      <td class="kpi-target">${k.target == null ? '—' : k.target.toLocaleString()}</td>
-      <td><input type="number" class="actual-inp ${w1?getStatus(w1,k):''}" value="${w1||''}"${edit}${changed.replace('$1','w1')}></td>
-      <td><input type="number" class="actual-inp ${w2?getStatus(w2,k):''}" value="${w2||''}"${edit}${changed.replace('$1','w2')}></td>
-      <td><input type="number" class="actual-inp ${w3?getStatus(w3,k):''}" value="${w3||''}"${edit}${changed.replace('$1','w3')}></td>
-      <td><input type="number" class="actual-inp ${w4?getStatus(w4,k):''}" value="${w4||''}"${edit}${changed.replace('$1','w4')}></td>
-      <td>${sparkline(k.key,k)}</td>
-      <td>${chip}</td>
+      <td class="kpi-name" data-label="Metric">${k.label}</td>
+      <td class="kpi-floor" data-label="Floor">${k.floor == null ? '—' : k.floor.toLocaleString()}</td>
+      <td class="kpi-target" data-label="Target">${k.target == null ? '—' : k.target.toLocaleString()}</td>
+      <td data-label="Week 1"><input type="number" class="actual-inp ${w1?getStatus(w1,k):''}" value="${w1||''}" aria-label="${k.label} week 1"${edit}${changed.replace('$1','w1')}></td>
+      <td data-label="Week 2"><input type="number" class="actual-inp ${w2?getStatus(w2,k):''}" value="${w2||''}" aria-label="${k.label} week 2"${edit}${changed.replace('$1','w2')}></td>
+      <td data-label="Week 3"><input type="number" class="actual-inp ${w3?getStatus(w3,k):''}" value="${w3||''}" aria-label="${k.label} week 3"${edit}${changed.replace('$1','w3')}></td>
+      <td data-label="This week"><input type="number" class="actual-inp ${w4?getStatus(w4,k):''}" value="${w4||''}" aria-label="${k.label} this week"${edit}${changed.replace('$1','w4')}></td>
+      <td data-label="Trend">${sparkline(k.key,k)}</td>
+      <td data-label="Status">${chip}</td>
     </tr>`;
   }).join('');
   const html = `<div class="kpi-section"><div class="kpi-sec-hdr"><div class="kpi-sec-name">${tab}</div></div>
@@ -1823,10 +1899,65 @@ function bindScorecardAuth(){
   });
 }
 
+let admittedEmail = "";
+function showL10Gate(message){
+  admittedEmail = "";
+  document.body.classList.remove("l10-in");
+  const gate = document.getElementById("authGate");
+  if (gate) gate.hidden = false;
+  stopLive();
+  if (message && window.CRMAuth) CRMAuth.setMessage(message, "bad");
+}
+async function enterBoard(session){
+  if (window.CRMAuth && CRMAuth.isRecovery()) return;
+  const email = String((session && session.user && session.user.email) || "").trim();
+  if (!email){ showL10Gate("That sign-in had no email."); return; }
+  if (admittedEmail.toLowerCase() === email.toLowerCase() && document.body.classList.contains("l10-in")) return;
+  const pattern = StaffGate.escapeLike(email);
+  let res = await db.from("crm_team").select("id,name,email,active").ilike("email", pattern).eq("active", true).limit(2);
+  if (res.error) res = await db.from("crm_team").select("id,name,email,active").ilike("email", pattern).eq("active", true).limit(2);
+  const person = StaffGate.match(email, res.error ? [] : res.data);
+  if (res.error || !person){
+    if (window.CRMAuth) CRMAuth.hold(true);
+    try { await db.auth.signOut(); } catch(e){}
+    showL10Gate(res.error ? ("Could not confirm " + email + " on the team.") : (email + " is not an active Driven team address."));
+    if (window.CRMAuth) CRMAuth.hold(false);
+    return;
+  }
+  admittedEmail = email;
+  document.body.classList.add("l10-in");
+  document.getElementById("authGate").hidden = true;
+  startLive();
+  await loadData();
+}
 document.getElementById('timer-segment').textContent = fmtClock(segSec);
-bindScorecardAuth();
-initHubNav();
-loadData();
+const l10Out = document.getElementById("l10-signout");
+if (l10Out) l10Out.addEventListener("click", async function(){
+  if (window.CRMAuth) CRMAuth.hold(true);
+  showL10Gate("Signed out.");
+  try { if (db) await db.auth.signOut(); } catch(e){}
+  if (window.CRMAuth) CRMAuth.hold(false);
+});
+if (!db || !window.CRMAuth || !window.StaffGate){
+  const msg = document.getElementById("gateMsg");
+  if (msg) msg.textContent = "Sign-in did not load. Reload the page.";
+} else {
+  bindScorecardAuth();
+  initHubNav();
+  CRMAuth.bind({
+    place: "L10",
+    onSession: function(session){ enterBoard(session); },
+    onSignedOut: function(){ if (!document.body.classList.contains("l10-in")) return; showL10Gate("Signed out."); },
+    onRecovery: function(){ showL10Gate(""); }
+  });
+}
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+}
 </script>
 </body>
 </html>

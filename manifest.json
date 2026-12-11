@@ -1,0 +1,16 @@
+{
+  "id": "./index.html",
+  "name": "Driven L10",
+  "short_name": "Driven L10",
+  "description": "Driven Solutions L10 board",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#060808",
+  "theme_color": "#060808",
+  "icons": [
+    { "src": "icons/icon-l10-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-l10-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-l10-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

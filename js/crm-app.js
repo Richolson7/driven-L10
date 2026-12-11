@@ -115,6 +115,9 @@
   var coQ = "";
   var coFilter = "all";
   var taskWho = "";
+  var todayQ = "";
+  var todayWho = null;
+  var todayBusy = false;
   var calMonth = null;
   var openSeq = {};
   var busy = false;
@@ -309,7 +312,7 @@
     return { id: row.id, deal_id: row.deal_id, company_id: row.company_id, rule_id: row.rule_id, assignee: row.assignee || "", title: row.title || "", due: day(row.due) || TODAY, done: !!row.done, dedupe_key: row.dedupe_key || "" };
   }
   function mapActivity(row) {
-    return { id: row.id, deal_id: row.deal_id, company_id: row.company_id, kind: row.kind || "note", note: row.note || "", by: row.by_user || "", at: day(row.at) || TODAY };
+    return { id: row.id, deal_id: row.deal_id, company_id: row.company_id, kind: row.kind || "note", note: row.note || "", by: row.by_user || "", at: day(row.at) || TODAY, atRaw: row.at || "", source: row.source || "" };
   }
 
   async function loadAll() {
@@ -1019,7 +1022,7 @@
     });
   }
 
-  var VIEW_CAT = { training: "train", pipeline: "sales", companies: "sales", vendors: "sales", docs: "admin", tasks: "sales", calendar: "ops", orders: "ops", reorder: "ops", automations: "admin", sequences: "sales", setup: "admin", calculator: "cs", commissions: "acct", "customer-portal": "cs" };
+  var VIEW_CAT = { today: "sales", training: "train", pipeline: "sales", companies: "sales", vendors: "sales", docs: "admin", tasks: "sales", calendar: "ops", orders: "ops", reorder: "ops", automations: "admin", sequences: "sales", setup: "admin", calculator: "cs", commissions: "acct", "customer-portal": "cs" };
 
   function pinChrome() {
     var narrow = window.matchMedia && window.matchMedia("(max-width: 820px)").matches;
@@ -1070,6 +1073,8 @@
     if (calcBtn) calcBtn.setAttribute("aria-current", S.view === "calculator" ? "page" : "false");
     var open = S.tasks.filter(function (t) { return !t.done && t.due <= TODAY; }).length;
     var n = $("#taskCount"); if (n) { n.hidden = !open; n.textContent = open; }
+    var todayN = window.CRMToday ? CRMToday.items({ tasks: S.tasks, activity: S.activity, today: TODAY, who: meName() }).length : 0;
+    var tn = $("#todayCount"); if (tn) { tn.hidden = !todayN; tn.textContent = todayN; }
     var pq = pendingQueue().length;
     var sc = $("#seqCount"); if (sc) { sc.hidden = !pq; sc.textContent = pq; }
     var rc = $("#reorderCount");
@@ -1089,7 +1094,7 @@
     if (window.CRMCommissions) CRMCommissions.syncNav();
     var calcCat = S.calcCat || "";
     if (S.view === "calculator" && view && view.dataset.calcTheme === theme && view.dataset.calcCat === calcCat && view.querySelector("iframe.calc-frame")) return;
-    var views = { pipeline: vPipeline, companies: vCompanies, vendors: function () { if (window.CRMVendors) CRMVendors.render(); }, docs: vDocs, tasks: vTasks, calendar: vCalendar, orders: vOrders, reorder: vReorder, automations: vAutomations, sequences: vSequences, setup: vSetup, calculator: vCalculator, training: vTraining, commissions: function () { if (window.CRMCommissions) CRMCommissions.render(); }, "customer-portal": customerPortalView };
+    var views = { today: vToday, pipeline: vPipeline, companies: vCompanies, vendors: function () { if (window.CRMVendors) CRMVendors.render(); }, docs: vDocs, tasks: vTasks, calendar: vCalendar, orders: vOrders, reorder: vReorder, automations: vAutomations, sequences: vSequences, setup: vSetup, calculator: vCalculator, training: vTraining, commissions: function () { if (window.CRMCommissions) CRMCommissions.render(); }, "customer-portal": customerPortalView };
     (views[S.view] || vPipeline)();
     if (keepScroll) {
       var y = scrollY;
@@ -1189,7 +1194,7 @@
     h += "<li><b>Expired / Rejected.</b> A deal that sits in Quote sent for more than 60 days is ready for Expired / Rejected. The column is on the pipeline before the database has that stage. Deals move there only after 20261116193000_quote_rejected_stage.sql is applied and the page is reloaded. Lost deals are left alone.</li>";
     h += "<li><b>Already signed in.</b> The CRM, vendor portal, and huddle skip the login card on the first paint when this browser already has a session. Saving a tab no longer jumps to the top. Switching tabs still does.</li>";
     h += "<li><b>Morning huddle.</b> The scoreboard is Customer service, Financial snapshot, Logistics, then Sales rep (Rich, Landon, Annie, Patrick, Team). The financial snapshot is hidden for setter logins. Patrick's week stays under his row. Check a task to mark it done, or add one for yourself.</li>";
-    h += "<li><b>Scorecard graphs.</b> On the Level 10 hub, open Scorecard. Every Sales and Ops metric has a four-week graph under the numbers, including A/R days. The solid line is the weekly value. The purple dashed line is the target. Rich, Landon, Annie, Patrick, Amber, Dan, and Josh sign in the same way they open the CRM. Use Google if that is how you sign in. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</li>";
+    h += "<li><b>Scorecard graphs.</b> On the Level 10 hub, open Scorecard. Every Sales and Ops metric has a four-week graph under the numbers, including A/R days. The solid line is the weekly value. The purple dashed line is the target. Rich, Landon, Annie, Amber, Dan, and Josh sign in the same way they open the CRM. Use Google if that is how you sign in. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</li>";
     h += "</ol><p style='margin:8px 0 0'><a class='ghost' href='docs/crm-updates.md' style='text-decoration:none'>Open the guide</a></p></div></div>";
     h += "<div class='sect' id='training-move-to-lost' style='margin-top:28px'><h2>Move a quote line to a lost sale</h2><p class='lead'>One line can leave the quote without a new pipeline stage.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
     h += "<li><b>Open the quote.</b> Each line has Move to Lost Sale, including a quote with only one line.</li>";
@@ -1452,7 +1457,7 @@
     }).join("") + "</ul>";
   }
   function notesHtml(cid, did) {
-    var ns = S.activity.filter(function (a) { return a.company_id === cid && (a.kind === "note" || a.kind === "call" || a.kind === "email" || a.kind === "touch") && (did ? a.deal_id === did : true); });
+    var ns = S.activity.filter(function (a) { return a.company_id === cid && (a.kind === "note" || a.kind === "call" || a.kind === "email" || a.kind === "touch" || a.kind === "meeting" || a.kind === "visit") && (did ? a.deal_id === did : true); });
     return "<fieldset><legend>Notes and activity</legend>" + (ns.length ? "<ul class='mini'>" + ns.map(function (n) { return "<li><b>" + esc(n.by || "") + "</b> · " + shortDate(n.at) + " · " + esc(n.kind) + "<br>" + esc(n.note) + "</li>"; }).join("") + "</ul>" : "<p class='log'>Nothing yet.</p>") +
       "<div class='f'><textarea id='noteText' data-note-co='" + cid + "' data-note-deal='" + (did || "") + "' placeholder='Quick note'></textarea></div><button class='primary' data-act='post-note'>Post note</button></fieldset>";
   }
@@ -1462,18 +1467,21 @@
     var list = sortedBy(S.companies.filter(function (c) {
       if (c.archived_at) return false;
       var kindOk = coFilter === "all" || (coFilter === "vendor" ? c.kind === "vendor" : c.list === coFilter && c.kind !== "vendor");
-      var blob = (c.name + " " + c.billing + " " + S.contacts.filter(function (x) { return x.company_id === c.id; }).map(function (x) { return x.name + " " + x.email; }).join(" ")).toLowerCase();
+      var blob = (c.name + " " + c.billing + " " + ((c.custom && c.custom.phone) || "") + " " + S.contacts.filter(function (x) { return x.company_id === c.id; }).map(function (x) { return x.name + " " + x.email + " " + x.phone; }).join(" ")).toLowerCase();
       return kindOk && (!q || blob.indexOf(q) >= 0);
     }), "name");
     var h = "<div class='bar'><input type='search' id='q' placeholder='Search companies, contacts, addresses' value='" + esc(coQ) + "'><div class='filters'>" + [["all", "All"], ["active", "Active customers"], ["potential", "Potential customers"], ["vendor", "Vendors"]].map(function (x) { return "<button data-act='cof' data-v='" + x[0] + "' aria-pressed='" + (coFilter === x[0]) + "'>" + x[1] + "</button>"; }).join("") + "</div><div class='spacer'></div><button class='ghost' data-act='add-target'>Add from target list</button><button class='primary' data-act='new-company'>New company</button></div>";
     if (S.targetsNote) h += "<p class='banner'>" + esc(S.targetsNote) + "</p>";
-    h += "<div class='panel tablewrap'><table><thead><tr><th>Company</th><th>Type</th><th>Owner</th><th>Last contact</th><th>Open deals</th><th>Status</th></tr></thead><tbody>";
+    h += "<div class='panel tablewrap'><table class='stack-table'><thead><tr><th>Company</th><th>Type</th><th>Owner</th><th>Last contact</th><th>Open deals</th><th>Status</th></tr></thead><tbody>";
     h += list.length ? list.map(function (c) {
       var open = S.deals.filter(function (d) { return d.company_id === c.id && d.status !== "lost" && d.stage !== "paid"; });
       var age = c.last ? between(c.last, TODAY) : null;
       var late = age != null && ((c.list === "active" && age >= 14) || (c.list === "potential" && age >= 30));
       var portal = window.CRMPortal && CRMPortal.linked(c.id);
-      return "<tr class='click' data-open-company='" + c.id + "'><td><b>" + esc(c.name) + "</b>" + (portal ? " <span class='chip active'>Portal</span>" : "") + "</td><td><span class='chip " + (c.kind === "vendor" ? "vendor" : c.list === "active" ? "active" : "") + "'>" + (c.kind === "vendor" ? "Vendor" : c.list === "active" ? "Active" : "Potential") + "</span></td><td>" + esc(c.owner) + "</td><td class='" + (late ? "late" : "") + "'>" + (age == null ? "—" : age === 0 ? "Today" : age + " days ago") + "</td><td>" + (open.length ? open.length + " · " + money(open.reduce(function (a, d) { return a + val(d); }, 0)) : "—") + "</td><td>" + esc(c.status) + (c.alert_amber ? " <span class='chip'>Alert Amber</span>" : "") + (c.ready_for_qb ? " <span class='chip active'>Ready for QuickBooks</span>" : "") + "</td></tr>";
+      var reach = reachFor(c.id, null, "");
+      var phones = "";
+      if (reach.phone || reach.email) phones = "<div class='co-reach'>" + (reach.who ? esc(reach.who) + " · " : "") + (window.CRMToday && CRMToday.telHref(reach.phone) ? "<a href='" + esc(CRMToday.telHref(reach.phone)) + "'>" + esc(reach.phone) + "</a>" : esc(reach.phone || "")) + (reach.email ? " · <a href='mailto:" + esc(reach.email) + "'>" + esc(reach.email) + "</a>" : "") + "</div>";
+      return "<tr class='click' data-open-company='" + c.id + "'><td data-label='Company'><b>" + esc(c.name) + "</b>" + (portal ? " <span class='chip active'>Portal</span>" : "") + phones + "</td><td data-label='Type'><span class='chip " + (c.kind === "vendor" ? "vendor" : c.list === "active" ? "active" : "") + "'>" + (c.kind === "vendor" ? "Vendor" : c.list === "active" ? "Active" : "Potential") + "</span></td><td data-label='Owner'>" + esc(c.owner) + "</td><td data-label='Last contact' class='" + (late ? "late" : "") + "'>" + (age == null ? "—" : age === 0 ? "Today" : age + " days ago") + "</td><td data-label='Open deals'>" + (open.length ? open.length + " · " + money(open.reduce(function (a, d) { return a + val(d); }, 0)) : "—") + "</td><td data-label='Status'>" + esc(c.status) + (c.alert_amber ? " <span class='chip'>Alert Amber</span>" : "") + (c.ready_for_qb ? " <span class='chip active'>Ready for QuickBooks</span>" : "") + "</td></tr>";
     }).join("") : "<tr><td colspan='6' class='empty'>No companies yet.</td></tr>";
     h += "</tbody></table></div>";
     if (canArchive()) {
@@ -1604,6 +1612,85 @@
     h += "<div class='grid2' style='margin-top:28px'><div class='sect'><h2>Vendor setup</h2><p class='lead'>When the vendor form and W-9 are both checked, the company is flagged Alert Amber and Ready for QuickBooks.</p><div class='panel tablewrap'><table><thead><tr><th>Vendor</th><th>Progress</th><th>Flags</th></tr></thead><tbody>" + (vrows.length ? vrows.map(function (r) { return "<tr class='click' data-open-company='" + r.c.id + "'><td><b>" + esc(r.c.name) + "</b></td><td>" + r.st.done + " of " + r.st.total + "</td><td>" + (r.c.alert_amber ? "<span class='chip'>Alert Amber</span> " : "") + (r.c.ready_for_qb ? "<span class='chip active'>Ready for QuickBooks</span>" : "") + (r.c.qb_id ? "<span class='chip active'>Marked</span>" : "") + "</td></tr>"; }).join("") : "<tr><td colspan='3' class='empty'>No vendors yet.</td></tr>") + "</tbody></table></div></div>";
     h += packetSection("vendor", "Vendor packet", PACKET.vtemplate) + "</div>";
     $("#view").innerHTML = h;
+  }
+
+  function reachFor(companyId, dealId, plannedNote) {
+    var company = companyId ? co(companyId) : null;
+    var parsed = window.CRMToday ? CRMToday.parsePlanned(plannedNote || "") : { contact: "", phone: "", email: "", town: "" };
+    var cons = S.contacts.filter(function (x) { return x.company_id === companyId; });
+    var deal = dealId ? dealById(dealId) : null;
+    var contact = null;
+    if (deal && deal.contact_id) contact = cons.find(function (x) { return x.id === +deal.contact_id; }) || null;
+    if (!contact && parsed.contact) {
+      var want = parsed.contact.split("(")[0].split(",")[0].trim().toLowerCase();
+      if (want) contact = cons.find(function (x) { return String(x.name || "").toLowerCase().indexOf(want) >= 0 || want.indexOf(String(x.name || "").toLowerCase()) >= 0; }) || null;
+    }
+    if (!contact) contact = cons.find(function (x) { return x.phone; }) || cons[0] || null;
+    return {
+      company: company,
+      phone: parsed.phone || (contact && contact.phone) || (company && company.custom && company.custom.phone) || "",
+      email: parsed.email || (contact && contact.email) || "",
+      who: parsed.contact || (contact && contact.name) || "",
+      town: parsed.town || ""
+    };
+  }
+  function phoneLinks(phone, email) {
+    var tel = window.CRMToday ? CRMToday.telHref(phone) : "";
+    var h = "";
+    if (tel) h += "<a class='today-call' href='" + esc(tel) + "'>Call " + esc(phone) + "</a>";
+    else h += "<span class='today-mail'>No phone on file</span>";
+    if (email) h += "<a class='today-mail' href='mailto:" + esc(email) + "'>Email " + esc(email) + "</a>";
+    return h;
+  }
+  function vToday() {
+    if (!window.CRMToday) { $("#view").innerHTML = "<p class='banner'>Today did not load. Reload the page.</p>"; return; }
+    if (todayWho == null) todayWho = meName();
+    var people = teamByName();
+    var rows = CRMToday.items({ tasks: S.tasks, activity: S.activity, today: TODAY, who: todayWho });
+    var hits = CRMToday.searchCompanies(S.companies, S.contacts, todayQ);
+    var h = "<div class='bar'><input class='today-search' type='search' id='todayQ' placeholder='Find a company and its phone' value='" + esc(todayQ) + "' autocomplete='off' enterkeyhint='search'><select id='todayWho'><option value=''" + (todayWho === "" ? " selected" : "") + ">Everyone</option>" + people.map(function (p) { return "<option" + (todayWho === p.name ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select></div>";
+    h += "<p class='log'>Today's calls are first. Earlier ones sit under This week, Last week, and Older. Call opens the phone. An outcome is saved on the company the same way Log call is, and the follow-up closes or moves to the next weekday.</p>";
+    if (todayQ.trim()) {
+      h += "<div class='tgroup'><h2>Companies</h2>";
+      h += hits.length ? hits.map(function (hit) {
+        var lines = hit.phones.length ? hit.phones.map(function (p) {
+          return "<div class='today-reach'>" + (p.name && p.name !== hit.name ? "<span class='today-who'>" + esc(p.name) + "</span>" : "") + phoneLinks(p.phone, p.email) + "</div>";
+        }).join("") : "<p class='log'>No phone on file.</p>";
+        return "<article class='today-hit'><h2>" + esc(hit.name) + "</h2>" + lines + "<button class='linkbtn' type='button' data-open-company='" + hit.id + "'>Open company</button></article>";
+      }).join("") : "<p class='empty'>No company matches that search.</p>";
+      h += "</div>";
+    }
+    var openBands = {};
+    document.querySelectorAll("details.today-fold[open]").forEach(function (el) { openBands[el.dataset.band] = true; });
+    var packed = CRMToday.groups(rows, TODAY);
+    function todayCard(row) {
+      var reach = reachFor(row.companyId, row.dealId, row.note);
+      var name = reach.company ? reach.company.name : "No company";
+      var when = row.due === TODAY ? "Today" : shortDate(row.due);
+      var kicker = (row.overdue ? "Overdue" : "Due today") + " · " + when + " · " + (row.type === "call" ? "Planned call" : "Follow-up");
+      var actions = CRMToday.outcomes().map(function (spec) {
+        return "<button type='button' class='ghost' data-act='today-out' data-out='" + spec.key + "' data-item='" + row.type + "' data-id='" + row.id + "'>" + esc(spec.label) + "</button>";
+      }).join("");
+      var extra = "";
+      if (row.type === "call" && row.note) extra = "<details class='today-note'><summary>Call notes</summary><p class='log'>" + esc(row.note) + "</p></details>";
+      return "<article class='today-card " + (row.overdue ? "late" : "due") + "'><div class='today-kicker'>" + esc(kicker) + "</div><h2>" + esc(name) + "</h2>" + (reach.who ? "<p class='today-who'>" + esc(reach.who) + (reach.town ? " · " + esc(reach.town) : "") + "</p>" : "") + "<p class='today-title'>" + esc(row.title) + "</p><div class='today-reach'>" + phoneLinks(reach.phone, reach.email) + "</div><div class='today-actions'>" + actions + "</div>" + extra + (row.companyId ? "<p style='margin:10px 0 0'><button class='linkbtn' type='button' data-open-company='" + row.companyId + "'>Open company</button></p>" : "") + (row.dealId ? "<button class='linkbtn' type='button' data-open-deal='" + row.dealId + "'>Open deal</button>" : "") + "</article>";
+    }
+    if (packed.today.length) h += "<h2>Today <span class='log'>" + packed.today.length + "</span></h2>" + packed.today.map(todayCard).join("");
+    else h += "<p class='empty'>Nothing due today.</p>";
+    packed.overdue.forEach(function (band) {
+      h += "<details class='today-fold'" + (openBands[band.key] ? " open" : "") + " data-band='" + band.key + "'><summary>" + esc(band.label) + " <span class='log'>" + band.rows.length + "</span></summary>" + band.rows.map(todayCard).join("") + "</details>";
+    });
+    $("#view").innerHTML = h;
+    $("#todayQ").addEventListener("input", function (e) {
+      todayQ = e.target.value;
+      var p = e.target.selectionStart;
+      vToday();
+      var box = $("#todayQ");
+      if (!box) return;
+      box.focus();
+      if (p != null) box.setSelectionRange(p, p);
+    });
+    $("#todayWho").addEventListener("change", function (e) { todayWho = e.target.value; vToday(); });
   }
 
   function vTasks() {
@@ -2102,10 +2189,13 @@
     var oc = e.target.closest("[data-open-company]");
     if (a && a.tagName === "INPUT" && a.type === "checkbox" && a.dataset.act !== "toggle-task") return;
     if (a) { handle(a, e); return; }
+    if (e.target.closest("a[href]")) return;
     if (od) { openDeal(+od.dataset.openDeal); return; }
     if (oc) { openCompany(+oc.dataset.openCompany); return; }
     var tab = e.target.closest(".tab");
     if (tab) {
+      var sectionTabs = $("#sectionTabs");
+      if (sectionTabs) sectionTabs.classList.remove("tabs-open");
       if (tab.tagName === "A" && tab.getAttribute("href")) return;
       if (tab.dataset.view === "calculator") rememberCalcReturn(S.view);
       S.view = tab.dataset.view;
@@ -2240,6 +2330,19 @@
     if (act === "delete-quote") { askDeleteQuote(+id); return; }
     if (act === "delete-quote-ok") { deleteQuoteOnly(+id); return; }
     if (act === "toggle-task") { toggleTask(+id, a.checked); return; }
+    if (act === "tools") {
+      var toolsOn = document.body.classList.toggle("tools-open");
+      a.setAttribute("aria-expanded", toolsOn ? "true" : "false");
+      return;
+    }
+    if (act === "more-tabs") {
+      var sectionTabs = $("#sectionTabs");
+      if (!sectionTabs) return;
+      var open = sectionTabs.classList.toggle("tabs-open");
+      a.setAttribute("aria-expanded", open ? "true" : "false");
+      return;
+    }
+    if (act === "today-out") { logToday(a.dataset.out, a.dataset.item, +id); return; }
     if (act === "add-task") { addTaskFromForm(); return; }
     if (act === "add-ship") { addShip(+id); return; }
     if (act === "del-ship") { delShip(+id); return; }
@@ -2967,6 +3070,66 @@
       toast("Deleted.");
     } finally {
       deleting = false;
+    }
+  }
+  async function logToday(key, item, id) {
+    if (todayBusy || !window.CRMToday) return;
+    var spec = CRMToday.outcome(key);
+    if (!spec || !id) return;
+    todayBusy = true;
+    try {
+      if (item === "task") {
+        var task = S.tasks.find(function (row) { return row.id === id; });
+        if (!task || task.done) return;
+        var company = task.company_id ? co(task.company_id) : null;
+        if (company) {
+          company.last = TODAY;
+          if (!await saveCompany(company, ["last"])) return;
+        }
+        var act = await addActivity({ company_id: task.company_id || null, deal_id: task.deal_id || null, kind: spec.kind, note: spec.note, by: meName() });
+        if (!act) return;
+        if (spec.close) {
+          var closed = await CRMDB.update("crm_tasks", task.id, { done: true, closed_at: new Date().toISOString(), closed_note: spec.note }, "follow-up");
+          if (!closed) return;
+          task.done = true;
+          toast(spec.label + ". Follow-up closed.");
+        } else {
+          var next = CRMToday.nextBusinessDay(TODAY);
+          var moved = await CRMDB.update("crm_tasks", task.id, { due: next }, "follow-up");
+          if (!moved) return;
+          task.due = day(moved.due) || next;
+          toast(spec.label + ". Next call " + shortDate(task.due) + ".");
+        }
+      } else if (item === "call") {
+        var planned = S.activity.find(function (row) { return row.id === id && row.kind === "call_planned"; });
+        if (!planned) return;
+        var plannedCo = planned.company_id ? co(planned.company_id) : null;
+        if (plannedCo) {
+          plannedCo.last = TODAY;
+          if (!await saveCompany(plannedCo, ["last"])) return;
+        }
+        if (spec.close) {
+          var savedCall = await CRMDB.update("crm_activity", planned.id, { kind: spec.kind, note: spec.note + (planned.note ? " | " + planned.note : ""), at: new Date().toISOString(), by_user: meName() }, spec.kind === "call" ? "call" : "note");
+          if (!savedCall) return;
+          var mapped = mapActivity(savedCall);
+          var at = S.activity.findIndex(function (row) { return row.id === planned.id; });
+          if (at >= 0) S.activity[at] = mapped;
+          toast(spec.label + ". Planned call closed.");
+        } else {
+          var dial = await addActivity({ company_id: planned.company_id || null, deal_id: planned.deal_id || null, kind: spec.kind, note: spec.note, by: meName() });
+          if (!dial) return;
+          var nextDay = CRMToday.nextBusinessDay(TODAY);
+          var shifted = await CRMDB.update("crm_activity", planned.id, { at: nextDay + "T18:00:00.000Z" }, "call");
+          if (!shifted) return;
+          var again = mapActivity(shifted);
+          var idx = S.activity.findIndex(function (row) { return row.id === planned.id; });
+          if (idx >= 0) S.activity[idx] = again;
+          toast(spec.label + ". Next call " + shortDate(nextDay) + ".");
+        }
+      } else return;
+      render();
+    } finally {
+      todayBusy = false;
     }
   }
   async function toggleTask(id, done) {
