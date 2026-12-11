@@ -2,8 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060808">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Driven L10">
 <title>Driven Solutions — L10 Hub</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-l10-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
@@ -93,13 +100,13 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 .mic-btn{background:var(--s2);border:1px solid var(--br);border-radius:3px;color:var(--td);cursor:pointer;font-size:13px;padding:6px 9px;flex-shrink:0}
 .mic-btn:hover{border-color:var(--gd);color:var(--g)}
 .mic-btn.recording{background:var(--rbg);border-color:var(--rbr);color:var(--red);animation:pulse 1s infinite}
-.trow{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-left:3px solid var(--red);background:var(--s2);border-radius:0 4px 4px 0;margin-bottom:2px}
+.trow{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-left:3px solid var(--red);background:var(--s2);border-radius:0 4px 4px 0;margin-bottom:2px;max-width:100%}
 .trow.ok{border-left-color:var(--gd)}
 .trow.done{opacity:.4}
 .trow.done .trow-title{text-decoration:line-through}
 .trow input[type=checkbox]{margin-top:2px;width:16px;height:16px}
-.trow-body{flex:1}
-.trow-title{font-size:14px;color:var(--tx);margin-bottom:6px;white-space:pre-wrap}
+.trow-body{flex:1;min-width:0}
+.trow-title{font-size:14px;color:var(--tx);margin-bottom:6px;white-space:pre-wrap;overflow-wrap:anywhere}
 .trow-title.can-edit{cursor:pointer}
 .trow-title.can-edit:hover{color:var(--g)}
 .chip-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -204,10 +211,46 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 @media (max-width:800px){
   .chart-grid{grid-template-columns:1fr}
 }
-@media (max-width:640px){
-  .nav-actions{padding-left:12px}
-  .tabs{padding-right:12px;gap:22px}
-  .content{padding:16px 12px 40px}
+@media (max-width:480px){
+  html,body{overflow-x:hidden;max-width:100%}
+  body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+  .header{padding:14px 14px 12px}
+  .h-title{font-size:1.7rem;letter-spacing:1px}
+  .h-top{align-items:stretch}
+  .sync-bar,.links-bar{padding:8px 12px}
+  .sync-note{margin-left:0;flex-basis:100%}
+  .link-chip{min-height:44px;font-size:14px;padding:8px 12px}
+  .nav-chrome{position:static;flex-direction:column}
+  .nav-actions{padding:8px 12px;flex-wrap:wrap}
+  .nav-actions .tbtn{min-height:44px;height:auto}
+  .tabs{flex-wrap:wrap;overflow:visible;gap:0;padding:0 8px 8px}
+  .tab{flex:1 1 46%;min-height:48px;padding:10px 12px;font-size:14px;white-space:normal}
+  .content{padding:14px 12px 32px}
+  .stat-grid{grid-template-columns:1fr 1fr}
+  .task-add-bar input[type=text]{min-width:0;flex:1 1 100%;font-size:16px}
+  .tinp,.tsel{min-height:44px;font-size:16px}
+  .tbtn,.pill,.mic-btn{min-height:44px;height:auto}
+  .trow{min-height:48px}
+  .trow input[type=checkbox]{width:22px;height:22px}
+  .attach-btn,.trow-del{min-width:44px;min-height:44px}
+  .owner-row{min-height:48px}
+  .meeting-shell{grid-template-columns:1fr;min-height:0}
+  .agenda-sidebar{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--br);padding:8px}
+  .agenda-item{flex:1 1 46%;min-height:48px}
+  .meeting-main{padding:16px 12px}
+  .meeting-top,.timer-block{align-items:flex-start}
+  .segue-grid{grid-template-columns:1fr}
+  .rock-row{grid-template-columns:1fr;gap:8px}
+  .add-row input{min-width:0;flex:1 1 100%}
+  .kpi-section{overflow-x:visible}
+  .kpi-table,.kpi-table thead,.kpi-table tbody,.kpi-table tr,.kpi-table th,.kpi-table td{display:block;width:100%}
+  .kpi-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .kpi-table tr{border:1px solid var(--br);border-radius:8px;margin:0 0 10px;padding:10px 12px;background:var(--s2)}
+  .kpi-table td{border:0;padding:6px 0}
+  .kpi-table td[data-label]::before{content:attr(data-label);display:block;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--td);margin-bottom:2px}
+  .kpi-name{font-size:16px;font-weight:700}
+  .actual-inp{width:100%;min-height:44px;font-size:16px}
+  .chart-wrap{height:220px}
 }
 @media print {
   .sync-bar,.links-bar,.tbtn,.actual-inp,.tabs,.nav-chrome,.add-row,.trow-del,.task-add-bar,.filter-row,#scorecard-lock{display:none!important}
@@ -244,7 +287,7 @@ body.print-scorecard-only #panel-l10{display:block!important}
 
 <div class="sync-bar">
   <div class="sync-txt"><div class="sdot off" id="sync-dot"></div><span id="sync-lbl">Connecting…</span></div>
-  <div style="margin-left:auto;font-size:10px;color:var(--td);font-family:'DM Mono',monospace">Same live data as the Command Center — edits here show there too</div>
+  <div class="sync-note" style="margin-left:auto;font-size:10px;color:var(--td);font-family:'DM Mono',monospace">Same live data as the Command Center — edits here show there too</div>
 </div>
 
 <div class="links-bar">
@@ -1377,15 +1420,15 @@ function renderKPITable(tab){
     const edit = scorecardWeeksOnly ? ' readonly tabindex="-1"' : '';
     const changed = scorecardWeeksOnly ? '' : ` onchange="setW('${k.key}','$1',this.value);debouncedSave();renderAll()"`;
     return `<tr>
-      <td class="kpi-name">${k.label}</td>
-      <td class="kpi-floor">${k.floor == null ? '—' : k.floor.toLocaleString()}</td>
-      <td class="kpi-target">${k.target == null ? '—' : k.target.toLocaleString()}</td>
-      <td><input type="number" class="actual-inp ${w1?getStatus(w1,k):''}" value="${w1||''}"${edit}${changed.replace('$1','w1')}></td>
-      <td><input type="number" class="actual-inp ${w2?getStatus(w2,k):''}" value="${w2||''}"${edit}${changed.replace('$1','w2')}></td>
-      <td><input type="number" class="actual-inp ${w3?getStatus(w3,k):''}" value="${w3||''}"${edit}${changed.replace('$1','w3')}></td>
-      <td><input type="number" class="actual-inp ${w4?getStatus(w4,k):''}" value="${w4||''}"${edit}${changed.replace('$1','w4')}></td>
-      <td>${sparkline(k.key,k)}</td>
-      <td>${chip}</td>
+      <td class="kpi-name" data-label="Metric">${k.label}</td>
+      <td class="kpi-floor" data-label="Floor">${k.floor == null ? '—' : k.floor.toLocaleString()}</td>
+      <td class="kpi-target" data-label="Target">${k.target == null ? '—' : k.target.toLocaleString()}</td>
+      <td data-label="Week 1"><input type="number" class="actual-inp ${w1?getStatus(w1,k):''}" value="${w1||''}" aria-label="${k.label} week 1"${edit}${changed.replace('$1','w1')}></td>
+      <td data-label="Week 2"><input type="number" class="actual-inp ${w2?getStatus(w2,k):''}" value="${w2||''}" aria-label="${k.label} week 2"${edit}${changed.replace('$1','w2')}></td>
+      <td data-label="Week 3"><input type="number" class="actual-inp ${w3?getStatus(w3,k):''}" value="${w3||''}" aria-label="${k.label} week 3"${edit}${changed.replace('$1','w3')}></td>
+      <td data-label="This week"><input type="number" class="actual-inp ${w4?getStatus(w4,k):''}" value="${w4||''}" aria-label="${k.label} this week"${edit}${changed.replace('$1','w4')}></td>
+      <td data-label="Trend">${sparkline(k.key,k)}</td>
+      <td data-label="Status">${chip}</td>
     </tr>`;
   }).join('');
   const html = `<div class="kpi-section"><div class="kpi-sec-hdr"><div class="kpi-sec-name">${tab}</div></div>
@@ -1827,6 +1870,13 @@ document.getElementById('timer-segment').textContent = fmtClock(segSec);
 bindScorecardAuth();
 initHubNav();
 loadData();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+}
 </script>
 </body>
 </html>
