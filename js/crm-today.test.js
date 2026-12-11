@@ -57,6 +57,22 @@ assert.deepStrictEqual(list.map(function (row) { return row.type + ":" + row.id;
 assert.strictEqual(list[0].overdue, false);
 assert.strictEqual(list[2].overdue, true);
 
+var packed = T.groups(list, "2026-12-11");
+assert.deepStrictEqual(packed.today.map(function (row) { return row.id; }), [1, 10]);
+assert.deepStrictEqual(packed.overdue.map(function (band) { return band.key + ":" + band.rows.map(function (row) { return row.id; }).join(","); }), ["this-week:11", "last-week:2"]);
+assert.strictEqual(T.overdueBand("2026-12-10", "2026-12-11"), "this-week");
+assert.strictEqual(T.overdueBand("2026-12-07", "2026-12-11"), "this-week");
+assert.strictEqual(T.overdueBand("2026-12-06", "2026-12-11"), "last-week");
+assert.strictEqual(T.overdueBand("2026-11-30", "2026-12-11"), "last-week");
+assert.strictEqual(T.overdueBand("2026-11-29", "2026-12-11"), "older");
+assert.strictEqual(T.overdueBand("2026-12-11", "2026-12-11"), "");
+var olderFirst = T.groups([
+  { id: 1, type: "call", due: "2026-11-01", overdue: true },
+  { id: 2, type: "task", due: "2026-11-20", overdue: true }
+], "2026-12-11");
+assert.deepStrictEqual(olderFirst.overdue[0].rows.map(function (row) { return row.id; }), [2, 1]);
+assert.ok(fs.readFileSync(path.join(__dirname, "crm-app.js"), "utf8").indexOf("today-fold") >= 0);
+
 var found = T.searchCompanies(
   [
     { id: 1, name: "Nelson Jameson", archived_at: null, custom: { phone: "715-000-0000" } },

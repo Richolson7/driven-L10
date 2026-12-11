@@ -122,6 +122,50 @@
     });
     return rows;
   }
+  function weekStartMonday(ymd) {
+    var wd = weekday(ymd);
+    return addDays(ymd, wd === 0 ? -6 : 1 - wd);
+  }
+  function overdueBand(due, today) {
+    due = String(due || "").slice(0, 10);
+    today = String(today || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || !/^\d{4}-\d{2}-\d{2}$/.test(today) || due >= today) return "";
+    var start = weekStartMonday(today);
+    var last = addDays(start, -7);
+    if (due >= start) return "this-week";
+    if (due >= last) return "last-week";
+    return "older";
+  }
+  function byRecent(a, b) {
+    if (a.due > b.due) return -1;
+    if (a.due < b.due) return 1;
+    if (a.type !== b.type) return a.type === "task" ? -1 : 1;
+    return (+a.id || 0) - (+b.id || 0);
+  }
+  function groups(rows, today) {
+    var todayRows = [];
+    var bands = { "this-week": [], "last-week": [], older: [] };
+    var order = ["this-week", "last-week", "older"];
+    var labels = { "this-week": "This week", "last-week": "Last week", older: "Older" };
+    (rows || []).forEach(function (row) {
+      if (!row) return;
+      if (!row.overdue) { todayRows.push(row); return; }
+      var key = overdueBand(row.due, today) || "older";
+      bands[key].push(row);
+    });
+    todayRows.sort(function (a, b) {
+      if (a.due < b.due) return -1;
+      if (a.due > b.due) return 1;
+      if (a.type !== b.type) return a.type === "task" ? -1 : 1;
+      return (+a.id || 0) - (+b.id || 0);
+    });
+    return {
+      today: todayRows,
+      overdue: order.filter(function (key) { return bands[key].length; }).map(function (key) {
+        return { key: key, label: labels[key], rows: bands[key].sort(byRecent) };
+      })
+    };
+  }
   function searchCompanies(companies, contacts, query) {
     var q = String(query || "").trim().toLowerCase();
     if (!q) return [];
@@ -156,6 +200,8 @@
     parsePlanned: parsePlanned,
     telHref: telHref,
     items: items,
+    groups: groups,
+    overdueBand: overdueBand,
     searchCompanies: searchCompanies
   };
 });

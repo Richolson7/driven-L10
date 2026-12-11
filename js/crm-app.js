@@ -1649,7 +1649,7 @@
     var rows = CRMToday.items({ tasks: S.tasks, activity: S.activity, today: TODAY, who: todayWho });
     var hits = CRMToday.searchCompanies(S.companies, S.contacts, todayQ);
     var h = "<div class='bar'><input class='today-search' type='search' id='todayQ' placeholder='Find a company and its phone' value='" + esc(todayQ) + "' autocomplete='off' enterkeyhint='search'><select id='todayWho'><option value=''" + (todayWho === "" ? " selected" : "") + ">Everyone</option>" + people.map(function (p) { return "<option" + (todayWho === p.name ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select></div>";
-    h += "<p class='log'>Calls and follow-ups due today or overdue. Call opens the phone. An outcome is saved on the company the same way Log call is, and the follow-up closes or moves to the next weekday.</p>";
+    h += "<p class='log'>Today's calls are first. Earlier ones sit under This week, Last week, and Older. Call opens the phone. An outcome is saved on the company the same way Log call is, and the follow-up closes or moves to the next weekday.</p>";
     if (todayQ.trim()) {
       h += "<div class='tgroup'><h2>Companies</h2>";
       h += hits.length ? hits.map(function (hit) {
@@ -1660,13 +1660,12 @@
       }).join("") : "<p class='empty'>No company matches that search.</p>";
       h += "</div>";
     }
-    var band = "";
-    h += rows.length ? rows.map(function (row) {
+    var openBands = {};
+    document.querySelectorAll("details.today-fold[open]").forEach(function (el) { openBands[el.dataset.band] = true; });
+    var packed = CRMToday.groups(rows, TODAY);
+    function todayCard(row) {
       var reach = reachFor(row.companyId, row.dealId, row.note);
       var name = reach.company ? reach.company.name : "No company";
-      var head = "";
-      var group = row.overdue ? "Overdue" : "Today";
-      if (group !== band) { band = group; head = "<h2>" + group + "</h2>"; }
       var when = row.due === TODAY ? "Today" : shortDate(row.due);
       var kicker = (row.overdue ? "Overdue" : "Due today") + " · " + when + " · " + (row.type === "call" ? "Planned call" : "Follow-up");
       var actions = CRMToday.outcomes().map(function (spec) {
@@ -1674,8 +1673,13 @@
       }).join("");
       var extra = "";
       if (row.type === "call" && row.note) extra = "<details class='today-note'><summary>Call notes</summary><p class='log'>" + esc(row.note) + "</p></details>";
-      return head + "<article class='today-card " + (row.overdue ? "late" : "due") + "'><div class='today-kicker'>" + esc(kicker) + "</div><h2>" + esc(name) + "</h2>" + (reach.who ? "<p class='today-who'>" + esc(reach.who) + (reach.town ? " · " + esc(reach.town) : "") + "</p>" : "") + "<p class='today-title'>" + esc(row.title) + "</p><div class='today-reach'>" + phoneLinks(reach.phone, reach.email) + "</div><div class='today-actions'>" + actions + "</div>" + extra + (row.companyId ? "<p style='margin:10px 0 0'><button class='linkbtn' type='button' data-open-company='" + row.companyId + "'>Open company</button></p>" : "") + (row.dealId ? "<button class='linkbtn' type='button' data-open-deal='" + row.dealId + "'>Open deal</button>" : "") + "</article>";
-    }).join("") : "<p class='empty'>Nothing due today.</p>";
+      return "<article class='today-card " + (row.overdue ? "late" : "due") + "'><div class='today-kicker'>" + esc(kicker) + "</div><h2>" + esc(name) + "</h2>" + (reach.who ? "<p class='today-who'>" + esc(reach.who) + (reach.town ? " · " + esc(reach.town) : "") + "</p>" : "") + "<p class='today-title'>" + esc(row.title) + "</p><div class='today-reach'>" + phoneLinks(reach.phone, reach.email) + "</div><div class='today-actions'>" + actions + "</div>" + extra + (row.companyId ? "<p style='margin:10px 0 0'><button class='linkbtn' type='button' data-open-company='" + row.companyId + "'>Open company</button></p>" : "") + (row.dealId ? "<button class='linkbtn' type='button' data-open-deal='" + row.dealId + "'>Open deal</button>" : "") + "</article>";
+    }
+    if (packed.today.length) h += "<h2>Today <span class='log'>" + packed.today.length + "</span></h2>" + packed.today.map(todayCard).join("");
+    else h += "<p class='empty'>Nothing due today.</p>";
+    packed.overdue.forEach(function (band) {
+      h += "<details class='today-fold'" + (openBands[band.key] ? " open" : "") + " data-band='" + band.key + "'><summary>" + esc(band.label) + " <span class='log'>" + band.rows.length + "</span></summary>" + band.rows.map(todayCard).join("") + "</details>";
+    });
     $("#view").innerHTML = h;
     $("#todayQ").addEventListener("input", function (e) {
       todayQ = e.target.value;
