@@ -1198,6 +1198,12 @@
     h += "<li><b>Morning huddle.</b> The scoreboard is Customer service, Financial snapshot, Logistics, then Sales rep (Rich, Landon, Annie, Patrick, Team). The financial snapshot is hidden for setter logins. Patrick's week stays under his row. Check a task to mark it done, or add one for yourself.</li>";
     h += "<li><b>Scorecard graphs.</b> On the Level 10 hub, open Scorecard. Every Sales and Ops metric has a four-week graph under the numbers, including A/R days. The solid line is the weekly value. The purple dashed line is the target. Rich, Landon, Annie, Patrick, Amber, Dan, and Josh sign in the same way they open the CRM. Use Google if that is how you sign in. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</li>";
     h += "</ol><p style='margin:8px 0 0'><a class='ghost' href='docs/crm-updates.md' style='text-decoration:none'>Open the guide</a></p></div></div>";
+    h += "<div class='sect' id='training-task-owner' style='margin-top:28px'><h2>Reassign a task on the L10</h2><p class='lead'>On the Level 10 hub, the Task Tracker and the To-Dos step both show who a task belongs to.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
+    h += "<li><b>Click a name to reassign.</b> The name on the task is a menu. Choose Rich, Amber, Annie, Josh, Landon, Dan, or Unassigned. It saves immediately. No admin step.</li>";
+    h += "<li><b>See one person's tasks.</b> Use the Owner filter at the top and pick All or a person.</li>";
+    h += "<li><b>New tasks need an owner.</b> Pick a name, or Unassigned, before you add the task.</li>";
+    h += "<li><b>Shared names stay whole.</b> A task owned by Amber/Annie stays that way until someone picks a different name. Patrick still shows on older tasks and is not offered for a new assignment.</li>";
+    h += "</ol><p style='margin:8px 0 0'><a class='ghost' href='index.html' style='text-decoration:none'>Open the L10 hub</a></p></div></div>";
     h += "<div class='sect' id='training-move-to-lost' style='margin-top:28px'><h2>Move a quote line to a lost sale</h2><p class='lead'>One line can leave the quote without a new pipeline stage.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
     h += "<li><b>Open the quote.</b> Each line has Move to Lost Sale, including a quote with only one line.</li>";
     h += "<li><b>Confirm.</b> That line leaves this quote. A new deal is created for the same company, rep, and contact, and its quote holds only that line.</li>";

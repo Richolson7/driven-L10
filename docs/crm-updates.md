@@ -53,3 +53,13 @@ The calculator Home link goes to the CRM when that session is present, and to th
 The scoreboard order is Customer service, Financial snapshot, Logistics, then Sales rep. Sales rep is Rich, Landon, Annie, Patrick, then Team. Log calls, emails, touches, and quotes.
 
 The financial snapshot is hidden for setter logins (Annie, Patrick, and anyone on the setter commission plan). Patrick's week of loads and calls stays under his row. Check a task to mark it done, or add a task for the person who is signed in.
+
+## Reassign a task on the L10
+
+On the Level 10 hub, the Task Tracker and the To-Dos step both show who a task belongs to.
+
+Click a name to reassign. The name on the task is a menu. Choose Rich, Amber, Annie, Josh, Landon, Dan, or Unassigned. It saves immediately. No admin step.
+
+Use the Owner filter at the top and pick All or a person. A new task needs an owner: pick a name, or Unassigned, before you add it.
+
+A task owned by Amber/Annie stays that way until someone picks a different name. Patrick still shows on older tasks and is not offered for a new assignment.
