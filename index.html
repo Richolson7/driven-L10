@@ -106,6 +106,16 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 .chip{font-size:10px;font-weight:700;padding:2px 9px;border-radius:99px;letter-spacing:.5px}
 .chip.owner{display:flex;align-items:center;gap:5px;background:var(--s3);color:var(--td)}
 .chip.owner .av{width:16px;height:16px;border-radius:50%;background:var(--gd);color:#040804;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.owner-filter-bar{display:flex;align-items:center;gap:14px;margin:0 0 16px;flex-wrap:wrap}
+.owner-filter-bar label{display:flex;align-items:center;gap:8px;font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--td)}
+.owner-tip{font-size:12px;color:var(--amb);font-weight:600}
+.trow-owner{flex-shrink:0;padding-top:1px}
+.owner-badge{display:inline-flex;align-items:center;gap:6px;background:var(--s3);border:1px solid var(--br);border-radius:99px;padding:2px 8px 2px 3px;cursor:pointer}
+.owner-badge:hover{border-color:var(--gd)}
+.owner-badge .av{width:22px;height:22px;border-radius:50%;background:var(--gd);color:#040804;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.owner-pick,.edit-task-owner{background:transparent;border:none;color:var(--tx);font-family:'Barlow',sans-serif;font-size:13px;font-weight:700;padding:4px 2px;cursor:pointer;width:148px;max-width:46vw}
+.owner-pick:focus,.edit-task-owner:focus{outline:none}
+.edit-task-owner{background:var(--s2);border:1px solid var(--br);border-radius:3px;width:148px}
 .chip.overdue{background:var(--rbg);color:var(--red)}
 .chip.prio-high{background:var(--rbg);color:var(--red)}
 .chip.prio-medium{background:var(--abg);color:var(--amb)}
@@ -306,6 +316,12 @@ body.print-scorecard-only #panel-l10{display:block!important}
   <input type="file" id="global-file-input" style="display:none" onchange="handleAttachFile(event)">
 
   <div class="panel active" id="panel-tasks">
+    <div class="owner-filter-bar">
+      <label for="owner-filter-sel">Owner
+        <select class="tsel" id="owner-filter-sel" onchange="setOwnerFilter(this.value)"></select>
+      </label>
+      <span class="owner-tip">Click a name to reassign</span>
+    </div>
     <div class="stat-grid">
       <div class="stat-card"><div class="stat-num" id="st-open">0</div><div class="stat-lbl">Open</div></div>
       <div class="stat-card"><div class="stat-num red" id="st-overdue">0</div><div class="stat-lbl">Overdue</div></div>
@@ -320,7 +336,7 @@ body.print-scorecard-only #panel-l10{display:block!important}
     <div class="task-add-bar">
       <input type="text" class="tinp" id="new-task-text" placeholder="Add a task and press Enter..." onkeydown="if(event.key==='Enter')addTask()">
       <button class="mic-btn" onclick="startVoiceInto('new-task-text', this)">🎤</button>
-      <select class="tsel" id="new-task-owner"></select>
+      <select class="tsel" id="new-task-owner" aria-label="Owner" required></select>
       <select class="tsel" id="new-task-category">
         <option>General</option><option>Finance</option><option>Sales</option><option>Ops</option><option>Marketing</option><option>Admin</option>
       </select>
@@ -415,6 +431,7 @@ body.print-scorecard-only #panel-l10{display:block!important}
 </div>
 
 <script src="js/l10-charts.js"></script>
+<script src="js/l10-task-owners.js"></script>
 <script>
 const {createClient} = supabase;
 const db = createClient(
@@ -727,6 +744,7 @@ db.channel('driven-rocks-rt').on('postgres_changes',{event:'*',schema:'public',t
   renderRocks();
 }).subscribe();
 
+// Full row comes back, including owner, so a reassignment shows on other open boards.
 db.channel('driven-tasks-rt').on('postgres_changes',{event:'*',schema:'public',table:'driven_tasks'}, payload=>{
   if (payload.eventType==='INSERT'){ if (!tasks.find(t=>t.id===payload.new.id)) tasks.push(rowToTask(payload.new)); }
   else if (payload.eventType==='UPDATE'){ const i=tasks.findIndex(t=>t.id===payload.new.id); if(i>-1) tasks[i]=rowToTask(payload.new); }
@@ -776,7 +794,7 @@ function renderOwnerSummary(){
     return {o,open,overdue};
   }).sort((a,b)=> b.overdue-a.overdue || b.open-a.open);
   el.innerHTML = rows.map(r=>`
-    <div class="owner-row" onclick="filterByOwner('${r.o}')">
+    <div class="owner-row" data-owner="${escapeAttr(r.o)}" onclick="filterByOwner(this.getAttribute('data-owner'))">
       <div class="owner-name"><span class="av">${ownerInitials(r.o)}</span>${r.o}</div>
       <div class="owner-stats"><span><b>${r.open}</b> open</span><span class="${r.overdue?'red':''}">${r.overdue} overdue</span></div>
     </div>`).join('');
@@ -828,12 +846,60 @@ function startVoiceIntoSegue(targetId, person, btnEl){
   rec.start();
 }
 
-function ownerInitials(name){ return (name||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase(); }
+function ownerInitials(name){
+  const clean = String(name||'').trim();
+  if (!clean) return '?';
+  return clean.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+}
 
+function fillNewOwnerSelect(sel){
+  if (!sel || !window.L10TaskOwners) return;
+  const previous = sel.value;
+  const choices = L10TaskOwners.newTaskChoices(tasks);
+  const keep = previous && choices.indexOf(previous) >= 0;
+  sel.innerHTML = `<option value=""${!keep?' selected':''} disabled>Owner</option>` +
+    choices.map(c=>`<option value="${escapeAttr(c)}"${keep && c===previous?' selected':''}>${escapeAttr(c)}</option>`).join('');
+  sel.required = true;
+  if (keep) sel.value = previous;
+}
 function populateOwnerSelect(selectId){
-  const sel = document.getElementById(selectId || 'new-task-owner');
-  if (!sel) return;
-  sel.innerHTML = participants.map(p=>`<option>${p}</option>`).join('') + '<option>Other</option>';
+  const ids = selectId ? [selectId] : ['new-task-owner','todo-task-owner'];
+  ids.forEach(id => fillNewOwnerSelect(document.getElementById(id)));
+}
+function fillOwnerFilter(select){
+  if (!select || !window.L10TaskOwners) return;
+  const choices = L10TaskOwners.filterChoices(tasks);
+  if (choices.indexOf(ownerFilter) < 0) ownerFilter = 'All';
+  select.innerHTML = choices.map(o=>`<option value="${escapeAttr(o)}"${o===ownerFilter?' selected':''}>${escapeAttr(o)}</option>`).join('');
+}
+function fillOwnerFilters(){
+  fillOwnerFilter(document.getElementById('owner-filter-sel'));
+  fillOwnerFilter(document.getElementById('todo-owner-filter'));
+}
+function ownerOptionsHtml(current){
+  const shown = L10TaskOwners.displayName(current);
+  return L10TaskOwners.assignChoices(current, tasks).map(c=>`<option value="${escapeAttr(c)}"${c===shown?' selected':''}>${escapeAttr(c)}</option>`).join('');
+}
+function taskOwnerControl(t){
+  const shown = L10TaskOwners.displayName(t.owner);
+  return `<label class="owner-badge" title="Click a name to reassign"><span class="av" aria-hidden="true">${ownerInitials(shown==='Unassigned'?'':shown)}</span><select class="owner-pick" data-owner-for="${t.id}" aria-label="Assigned employee" title="Click a name to reassign" onchange="setTaskOwner(${t.id}, this.value)">${ownerOptionsHtml(t.owner)}</select></label>`;
+}
+function ownerMatches(t){
+  return window.L10TaskOwners ? L10TaskOwners.matches(t, ownerFilter) : true;
+}
+function visibleOpenTasks(){
+  return tasks.filter(t=>!t.done && ownerMatches(t));
+}
+function todoStepSub(){
+  const n = tasks.filter(t=>!t.done).length;
+  const tail = ' New ones added here go straight to the Task Tracker.';
+  if (ownerFilter==='All') return `${n} open item${n!==1?'s':''}.${tail}`;
+  const shown = visibleOpenTasks().length;
+  return `${shown} open for ${ownerFilter}. ${n} open on the team.${tail}`;
+}
+function todosListInner(){
+  const openTasks = visibleOpenTasks();
+  return openTasks.length ? openTasks.map(taskRowHtml).join('') : '<div style="color:var(--td);font-size:12px">Nothing open. Nice.</div>';
 }
 
 function todayStr(){ return new Date().toISOString().split('T')[0]; }
@@ -854,20 +920,32 @@ async function loadTasks(){
 }
 async function addTask(prefix){
   prefix = prefix || 'new-task';
-  const text = document.getElementById(`${prefix}-text`).value.trim();
+  const textEl = document.getElementById(`${prefix}-text`);
+  const ownerEl = document.getElementById(`${prefix}-owner`);
+  const text = textEl.value.trim();
   if (!text) return;
-  const owner = document.getElementById(`${prefix}-owner`).value;
+  const choice = ownerEl ? ownerEl.value : '';
+  if (!choice){
+    toast('Pick an owner');
+    if (ownerEl) ownerEl.focus();
+    return;
+  }
+  const owner = L10TaskOwners.storedOwner(choice);
   const category = document.getElementById(`${prefix}-category`).value;
   const priority = document.getElementById(`${prefix}-priority`).value;
   const due = document.getElementById(`${prefix}-due`).value || null;
-  document.getElementById(`${prefix}-text`).value = '';
+  textEl.value = '';
   document.getElementById(`${prefix}-due`).value = '';
   try {
-    const {data:row, error} = await db.from('driven_tasks').insert({text, owner, category, priority, due, done:false, attachments:[]}).select().single();
+    const {data:row, error} = await db.from('driven_tasks').insert({text, owner: owner || null, category, priority, due, done:false, attachments:[]}).select().single();
     if (error) throw error;
     if (!tasks.find(t=>t.id===row.id)) tasks.push(rowToTask(row));
     renderTasks();
-    if (AGENDA[stepIdx] && AGENDA[stepIdx].key === 'todos') renderStepMain();
+    if (AGENDA[stepIdx] && AGENDA[stepIdx].key === 'todos'){
+      renderStepMain();
+      const again = document.getElementById('todo-task-owner');
+      if (again && choice) again.value = choice;
+    }
   } catch(e){ toast('⚠️ Could not add task — try again'); }
 }
 async function toggleTask(id){
@@ -880,6 +958,38 @@ async function deleteTask(id){
   tasks = tasks.filter(x=>x.id!==id);
   renderTasks();
   try { await db.from('driven_tasks').delete().eq('id',id); } catch(e){}
+}
+async function setTaskOwner(id, choice){
+  const owner = L10TaskOwners.storedOwner(choice);
+  const t = tasks.find(x=>String(x.id)===String(id));
+  if (!t) return;
+  const prev = t.owner || '';
+  if (prev === owner) return;
+  t.owner = owner;
+  const editingThis = String(editingTaskId)===String(id);
+  if (editingThis){
+    renderOwnerSummary();
+    fillOwnerFilters();
+    const shown = L10TaskOwners.displayName(owner);
+    document.querySelectorAll('[data-owner-for="'+id+'"]').forEach(sel=>{
+      if (sel !== document.activeElement) sel.value = shown;
+    });
+    const sub = document.getElementById('todo-step-sub');
+    if (sub) sub.textContent = todoStepSub();
+  } else {
+    renderTasks();
+  }
+  try {
+    const {data, error} = await db.from('driven_tasks').update({
+      owner: owner || null,
+      updated_at: new Date().toISOString()
+    }).eq('id', id).select('id,owner').maybeSingle();
+    if (error || !data || (data.owner || '') !== owner) throw error || new Error('not saved');
+  } catch(e){
+    t.owner = prev;
+    renderTasks();
+    toast('⚠️ Could not save the owner — try again');
+  }
 }
 async function saveTaskAttachments(id, attachments){
   try { await db.from('driven_tasks').update({attachments, updated_at:new Date().toISOString()}).eq('id',id); } catch(e){ toast('⚠️ Attachment upload failed — try again'); }
@@ -901,7 +1011,7 @@ async function saveEditTask(id, el){
   if (!root) return;
   const text = root.querySelector('.edit-task-text').value.trim();
   if (!text){ toast('⚠️ Task text can\'t be empty'); return; }
-  const owner = root.querySelector('.edit-task-owner').value.trim();
+  const owner = L10TaskOwners.storedOwner(root.querySelector('.edit-task-owner').value);
   const category = root.querySelector('.edit-task-category').value;
   const priority = root.querySelector('.edit-task-priority').value;
   const dueVal = root.querySelector('.edit-task-due').value;
@@ -912,7 +1022,7 @@ async function saveEditTask(id, el){
   renderTasks();
   try {
     const {error} = await db.from('driven_tasks').update({
-      text, owner, category, priority, due, updated_at: new Date().toISOString()
+      text, owner: owner || null, category, priority, due, updated_at: new Date().toISOString()
     }).eq('id', id);
     if (error) throw error;
   } catch(e){ toast('⚠️ Could not save the edit — try again'); }
@@ -924,19 +1034,22 @@ function taskSelectOptions(values, current){
 }
 
 function setTaskFilter(f){ taskFilter = f; renderTasks(); }
-function setOwnerFilter(v){ ownerFilter = v; renderTasks(); }
+function setOwnerFilter(v){ ownerFilter = v || 'All'; renderTasks(); }
 function setCategoryFilter(v){ categoryFilter = v; renderTasks(); }
 
 function renderTaskFilters(){
   const pills = ['All','Overdue','Due Today','This Week','Open','Done'];
-  document.getElementById('task-filter-pills').innerHTML =
+  const pillsEl = document.getElementById('task-filter-pills');
+  if (!pillsEl) return;
+  pillsEl.innerHTML =
     pills.map(p=>`<button class="pill ${taskFilter===p?'active'+(p==='Open'||p==='Done'?' gray':''):''}" onclick="setTaskFilter('${p}')">${p}</button>`).join('') +
-    `<select class="tsel" onchange="setOwnerFilter(this.value)" id="owner-filter-sel"></select>` +
-    `<select class="tsel" onchange="setCategoryFilter(this.value)" id="category-filter-sel"></select>`;
-  const owners = ['All owners', ...new Set(tasks.map(t=>t.owner).filter(Boolean))];
-  document.getElementById('owner-filter-sel').innerHTML = owners.map(o=>`<option value="${o==='All owners'?'All':o}">${o}</option>`).join('');
+    `<select class="tsel" onchange="setCategoryFilter(this.value)" id="category-filter-sel" aria-label="Category"></select>`;
   const cats = ['All categories', ...new Set(tasks.map(t=>t.category).filter(Boolean))];
-  document.getElementById('category-filter-sel').innerHTML = cats.map(c=>`<option value="${c==='All categories'?'All':c}">${c}</option>`).join('');
+  document.getElementById('category-filter-sel').innerHTML = cats.map(c=>{
+    const value = c==='All categories' ? 'All' : c;
+    return `<option value="${escapeAttr(value)}"${value===categoryFilter?' selected':''}>${escapeAttr(c)}</option>`;
+  }).join('');
+  fillOwnerFilters();
 }
 
 function matchesFilter(t){
@@ -950,7 +1063,7 @@ function matchesFilter(t){
   if (taskFilter==='This Week' && !thisWeek) return false;
   if (taskFilter==='Open' && t.done) return false;
   if (taskFilter==='Done' && !t.done) return false;
-  if (ownerFilter!=='All' && t.owner!==ownerFilter) return false;
+  if (!ownerMatches(t)) return false;
   if (categoryFilter!=='All' && t.category!==categoryFilter) return false;
   return true;
 }
@@ -964,13 +1077,13 @@ function taskRowHtml(t){
       <div class="trow-body">
         <textarea class="tinp edit-task-text" data-id="${t.id}" style="width:100%;min-height:52px;resize:vertical" onkeydown="if(event.key==='Escape')cancelEditTask()">${escapeAttr(t.text)}</textarea>
         <div class="chip-row" style="margin-top:6px">
-          <input class="tinp edit-task-owner" value="${escapeAttr(t.owner)}" placeholder="Owner" style="max-width:140px">
           <select class="tsel edit-task-priority">${taskSelectOptions(TASK_PRIORITIES, t.priority||'Medium')}</select>
           <select class="tsel edit-task-category">${taskSelectOptions(TASK_CATEGORIES, t.category||'General')}</select>
           <input class="tinp edit-task-due" type="date" value="${escapeAttr(String(t.due||'').slice(0,10))}">
         </div>
         ${attachmentsHtml('task', t.id, t.attachments)}
       </div>
+      <div class="trow-owner"><select class="tsel edit-task-owner" data-owner-for="${t.id}" aria-label="Assigned employee" title="Click a name to reassign" onchange="setTaskOwner(${t.id}, this.value)">${ownerOptionsHtml(t.owner)}</select></div>
       <button class="attach-btn" title="Save" onclick="saveEditTask(${t.id}, this)">✔️</button>
       <button class="trow-del" title="Cancel" onclick="cancelEditTask()">✕</button>
     </div>`;
@@ -980,13 +1093,13 @@ function taskRowHtml(t){
     <div class="trow-body">
       <div class="trow-title can-edit" title="Edit" onclick="startEditTask(${t.id})">${escapeAttr(t.text)}</div>
       <div class="chip-row">
-        <span class="chip owner"><span class="av">${ownerInitials(t.owner)}</span>${escapeAttr(t.owner)||'Unassigned'}</span>
         ${overdue?`<span class="chip overdue">${od}d overdue</span>`:''}
         ${t.priority?`<span class="chip prio-${escapeAttr((t.priority||'').toLowerCase())}">${escapeAttr(t.priority)}</span>`:''}
         ${t.category?`<span class="chip cat">${escapeAttr(t.category)}</span>`:''}
       </div>
       ${attachmentsHtml('task', t.id, t.attachments)}
     </div>
+    <div class="trow-owner">${taskOwnerControl(t)}</div>
     <button class="attach-btn" title="Edit" onclick="startEditTask(${t.id})">✏️</button>
     <button class="attach-btn" title="Attach a doc" onclick="startAttach('task',${t.id},this)">📎</button>
     <button class="trow-del" onclick="deleteTask(${t.id})">✕</button>
@@ -1024,10 +1137,9 @@ function renderTasks(){
   badge.style.display = open ? 'inline-block' : 'none';
 
   const openList = document.getElementById('step-todos-list');
-  if (openList){
-    const openTasks = tasks.filter(t=>!t.done);
-    openList.innerHTML = openTasks.length ? openTasks.map(taskRowHtml).join('') : '<div style="color:var(--td);font-size:12px">Nothing open. Nice.</div>';
-  }
+  if (openList) openList.innerHTML = todosListInner();
+  const todoSub = document.getElementById('todo-step-sub');
+  if (todoSub) todoSub.textContent = todoStepSub();
 }
 
 // ══════════════════════════════════════════════════════════
@@ -1605,14 +1717,19 @@ function renderStepMain(){
   }
 
   else if (step.key === 'todos'){
-    const open = tasks.filter(t=>!t.done);
     main.innerHTML = `
       <div class="step-title">TO-DO LIST REVIEW — 5 min</div>
-      <div class="step-sub">${open.length} open item${open.length!==1?'s':''}. New ones added here go straight to the Task Tracker.</div>
+      <div class="step-sub" id="todo-step-sub">${todoStepSub()}</div>
+      <div class="owner-filter-bar">
+        <label for="todo-owner-filter">Owner
+          <select class="tsel" id="todo-owner-filter" onchange="setOwnerFilter(this.value)"></select>
+        </label>
+        <span class="owner-tip">Click a name to reassign</span>
+      </div>
       <div class="add-row">
         <input type="text" class="tinp" id="todo-task-text" placeholder="Add a to-do and press Enter..." onkeydown="if(event.key==='Enter')addTask('todo-task')">
         <button class="mic-btn" onclick="startVoiceInto('todo-task-text', this)">🎤</button>
-        <select class="tsel" id="todo-task-owner"></select>
+        <select class="tsel" id="todo-task-owner" aria-label="Owner" required></select>
         <select class="tsel" id="todo-task-category">
           <option>General</option><option>Finance</option><option>Sales</option><option>Ops</option><option>Marketing</option><option>Admin</option>
         </select>
@@ -1622,8 +1739,9 @@ function renderStepMain(){
         <input type="date" class="tinp" id="todo-task-due">
         <button class="tbtn green" onclick="addTask('todo-task')">+ Add</button>
       </div>
-      <div id="step-todos-list">${open.length ? open.map(taskRowHtml).join('') : '<div style="color:var(--td);font-size:12px">Nothing open. Nice.</div>'}</div>`;
+      <div id="step-todos-list">${todosListInner()}</div>`;
     populateOwnerSelect('todo-task-owner');
+    fillOwnerFilters();
   }
 
   else if (step.key === 'ids'){
