@@ -751,13 +751,13 @@
       };
     });
   }
-  function optionControls(prefix, i, l) {
+  function optionControls(prefix, i, l, extraAttr) {
     var optional = CRMLines.isOptional(l);
     var h = "<label class='optline'><input type='checkbox' data-" + prefix + "='" + i + ":optional'" + (optional ? " checked" : "") + " aria-label='Optional'> Optional</label>";
     if (optional) {
       h += "<label class='optline'><input type='checkbox' data-" + prefix + "='" + i + ":included'" + (CRMLines.isIncluded(l) ? " checked" : "") + " aria-label='Included'> Included</label>";
     }
-    return "<td class='opt'>" + h + "</td>";
+    return "<td class='opt'" + (extraAttr ? " " + extraAttr : "") + ">" + h + "</td>";
   }
   function lineRowClass(l) {
     return CRMLines.isOptional(l) && !CRMLines.isIncluded(l) ? " class='opt-out'" : "";
@@ -1156,6 +1156,13 @@
     h += "<li><b>QuickBooks SKU</b> is the SKU stored on the product. When that field is blank, the column shows the QuickBooks product or service name.</li>";
     h += "<li><b>Search</b> matches the SKU, the QuickBooks product or service name, and the description.</li>";
     h += "<li><b>Click a row</b> to put that product on the line. Price, unit, category, and the QuickBooks item id still copy onto the line. Choose Type a description when the product is not in the catalog.</li>";
+    h += "</ol></div></div>";
+    h += "<div class='sect' id='training-quote-columns' style='margin-top:28px'><h2>Quote line columns</h2><p class='lead'>On a quote, the line-item columns can be widened, narrowed, and moved. The numbers on the line do not change.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
+    h += "<li><b>Drag column edges to resize.</b> Each heading has a handle on its right edge. Quantity and unit stay wide enough to read. A long product name stays in its column. Hover the name to see the full text.</li>";
+    h += "<li><b>Drag a heading</b> to move that column. Catalog, product, category, invoice, quantity, and unit can sit in the order you want.</li>";
+    h += "<li><b>Reset columns</b> puts the widths and the order back. It does not change the quote.</li>";
+    h += "<li><b>A wide quote scrolls sideways</b> inside the line items. The columns do not squeeze to fit the screen.</li>";
+    h += "<li><b>Cost and margin stay with your role.</b> Resizing does not show a cost or a margin your role cannot see, and it does not change the price.</li>";
     h += "</ol></div></div>";
     h += "<div class='sect' style='margin-top:28px'><h2>Quotes</h2><div class='grid2'><div class='panel' style='padding:14px'><h3 class='cond' style='font-size:20px'>Optional line items on quotes</h3>";
     h += "<p>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick it. The quote total, margin, and deal value count required lines and included optional lines. Print and the PDF list the rest as optional add-ons with their prices. There is no customer page for the buyer to tick these. When they choose, tick Included. That saves the total and writes Customer selected options on the deal. A won deal copies only the included lines onto the order. Optional lines they left off stay on the quote.</p>";
@@ -1911,17 +1918,57 @@
     h += "<fieldset><legend>Line items</legend>";
     if (S.productsNote) h += "<p class='log'>" + esc(S.productsNote) + "</p>";
     var math = dealMath(d);
-    h += "<div class='tablewrap'><table class='qlines'><thead><tr><th>Catalog</th><th>Product</th><th>Category</th><th>Invoice #</th><th>Qty</th><th>Unit</th><th>Vendor</th><th>Unit cost</th><th>Unit sell</th><th>Line sell</th><th>Margin</th><th>Options</th><th></th></tr></thead><tbody>" +
-      q.lines.map(function (l, i) {
-        var catalog = quoteCatalogPicker(d, i, l);
-        var fig = CRMLines.lineFigures(l);
-        return "<tr" + lineRowClass(l) + "><td>" + catalog + "</td><td><input data-ql='" + i + ":desc' value='" + esc(l.desc || "") + "' aria-label='Product'></td><td><select data-ql='" + i + ":category'><option value=''>Choose…</option>" + categoryOptions(l.category) + "</select></td><td><input data-ql='" + i + ":invoice_number' value='" + esc(l.invoice_number || "") + "' aria-label='Invoice number'></td><td class='n'><input type='number' step='any' data-ql='" + i + ":qty' value='" + esc(l.qty == null ? "" : l.qty) + "' aria-label='Quantity'></td><td class='s'><select data-ql='" + i + ":unit'>" + Q.UNITS.map(function (u) { return "<option" + (l.unit === u ? " selected" : "") + ">" + u + "</option>"; }).join("") + "</select></td><td>" + sel("data-ql='" + i + ":vendor_id'", vend, l.vendor_id, function (o) { return o.name; }) + "</td><td class='n'><input type='number' step='any' data-ql='" + i + ":cost' value='" + esc(l.cost == null ? "" : l.cost) + "' placeholder='" + esc(CRMLines.costPlaceholder(l)) + "' aria-label='Vendor cost'></td><td class='n'><input type='number' step='any' data-ql='" + i + ":price' value='" + esc(l.price == null ? "" : l.price) + "' aria-label='Sell price'></td><td class='calc'>" + sellWithFlag(l, fig, Orders.money) + "</td><td class='calc'>" + (fig.marginPct == null ? "—" : pct(fig.marginPct)) + "</td>" + optionControls("ql", i, l) + "<td>" + (q.lines.length > 1 ? "<button class='linkbtn' data-act='q-del-line' data-id='" + d.id + "' data-i='" + i + "'>Remove</button> " : "") + "<button type='button' class='linkbtn' data-act='q-lose-line' data-id='" + d.id + "' data-i='" + i + "'>Move to Lost Sale</button></td></tr>";
-      }).join("") + "</tbody><tfoot><tr><td colspan='9'>Quote total" + (math.freight ? " · freight " + Orders.money(math.freight) : "") + "</td><td class='calc'>" + Orders.money(math.value) + "</td><td class='calc'>" + (math.marginPct == null ? "—" : pct(math.marginPct)) + "</td><td></td><td></td></tr></tfoot></table></div>" + optionalAddonHtml(math, Orders.money) + "<button class='ghost' data-act='q-add-line' data-id='" + d.id + "'>Add line</button> <button class='ghost' data-act='usual-order' data-id='" + d.id + "'>Use usual order</button><p class='log'>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick Included. Required lines and included optional lines make the quote total, margin, and deal value. Print and the PDF list the other optional lines with their prices. There is no customer page for the buyer to tick these; record their choice with Included. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). Move to Lost Sale takes that one line off this quote and creates a lost deal for the same company, rep, and contact. The new deal holds only that line. The lost reason is Removed from this quote number. Both deals get a note. No new pipeline stage is added. The first line still fills the deal's unit price, quantity, and vendor so older screens keep a product on the deal. Vendor cost and margin stay off the customer PDF. The catalog lists QuickBooks SKU and Description. Search matches the SKU, the product or service name, and the description. Click a row to fill this line. Type a description when it is not in the catalog. Tab and Enter stay in this form. The cursor, what you typed, and the scroll position come back after each save.</p></fieldset>";
+    var colLayout = window.CRMQuoteCols ? CRMQuoteCols.read(localStorage, S.meId) : null;
+    function quoteCell(key, i, l, catalog, fig) {
+      var min = colLayout ? CRMQuoteCols.byKey(key).min : 0;
+      var open = "<td data-col='" + key + "' style='min-width:" + min + "px'";
+      if (key === "catalog") return open + ">" + catalog + "</td>";
+      if (key === "product") return open + "><input data-ql='" + i + ":desc' value='" + esc(l.desc || "") + "' title='" + esc(l.desc || "") + "' aria-label='Product'></td>";
+      if (key === "category") return open + "><select data-ql='" + i + ":category'><option value=''>Choose…</option>" + categoryOptions(l.category) + "</select></td>";
+      if (key === "invoice") return open + "><input data-ql='" + i + ":invoice_number' value='" + esc(l.invoice_number || "") + "' aria-label='Invoice number'></td>";
+      if (key === "qty") return open + " class='n'><input type='number' step='any' data-ql='" + i + ":qty' value='" + esc(l.qty == null ? "" : l.qty) + "' aria-label='Quantity'></td>";
+      if (key === "unit") return open + " class='s'><select data-ql='" + i + ":unit'>" + Q.UNITS.map(function (u) { return "<option" + (l.unit === u ? " selected" : "") + ">" + esc(u) + "</option>"; }).join("") + "</select></td>";
+      if (key === "vendor") return open + ">" + sel("data-ql='" + i + ":vendor_id'", vend, l.vendor_id, function (o) { return o.name; }) + "</td>";
+      if (key === "cost") return open + " class='n'><input type='number' step='any' data-ql='" + i + ":cost' value='" + esc(l.cost == null ? "" : l.cost) + "' placeholder='" + esc(CRMLines.costPlaceholder(l)) + "' aria-label='Vendor cost'></td>";
+      if (key === "sell") return open + " class='n'><input type='number' step='any' data-ql='" + i + ":price' value='" + esc(l.price == null ? "" : l.price) + "' aria-label='Sell price'></td>";
+      if (key === "lineSell") return open + " class='calc'>" + sellWithFlag(l, fig, Orders.money) + "</td>";
+      if (key === "margin") return open + " class='calc'>" + (fig.marginPct == null ? "—" : pct(fig.marginPct)) + "</td>";
+      if (key === "options") return optionControls("ql", i, l, "data-col='options' style='min-width:" + min + "px'");
+      return open + ">" + (q.lines.length > 1 ? "<button class='linkbtn' data-act='q-del-line' data-id='" + d.id + "' data-i='" + i + "'>Remove</button> " : "") + "<button type='button' class='linkbtn' data-act='q-lose-line' data-id='" + d.id + "' data-i='" + i + "'>Move to Lost Sale</button></td>";
+    }
+    function quoteFoot(key, index) {
+      var min = colLayout ? CRMQuoteCols.byKey(key).min : 0;
+      var text = "";
+      if (index === 0) text = "Quote total" + (math.freight ? " · freight " + Orders.money(math.freight) : "");
+      if (key === "lineSell") {
+        var sellText = Orders.money(math.value);
+        text = index === 0 ? text + " " + sellText : sellText;
+      } else if (key === "margin") {
+        var marginText = math.marginPct == null ? "—" : pct(math.marginPct);
+        text = index === 0 ? text + " " + marginText : marginText;
+      }
+      var cls = (key === "lineSell" || key === "margin") ? " class='calc'" : "";
+      return "<td data-col='" + key + "'" + cls + " style='min-width:" + min + "px'>" + text + "</td>";
+    }
+    if (!colLayout) {
+      h += "<p class='banner'>Quote columns did not load. Reload the page.</p>";
+    } else {
+      h += "<p class='log qcol-tip'>Drag column edges to resize. Drag a heading to move that column. Reset columns puts them back.</p>";
+      h += "<div class='tablewrap qline-scroll'><table class='qlines qlines-quote' style='width:" + CRMQuoteCols.tableWidth(colLayout) + "px'>" + CRMQuoteCols.colgroupHtml(colLayout) + "<thead>" + CRMQuoteCols.headerHtml(colLayout) + "</thead><tbody>" +
+        q.lines.map(function (l, i) {
+          var catalog = quoteCatalogPicker(d, i, l);
+          var fig = CRMLines.lineFigures(l);
+          return "<tr" + lineRowClass(l) + ">" + colLayout.order.map(function (key) { return quoteCell(key, i, l, catalog, fig); }).join("") + "</tr>";
+        }).join("") + "</tbody><tfoot><tr>" + colLayout.order.map(function (key, index) { return quoteFoot(key, index); }).join("") + "</tr></tfoot></table></div>";
+    }
+    h += optionalAddonHtml(math, Orders.money) + "<button class='ghost' data-act='q-add-line' data-id='" + d.id + "'>Add line</button> <button class='ghost' data-act='usual-order' data-id='" + d.id + "'>Use usual order</button> <button class='ghost' type='button' data-act='q-reset-cols' data-id='" + d.id + "'>Reset columns</button><p class='log'>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick Included. Required lines and included optional lines make the quote total, margin, and deal value. Print and the PDF list the other optional lines with their prices. There is no customer page for the buyer to tick these; record their choice with Included. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). Move to Lost Sale takes that one line off this quote and creates a lost deal for the same company, rep, and contact. The new deal holds only that line. The lost reason is Removed from this quote number. Both deals get a note. No new pipeline stage is added. The first line still fills the deal's unit price, quantity, and vendor so older screens keep a product on the deal. Vendor cost and margin stay off the customer PDF. The catalog lists QuickBooks SKU and Description. Search matches the SKU, the product or service name, and the description. Click a row to fill this line. Type a description when it is not in the catalog. Tab and Enter stay in this form. The cursor, what you typed, and the scroll position come back after each save.</p></fieldset>";
     h += "<fieldset><legend>Terms on the quote</legend><div class='f'><textarea data-q='terms'>" + esc(q.terms || "") + "</textarea></div></fieldset></div>";
     h += "<div class='dfoot'><button class='primary' data-act='q-download' data-id='" + d.id + "'>Download PDF</button><button class='ghost' data-act='q-print' data-id='" + d.id + "'>Print</button><button class='ghost' data-open-deal='" + d.id + "'>Open deal</button>" + (canArchive() ? "<button class='danger' data-act='archive-quote' data-id='" + d.id + "'>Archive quote " + esc(q.number || "") + "</button>" : "") + "<button class='danger' data-act='delete-quote' data-id='" + d.id + "' title='Any signed-in teammate can delete a test quote. Confirm first. The deal stays. Shipped, invoiced, paid, and QuickBooks-linked deals keep their quote.'>Delete quote</button></div>";
-    openDrawer(h, true);
+    openDrawer(h, true, { quoteWide: true });
     $("#drawer").dataset.quote = d.id;
     $("#drawer").dataset.deal = "";
+    var qTable = $("#drawer").querySelector("table.qlines-quote");
+    if (qTable && window.CRMQuoteCols) CRMQuoteCols.bind(qTable, { storage: localStorage, userId: S.meId });
   }
 
   function openDrawer(html, wide, opts) {
@@ -1929,6 +1976,7 @@
     var forceTop = !!(opts && opts.scrollTop);
     var place = !forceTop && window.CRMFormFocus && dr.classList.contains("open") ? CRMFormFocus.capture(dr, document.activeElement) : null;
     dr.classList.toggle("wide", !!wide);
+    dr.classList.toggle("quote-wide", !!(opts && opts.quoteWide));
     dr.innerHTML = html;
     dr.classList.add("open");
     dr.setAttribute("aria-hidden", "false");
@@ -2229,6 +2277,11 @@
     if (act === "usual-order") { useUsual(+id); return; }
     if (act === "import-products") { importProducts(); return; }
     if (act === "q-add-line") { addQuoteLine(+id); return; }
+    if (act === "q-reset-cols") {
+      if (window.CRMQuoteCols) CRMQuoteCols.clear(localStorage, S.meId);
+      if (dealById(+id)) openQuote(+id);
+      return;
+    }
     if (act === "q-del-line") { delQuoteLine(+id, +a.dataset.i); return; }
     if (act === "q-lose-line") { askMoveLineToLost(+id, +a.dataset.i); return; }
     if (act === "q-lose-line-ok") { moveLineToLost(+id, +a.dataset.i); return; }

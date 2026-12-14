@@ -315,6 +315,9 @@ li.agentnote{border-left:3px solid var(--fill);padding-left:10px}
 .vbox{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:8px;font-size:14px}
 .micon{background:var(--bad)!important;color:#fff!important}
 .drawer.wide{width:min(940px,100%)}
+.drawer.quote-wide{width:min(1280px,100%)}
+.drawer.quote-wide .dbody{min-width:0;overflow-x:hidden;overflow-y:auto}
+.drawer.quote-wide .dbody fieldset{min-width:0;max-width:100%}
 .mbox.wide{width:min(860px,100%);padding:0;background:#fff}
 .qd-actions{background:var(--panel);margin:0;padding:12px 16px;border-top:1px solid var(--line)}
 .qlines{width:100%;border-collapse:collapse;margin-bottom:8px}
@@ -328,6 +331,23 @@ li.agentnote{border-left:3px solid var(--fill);padding-left:10px}
 .qlines .optline{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;margin:2px 0}
 .qlines .optline input{width:auto;accent-color:var(--accent)}
 .qlines tr.opt-out .calc{color:var(--muted)}
+.qline-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.qcol-tip{margin:0 0 8px}
+.qlines.qlines-quote{width:max-content;min-width:100%;table-layout:fixed;margin-bottom:8px}
+.qlines.qlines-quote th{position:relative;white-space:nowrap;padding:6px 12px 6px 6px;overflow:visible;user-select:none;background:var(--panel)}
+.qlines.qlines-quote thead th{position:sticky;top:0;z-index:3}
+.qlines.qlines-quote td{overflow:hidden}
+.qlines.qlines-quote tfoot td{overflow:visible;white-space:normal}
+.qlines.qlines-quote .n,.qlines.qlines-quote .s{width:auto}
+.qlines.qlines-quote .qpick{min-width:0;width:100%;max-width:100%}
+.qlines.qlines-quote .qcol-label{display:block;min-height:1.2em;cursor:grab}
+.qlines.qlines-quote th.qcol-dragging{opacity:.55}
+.qlines.qlines-quote th.qcol-drop{box-shadow:inset 3px 0 0 var(--accent)}
+.qlines.qlines-quote .qcol-resize{position:absolute;top:0;right:0;width:10px;height:100%;cursor:col-resize;touch-action:none;z-index:4}
+.qlines.qlines-quote .qcol-resize::after{content:"";position:absolute;top:18%;bottom:18%;left:4px;width:2px;border-radius:1px;background:var(--line)}
+.qlines.qlines-quote .qcol-resize:hover::after,.qlines.qlines-quote .qcol-resize.on::after{background:var(--accent)}
+.qlines.qlines-quote td[data-col="product"] input{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+body.qcol-resizing,body.qcol-resizing *{cursor:col-resize!important;user-select:none!important}
 .qopt{margin:8px 0 0;font-weight:600}
 .qpick{min-width:280px}
 .qpick .linkbtn{display:inline-block;margin:2px 0 6px}
@@ -557,6 +577,7 @@ html.crm-has-session #shell[hidden]{display:block !important}
 <script src="js/crm-portal.js"></script>
 <script src="js/crm-portal-orders.js"></script>
 <script src="js/crm-messages.js"></script>
+<script src="js/crm-quote-cols.js"></script>
 <script src="js/crm-app.js"></script>
 <script src="js/crm-customer-portal.js"></script>
 </body>
