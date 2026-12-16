@@ -131,4 +131,23 @@ assert.strictEqual(mon.team.cells.wins.week.actual, 1);
 assert.strictEqual(mon.team.cells.wins.week.tone, "miss");
 assert.strictEqual(mon.reps[0].cells.sales_landed.yesterday.actual, 115000);
 
+var mail = run("2026-10-27", {
+  activity: [
+    { kind: "email", by_user: "Landon (received)", at: "2026-10-26T15:00:00Z", external_id: "m1", source: "gmail-sync:landon@drivensol.com" },
+    { kind: "email", by_user: "Landon (received)", at: "2026-10-26T15:05:00Z", external_id: "m1", source: "gmail-sync:landon@drivensol.com" },
+    { kind: "email", by_user: "Landon", at: "2026-10-26T16:00:00Z", external_id: "m2", source: "gmail-sync:landon@drivensol.com" },
+    { kind: "Email", by_user: "Rich (received)", at: "2026-10-26T17:00:00Z", external_id: "m3" },
+    { kind: "email", by_user: "Landon", at: "2026-10-26T18:00:00Z" },
+    { kind: "note", by_user: "Landon", at: "2026-10-26T18:30:00Z", source: "gmail" },
+    { kind: "email", by_user: "Someone Else", at: "2026-10-26T18:00:00Z" },
+    { kind: "email", by_user: "Landon", at: "2026-10-27T18:00:00Z", external_id: "today" }
+  ]
+});
+assert.strictEqual(mail.reps[1].name, "Landon");
+assert.strictEqual(mail.reps[1].cells.emails.yesterday.actual, 3);
+assert.strictEqual(mail.reps[1].cells.emails.week.actual, 3);
+assert.strictEqual(mail.reps[1].cells.touches.yesterday.actual, 3);
+assert.strictEqual(mail.reps[0].cells.emails.yesterday.actual, 1);
+assert.strictEqual(mail.unmatched, 1);
+
 console.log("huddle-score tests passed");

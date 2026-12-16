@@ -39,7 +39,7 @@
     }
     var json = JSON.stringify(list.map(function (c) { return { id: c.id, name: c.name || "" }; })).replace(/</g, "\\u003c");
     var idAttr = opts.id ? " id='" + esc(opts.id) + "'" : "";
-    var h = "<div class='pick' data-pick>";
+    var h = "<div class='pick'" + (opts.vendors ? " data-vendors='1'" : "") + " data-pick>";
     h += "<input class='pick-q' type='search' autocomplete='off' role='combobox' aria-expanded='false' aria-autocomplete='list' placeholder='" + esc(opts.placeholder || "Search") + "' value='" + esc(selected ? selected.name : "") + "'>";
     h += "<input type='hidden'" + idAttr + (opts.attr ? " " + opts.attr : "") + " value='" + (selected ? esc(selected.id) : "") + "'>";
     h += "<div class='pick-list' hidden role='listbox'></div>";
