@@ -376,6 +376,21 @@
     await load();
   }
 
+  async function loadActivitySince(sinceIso) {
+    var page = 1000;
+    var from = 0;
+    var all = [];
+    for (;;) {
+      var res = await CRMDB.db.from("crm_activity").select("kind,by_user,at,external_id").gte("at", sinceIso).order("id", { ascending: true }).range(from, from + page - 1);
+      if (res.error) return { data: all, error: res.error };
+      var rows = res.data || [];
+      all = all.concat(rows);
+      if (rows.length < page) return { data: all, error: null };
+      from += page;
+      if (from >= 20000) return { data: all, error: { message: "Activity in this window stopped at 20,000 rows." } };
+    }
+  }
+
   async function load() {
     if (window.CRMAuth && CRMAuth.isRecovery()) { showGate(); return; }
     setStatus("Checking sign-in…");
@@ -416,7 +431,7 @@
     var today = Score.chicagoToday(new Date());
     var patrickWeekStart = Score.weekStartMonday(today);
     var results = await Promise.all([
-      CRMDB.db.from("crm_activity").select("kind,by_user,at").gte("at", since.toISOString()).limit(2000),
+      loadActivitySince(since.toISOString()),
       CRMDB.db.from("crm_quotes").select("id,deal_id,rep,sent_date").not("sent_date", "is", null).limit(2000),
       CRMDB.db.from("crm_deals").select("id,sales_rep,stage,stage_changed_at,price_per_unit,quantity,quote_sent_date,est_ship_date,est_delivery_date,custom").limit(2000),
       CRMDB.db.from("crm_stages").select("key,position,active").eq("active", true).order("position"),
@@ -425,14 +440,15 @@
       CRMDB.db.from("dashboard_data").select("truck_checks").eq("id", "driven_cmd").maybeSingle(),
       CRMDB.db.from("vmi_shipments").select("ship_date").gte("ship_date", patrickWeekStart).lte("ship_date", today).limit(2000)
     ]);
-    var activity = results[0].error ? [] : (results[0].data || []);
+    var activity = results[0].data || [];
     var quotes = results[1].error ? [] : (results[1].data || []);
     var deals = results[2].error ? [] : (results[2].data || []);
     var stages = results[3].error ? [] : (results[3].data || []);
     var tally = results[4].error ? [] : (results[4].data || []);
     var notes = [];
     if (results[0].error) notes.push("Activity did not load: " + CRMDB.explain(results[0].error));
-    if (activity.length >= 2000 || quotes.length >= 2000 || deals.length >= 2000) notes.push("A list hit 2,000 rows, so older activity may be missing from this board.");
+    if (quotes.length >= 2000 || deals.length >= 2000) notes.push("A list hit 2,000 rows, so older quotes or deals may be missing from this board.");
+    notes.push("Emails logged on a customer, a deal, or by mailbox intake count for that rep. A name like Landon (received) counts as Landon. The same message counts once. This board is yesterday and the week through yesterday.");
     if (results[1].error) notes.push("Quote headers did not load, so quote sent dates on deals are used. " + CRMDB.explain(results[1].error));
     if (results[2].error) notes.push("Deals did not load: " + CRMDB.explain(results[2].error));
     if (results[4].error) notes.push("The outreach tally did not load.");
@@ -465,7 +481,7 @@
       wonStageKeys: wonKeys,
       tally: tally
     });
-    if (result.unmatched) notes.push(result.unmatched + " touch" + (result.unmatched === 1 ? "" : "es") + " had a name that is not Rich or Landon, so they are not in the rep rows.");
+    if (result.unmatched) notes.push(result.unmatched + " touch" + (result.unmatched === 1 ? "" : "es") + " had a name that is not on the sales roster, so they are not in the rep rows.");
     notes.push("Green is at or above the goal. Red is below. A dash means that column has no goal.");
     var patrick = Card.patrickWeek({
       today: today,

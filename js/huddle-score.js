@@ -114,6 +114,16 @@
   function findRep(names, value) {
     return names.find(function (n) { return sameName(n, value); }) || "";
   }
+  /* Mailbox intake stores the rep as "Landon" on sent mail and "Landon (received)"
+     on mail saved to the contact. The parenthetical is the same rep. */
+  function activityRep(names, value) {
+    var direct = findRep(names, value);
+    if (direct) return direct;
+    var text = String(value || "").trim();
+    var cut = text.indexOf(" (");
+    if (cut > 0) return findRep(names, text.slice(0, cut));
+    return "";
+  }
   function cell(actual, goal) {
     return { actual: actual, goal: goal, tone: goal == null ? "" : (actual >= goal ? "hit" : "miss") };
   }
@@ -142,11 +152,12 @@
     var teamW = emptyCounts();
     var unmatched = 0;
     var quoteDeals = {};
+    var seenEmail = {};
 
     (input.activity || []).forEach(function (row) {
       var day = ymdInChicago(row.at);
-      var rep = findRep(names, row.by_user);
-      var kind = row.kind || "";
+      var rep = activityRep(names, row.by_user);
+      var kind = String(row.kind || "").trim().toLowerCase();
       if (kind === "quote") {
         if (rep) {
           if (day === yesterday) byRep[rep].y.quotes_sent += 1;
@@ -158,8 +169,19 @@
       }
       if (!TOUCH_KINDS[kind]) return;
       if (!rep) { unmatched += 1; return; }
-      if (day === yesterday) addActivity(byRep[rep].y, kind);
-      if (inWindow(day, weekStart, yesterday)) addActivity(byRep[rep].w, kind);
+      var countDay = day === yesterday;
+      var countWeek = inWindow(day, weekStart, yesterday);
+      if (!countDay && !countWeek) return;
+      /* Gmail sync can insert the same message twice. external_id is the
+         message id. Count that message once for the rep. Rows with no
+         external_id are manual logs and each one counts. */
+      if (kind === "email" && row.external_id) {
+        var emailKey = rep + "\n" + row.external_id;
+        if (seenEmail[emailKey]) return;
+        seenEmail[emailKey] = 1;
+      }
+      if (countDay) addActivity(byRep[rep].y, kind);
+      if (countWeek) addActivity(byRep[rep].w, kind);
     });
     (input.tally || []).forEach(function (row) {
       var day = ymdInChicago(row.day);

@@ -10,7 +10,7 @@ Tab moves to the next field inside the open deal, quote, company panel, or dialo
 
 ## New deal
 
-New deal opens with the cursor in Customer. Tab moves through the form. + Add new customer still opens the short company form on the same screen.
+New deal opens with the cursor in Find customer. Tab moves through the form. New Customer opens a popup on top of that form. The description and sales rep stay as you typed them.
 
 ## Where this applies
 
