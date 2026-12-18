@@ -6,6 +6,19 @@
 <title>Driven Solutions calculator</title>
 <style>
 html, body { margin: 0; height: 100%; background: #f6f5f1; }
+body:not(.calc-in) #driven-calculator { display: none !important; }
+#authGate { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #09090B; color: #f4f4f2; font-family: "Segoe UI", Helvetica, Arial, sans-serif; }
+body.calc-in #authGate, #authGate[hidden] { display: none !important; }
+#authGate .gate-card { width: min(440px, 100%); background: #141416; border: 1px solid #3a3a40; border-radius: 12px; padding: 28px 24px; }
+#authGate h1 { font-size: 28px; margin: 0 0 8px; }
+#authGate p, #authGate label { color: #c6c6ca; }
+#authGate label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 4px; }
+#authGate input { width: 100%; background: #070708; color: #f4f4f2; border: 1px solid #3a3a40; border-radius: 6px; padding: 12px; margin-bottom: 12px; font: 16px inherit; }
+#authGate button { width: 100%; min-height: 44px; margin-bottom: 8px; border-radius: 6px; font: inherit; font-weight: 700; cursor: pointer; }
+#authGate #gateSubmit { background: #87FC60; color: #16210F; border: 0; }
+#authGate .ghost { background: transparent; color: #f4f4f2; border: 1px solid #3a3a40; }
+#authGate .linkbtn { background: none; border: 0; color: #87FC60; }
+#authGate .gate-msg.bad { color: #ff7466; }
 html:has(#driven-calculator[data-theme="dark"]),
 body:has(#driven-calculator[data-theme="dark"]) { background: #09090B; }
 #driven-calculator, #driven-calculator * { box-sizing: border-box; }
@@ -188,6 +201,25 @@ body:has(#driven-calculator[data-theme="dark"]) { background: #09090B; }
 </style>
 </head>
 <body>
+<div id="authGate">
+  <form class="gate-card" id="gateForm">
+    <h1>Driven calculator</h1>
+    <p id="gateLead">Sign in with your work email and password. Day-to-day sign-in does not send email.</p>
+    <label for="gateEmail">Email</label>
+    <input id="gateEmail" name="email" type="email" autocomplete="username" required placeholder="you@drivensol.com">
+    <label for="gatePassword" id="gatePasswordLabel">Password</label>
+    <input id="gatePassword" name="password" type="password" autocomplete="current-password" required>
+    <div id="gatePassword2Wrap" hidden>
+      <label for="gatePassword2">Password again</label>
+      <input id="gatePassword2" name="password2" type="password" autocomplete="new-password">
+    </div>
+    <button type="submit" id="gateSubmit">Sign in</button>
+    <button class="ghost" type="button" id="gateGoogle">Sign in with Google</button>
+    <button class="ghost" type="button" id="gateMode">First time? Create your password</button>
+    <button class="linkbtn" type="button" id="gateForgot">Forgot password</button>
+    <p id="gateMsg" class="gate-msg" role="status"></p>
+  </form>
+</div>
 <div id="driven-calculator"></div>
 <script>
 (()=>{var ar=Object.defineProperty;var or=(t,e,r)=>e in t?ar(t,e,{enumerable:!0,configurable:!0,writable:!0,value:r}):t[e]=r;var it=(t,e,r)=>or(t,typeof e!="symbol"?e+"":e,r);var ir=453.59237,lr=16.387064,de=lr/ir;function Re(t,e){return Number.isFinite(t)?e==="ft"?t*12:e==="mm"?t/25.4:t:0}function Ae(t,e){return e==="ft"?t/12:e==="mm"?t*25.4:t}function Ne(t,e){return Number.isFinite(t)?e==="kg"?t*2.2046226218:t:0}function qe(t){return t/25.4}function Oe(t){return Math.round(t*1e4)/1e4}function sr(t){return Math.round(t*1e3)/1e3}function U(t){return t==null||!Number.isFinite(t)?"\u2014":`$${Oe(t).toFixed(4)}`}function C(t){return t==null||!Number.isFinite(t)?"\u2014":sr(t).toFixed(3)}function v(t,e=3){return t==null||!Number.isFinite(t)?"\u2014":t.toFixed(e)}function cr(t,e,r){if(!Number.isFinite(r))return null;if(e==="each")return r;let a=t.areaSqIn==null?null:t.areaSqIn/1e3;return e==="lb"?t.weightLb?r*t.weightLb:null:e==="m"?r/1e3:e==="ft"?t.lengthFt?r*t.lengthFt:null:e==="mft"?t.lengthFt?r*t.lengthFt/1e3:null:e==="msi"&&a?r*a:null}function ue(t,e,r,a){let o=cr(t,e,r),n=t.areaSqIn==null?null:t.areaSqIn/1e3,s=t.areaSqIn==null?null:t.areaSqIn/144/1e3,i=o!=null&&t.weightLb?o/t.weightLb:null,c=o!=null&&t.lengthFt?o/t.lengthFt:null,l=Number.isFinite(a)?a:0;return{perLb:i,perM:o==null?null:o*1e3,perFt:c,perMft:c==null?null:c*1e3,perMsi:o!=null&&n?o/n:null,perMsf:o!=null&&s?o/s:null,perEach:o,extended:o==null?null:o*l}}function Ge(t,e,r,a){return["Driven Solutions",t,...e.lines.map(n=>`${n.label}: ${n.value}`),`Price/lb ${U(r.perLb)}  per M ${U(r.perM)}  per ft ${U(r.perFt)}  per MFT ${U(r.perMft)}  per MSI ${U(r.perMsi)}`,`Each ${U(r.perEach)}  qty ${v(a,0)}  extended ${U(r.extended)}`,e.weightLb==null?"":`Weight ${C(e.weightLb)} lb each`].filter(Boolean).join(`
@@ -661,6 +693,55 @@ rows:CM_DEFAULT_ROWS.map(function(r){return Object.assign({},r)})
     <div class="${r.staticPass?"":"warn"}">${t.truck.canDouble?`Double stack ${r.stackedLoadLb.toFixed(0)} lb on the bottom pallet \xB7 static ${n.toFixed(0)} \xB7 ${r.staticPass?"pass":"fail"}`:"Not double stacked."}</div>
     ${r.warnings.map(s=>`<div class="warn">${s}</div>`).join("")}`}function oa(){let t=be.find(n=>n.id===u.preset),e=u.cat==="pallet"&&u.liveDesign?at(u.liveDesign):null,r=e?e.lengthIn:u.cat==="pallet"?u.spec.lengthIn:u.preset==="custom"?B(u.palL):t.l,a=e?e.widthIn:u.cat==="pallet"?u.spec.widthIn:u.preset==="custom"?B(u.palW):t.w,o=ge(B(u.fitL),B(u.fitW),B(u.fitH),B(u.clear));return Ke({palletL:r,palletW:a,palletH:e?e.heightIn:u.cat==="pallet"?qt(u.spec):B(u.palH),palletWeightLb:e?e.weightLb:u.cat==="pallet"?u.spec.weightLb:J(u.palWt),caseL:u.cat==="boxfit"?o.insideL:B(u.caseL),caseW:u.cat==="boxfit"?o.insideW:B(u.caseW),caseH:u.cat==="boxfit"?o.insideH:B(u.caseH),caseWeightLb:u.cat==="boxfit"?0:J(u.caseWt),maxHeight:u.cat==="boxfit"?B(u.palH)+80:B(u.maxH),maxWeightLb:u.cat==="boxfit"?1e6:J(u.maxWt),overhangIn:B(u.over),allowRotate:u.rotate,allowSide:u.side})}function We(t,e,r){let a=URL.createObjectURL(new Blob([e],{type:r})),o=document.createElement("a");o.href=a,o.download=t,o.click(),URL.revokeObjectURL(a)}Q();})();
 
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/crm-db.js"></script>
+<script src="js/crm-auth.js"></script>
+<script src="js/staff-gate.js"></script>
+<script>
+(function () {
+  var db = window.CRMDB && CRMDB.db;
+  var admitted = "";
+  function showGate(message) {
+    admitted = "";
+    document.body.classList.remove("calc-in");
+    var gate = document.getElementById("authGate");
+    if (gate) gate.hidden = false;
+    if (message && window.CRMAuth) CRMAuth.setMessage(message, "bad");
+  }
+  async function enter(session) {
+    if (!db || !window.StaffGate) return;
+    if (window.CRMAuth && CRMAuth.isRecovery()) return;
+    var email = String((session && session.user && session.user.email) || "").trim();
+    if (!email) { showGate("That sign-in had no email."); return; }
+    if (admitted.toLowerCase() === email.toLowerCase() && document.body.classList.contains("calc-in")) return;
+    var pattern = StaffGate.escapeLike(email);
+    var res = await db.from("crm_team").select("id,name,email,active").ilike("email", pattern).eq("active", true).limit(2);
+    if (res.error) res = await db.from("crm_team").select("id,name,email,active").ilike("email", pattern).eq("active", true).limit(2);
+    var person = StaffGate.match(email, res.error ? [] : res.data);
+    if (res.error || !person) {
+      if (window.CRMAuth) CRMAuth.hold(true);
+      try { await db.auth.signOut(); } catch (e) {}
+      showGate(res.error ? ("Could not confirm " + email + " on the team.") : (email + " is not an active Driven team address."));
+      if (window.CRMAuth) CRMAuth.hold(false);
+      return;
+    }
+    admitted = email;
+    document.body.classList.add("calc-in");
+    document.getElementById("authGate").hidden = true;
+  }
+  if (!db || !window.CRMAuth || !window.StaffGate) {
+    var msg = document.getElementById("gateMsg");
+    if (msg) msg.textContent = "Sign-in did not load. Reload the page.";
+    return;
+  }
+  CRMAuth.bind({
+    place: "calculator",
+    onSession: function (session) { enter(session); },
+    onSignedOut: function () { showGate("Signed out."); },
+    onRecovery: function () { showGate(""); }
+  });
+})();
 </script>
 </body>
 </html>

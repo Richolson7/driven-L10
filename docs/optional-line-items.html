@@ -19,9 +19,40 @@
     .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
     ol { margin:8px 0 0; padding-left:20px; }
     li { margin:0 0 8px; }
+    body:not(.doc-in) main { display: none; }
+    #authGate { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    body.doc-in #authGate, #authGate[hidden] { display: none !important; }
+    .gate-card { width: min(440px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+    .gate-card h1 { font-size: 32px; }
+    .gate-card input, .gate-card button { width: 100%; font: 16px inherit; }
+    .gate-card input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin: 0 0 12px; }
+    .gate-card button { min-height: 44px; margin-bottom: 8px; border-radius: 6px; font-weight: 700; cursor: pointer; }
+    .gate-card #gateSubmit { background: var(--accent); color: #16210F; border: 0; }
+    .gate-card .ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+    .gate-card .linkbtn { background: none; border: 0; color: var(--accent); }
+    .gate-msg.bad { color: #ff7466; }
   </style>
 </head>
 <body>
+<div id="authGate">
+  <form class="gate-card" id="gateForm">
+    <h1>Driven</h1>
+    <p id="gateLead">Sign in with your work email and password. Day-to-day sign-in does not send email.</p>
+    <label for="gateEmail">Email</label>
+    <input id="gateEmail" name="email" type="email" autocomplete="username" required placeholder="you@drivensol.com">
+    <label for="gatePassword" id="gatePasswordLabel">Password</label>
+    <input id="gatePassword" name="password" type="password" autocomplete="current-password" required>
+    <div id="gatePassword2Wrap" hidden>
+      <label for="gatePassword2">Password again</label>
+      <input id="gatePassword2" name="password2" type="password" autocomplete="new-password">
+    </div>
+    <button type="submit" id="gateSubmit">Sign in</button>
+    <button class="ghost" type="button" id="gateGoogle">Sign in with Google</button>
+    <button class="ghost" type="button" id="gateMode">First time? Create your password</button>
+    <button class="linkbtn" type="button" id="gateForgot">Forgot password</button>
+    <p id="gateMsg" class="gate-msg" role="status"></p>
+  </form>
+</div>
 <main>
   <p class="muted"><a href="../crm.html?view=training">CRM Training</a></p>
   <h1>Optional line items on quotes</h1>
@@ -46,5 +77,54 @@
   <h2>Where it is stored</h2>
   <p>Optional and Included are saved on each line in the quote on the deal. They do not need a new database column. The order keeps the included lines. The quote keeps every line, including the optional ones that were left off.</p>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../js/crm-db.js"></script>
+<script src="../js/crm-auth.js"></script>
+<script src="../js/staff-gate.js"></script>
+<script>
+(function () {
+  var db = window.CRMDB && CRMDB.db;
+  var admitted = "";
+  function showGate(message) {
+    admitted = "";
+    document.body.classList.remove("doc-in");
+    var gate = document.getElementById("authGate");
+    if (gate) gate.hidden = false;
+    if (message && window.CRMAuth) CRMAuth.setMessage(message, "bad");
+  }
+  async function enter(session) {
+    if (!db || !window.StaffGate) return;
+    if (window.CRMAuth && CRMAuth.isRecovery()) return;
+    var email = String((session && session.user && session.user.email) || "").trim();
+    if (!email) { showGate("That sign-in had no email."); return; }
+    if (admitted.toLowerCase() === email.toLowerCase() && document.body.classList.contains("doc-in")) return;
+    var pattern = StaffGate.escapeLike(email);
+    var res = await db.from("crm_team").select("id,name,email,active").ilike("email", pattern).eq("active", true).limit(2);
+    if (res.error) res = await db.from("crm_team").select("id,name,email,active").ilike("email", pattern).eq("active", true).limit(2);
+    var person = StaffGate.match(email, res.error ? [] : res.data);
+    if (res.error || !person) {
+      if (window.CRMAuth) CRMAuth.hold(true);
+      try { await db.auth.signOut(); } catch (e) {}
+      showGate(res.error ? ("Could not confirm " + email + " on the team.") : (email + " is not an active Driven team address."));
+      if (window.CRMAuth) CRMAuth.hold(false);
+      return;
+    }
+    admitted = email;
+    document.body.classList.add("doc-in");
+    document.getElementById("authGate").hidden = true;
+  }
+  if (!db || !window.CRMAuth || !window.StaffGate) {
+    var msg = document.getElementById("gateMsg");
+    if (msg) msg.textContent = "Sign-in did not load. Reload the page.";
+    return;
+  }
+  CRMAuth.bind({
+    place: "guide",
+    onSession: function (session) { enter(session); },
+    onSignedOut: function () { showGate("Signed out."); },
+    onRecovery: function () { showGate(""); }
+  });
+})();
+</script>
 </body>
 </html>

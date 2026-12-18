@@ -78,14 +78,28 @@
     name = "";
     var team = await CRMDB.db.from("crm_team").select("name,email,active").eq("active", true);
     var rows = team.error ? [] : (team.data || []);
-    var mine = rows.filter(function (r) { return String(r.email || "").toLowerCase() === email.toLowerCase(); })[0];
-    name = mine && mine.name ? mine.name : (email.split("@")[0] || "Teammate");
+    var mine = window.StaffGate ? StaffGate.match(email, rows) : rows.filter(function (r) { return String(r.email || "").toLowerCase() === email.toLowerCase(); })[0];
+    if (!mine) return false;
+    name = mine.name || email.split("@")[0] || "Teammate";
     var label = $("whoLabel");
     if (label) label.textContent = "Signed in as " + name;
+    return true;
   }
   async function enter(session) {
     if (!session) return;
-    await loadMe(session);
+    var allowed = await loadMe(session);
+    if (!allowed) {
+      if (window.CRMAuth) CRMAuth.hold(true);
+      try { await CRMDB.db.auth.signOut(); } catch (e) {}
+      document.documentElement.classList.remove("crm-has-session");
+      $("shell").hidden = true;
+      $("authGate").hidden = false;
+      if (window.CRMAuth) {
+        CRMAuth.setMessage((email || "That address") + " is not an active Driven team address.", "bad");
+        CRMAuth.hold(false);
+      }
+      return;
+    }
     if (window.CRMCommissions) await CRMCommissions.load();
     await loadCompanies();
     if (window.CRMSupply) await CRMSupply.load();
