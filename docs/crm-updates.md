@@ -6,11 +6,19 @@ These steps match Training in the CRM. Nothing here emails a customer or changes
 
 Deal and quote customer fields, New quote, and Talk it in use a search box. Type part of the name. Arrow keys move through the matches. Names are A to Z, and archived names are left out.
 
-New deal still uses the customer list with **+ Add new customer**. Tab starts on that list.
+New deal, New quote, and Mass quote use **Find customer**. Choosing a name fills contact, email, phone, and address. **New Customer** opens a popup and leaves what you already typed in place.
 
 ## Add a customer without leaving the form
 
-On New quote and Mass quote, **Add a customer** uses the same company name, city, state, phone, contact, and duplicate check as New deal. The quote form stays open and the new customer is selected. A vendor name is refused when that company already exists.
+On New deal, New quote, and Mass quote, **New Customer** uses the same company name, city, state, phone, contact, and duplicate check. The form you started stays open and the new customer is selected. A vendor name is refused when that company already exists.
+
+## Add a vendor on a quote
+
+On a deal or quote line, choose a vendor already in the list, or click **Add New Vendor**. The popup adds a `crm_vendors` row and selects that vendor. The quote stays open. The popup does not ask for cost or margin.
+
+## Morning huddle emails
+
+An email logged on a contact, company, or deal counts on that rep's emails tally, including mailbox intake saved on the contact. A name like Landon (received) counts as Landon. The same message counts once. The board is yesterday and the week through yesterday.
 
 ## Archive a company or a quote
 
@@ -50,6 +58,16 @@ The calculator Home link goes to the CRM when that session is present, and to th
 
 ## Morning huddle
 
-The scoreboard order is Customer service, Financial snapshot, Logistics, then Sales rep. Sales rep is Rich, Landon, Annie, Patrick, then Team. Log calls, emails, touches, and quotes.
+The scoreboard order is Customer service, Financial snapshot, Logistics, then Sales rep. Sales rep is Rich, Landon, Annie, Patrick, then Team. Log calls, emails, touches, and quotes. Emails logged on a customer and mailbox intake count in that rep's emails column. A name like Landon (received) counts as Landon. The same message counts once. The columns are yesterday and the week through yesterday.
 
 The financial snapshot is hidden for setter logins (Annie, Patrick, and anyone on the setter commission plan). Patrick's week of loads and calls stays under his row. Check a task to mark it done, or add a task for the person who is signed in.
+
+## Reassign a task on the L10
+
+On the Level 10 hub, the Task Tracker and the To-Dos step both show who a task belongs to.
+
+Click a name to reassign. The name on the task is a menu. Choose Rich, Amber, Annie, Josh, Landon, Dan, or Unassigned. It saves immediately. No admin step.
+
+Use the Owner filter at the top and pick All or a person. A new task needs an owner: pick a name, or Unassigned, before you add it.
+
+A task owned by Amber/Annie stays that way until someone picks a different name. Patrick still shows on older tasks and is not offered for a new assignment.

@@ -1,4 +1,4 @@
-/* Headless check: + Add new customer on the New deal form.
+/* Headless check: Find customer and New Customer on the New deal form.
    Loads the real crm-app.js against a stub database. Nothing is written to Supabase.
    Run: node js/crm-new-customer.test.js */
 var assert = require("assert");
@@ -108,31 +108,52 @@ async function waitFor(evalFn, tries) {
 
   await evaluate("document.querySelector(\"[data-act='new-deal']\").dataset.pipelineMark = 'stay'; document.querySelector(\"[data-act='new-deal']\").click();");
   var opened = await waitFor(function () {
-    return evaluate("!!document.getElementById('ndCo') && !!document.querySelector('#ndCo option[value=__new__]')");
+    return evaluate("!!document.querySelector('#mbox .pick-q') && !!document.querySelector(\"[data-act='nd-new-show']\")");
   }, 20);
   assert.ok(opened, "New deal form did not open");
 
   var tabbed = await evaluate("(function () {\n" +
-    "  var co = document.getElementById('ndCo');\n" +
+    "  var find = document.querySelector('#mbox .pick-q');\n" +
     "  var modal = document.getElementById('mbox');\n" +
-    "  var started = document.activeElement === co;\n" +
+    "  var started = document.activeElement === find;\n" +
     "  var nodes = modal.querySelectorAll(\"a[href], button:not([disabled]), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled])\");\n" +
     "  var items = [];\n" +
     "  for (var i = 0; i < nodes.length; i++) {\n" +
-    "    if (nodes[i].closest('[hidden]')) continue;\n" +
+    "    if (nodes[i].closest('[hidden]') || nodes[i].closest('.pick-list')) continue;\n" +
     "    items.push(nodes[i]);\n" +
     "  }\n" +
-    "  co.focus();\n" +
+    "  find.focus();\n" +
     "  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));\n" +
     "  var after = document.activeElement;\n" +
     "  var last = items[items.length - 1];\n" +
     "  last.focus();\n" +
     "  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));\n" +
-    "  return { started: started, inside: !!(after && modal.contains(after) && after !== co), wrapped: document.activeElement === items[0], first: items[0] && items[0].id };\n" +
+    "  return { started: started, inside: !!(after && modal.contains(after) && after !== find), wrapped: document.activeElement === items[0] };\n" +
     "})()");
-  assert.strictEqual(tabbed.started, true, "New deal did not focus Customer. " + JSON.stringify(tabbed));
+  assert.strictEqual(tabbed.started, true, "New deal did not focus Find customer. " + JSON.stringify(tabbed));
   assert.strictEqual(tabbed.inside, true, "Tab left the New deal dialog. " + JSON.stringify(tabbed));
   assert.strictEqual(tabbed.wrapped, true, "Tab did not wrap inside the dialog. " + JSON.stringify(tabbed));
+
+  var picked = await evaluate("(function () {\n" +
+    "  var q = document.querySelector('#mbox .pick-q');\n" +
+    "  q.value = 'acm';\n" +
+    "  q.dispatchEvent(new Event('input', { bubbles: true }));\n" +
+    "  var opt = document.querySelector('#mbox .pick-opt');\n" +
+    "  if (!opt) return { missing: true };\n" +
+    "  opt.click();\n" +
+    "  return {\n" +
+    "    name: q.value,\n" +
+    "    id: document.getElementById('ndCo').value,\n" +
+    "    contact: document.getElementById('ndCt').selectedOptions[0].textContent,\n" +
+    "    facts: document.getElementById('ndFacts').textContent\n" +
+    "  };\n" +
+    "})()");
+  assert.strictEqual(picked.missing, undefined, "Find customer did not list a match");
+  assert.strictEqual(picked.name, "Acme Packaging");
+  assert.strictEqual(picked.id, "10");
+  assert.ok(picked.contact.indexOf("Pat Acme") >= 0, picked.contact);
+  assert.ok(picked.contact.indexOf("pat@acme.test") >= 0, picked.contact);
+  assert.ok(picked.facts.indexOf("Austin, TX") >= 0, picked.facts);
 
   var typed = await evaluate("(function () {\n" +
     "  var desc = document.getElementById('ndDesc');\n" +
@@ -141,9 +162,7 @@ async function waitFor(evalFn, tries) {
     "  desc.dataset.keep = 'yes';\n" +
     "  window.__desc = desc;\n" +
     "  rep.value = 'Annie';\n" +
-    "  var co = document.getElementById('ndCo');\n" +
-    "  co.value = '__new__';\n" +
-    "  co.dispatchEvent(new Event('change', { bubbles: true }));\n" +
+    "  document.querySelector(\"[data-act='nd-new-show']\").click();\n" +
     "  var name = document.getElementById('nnName');\n" +
     "  name.focus();\n" +
     "  var text = 'Northwind Trading';\n" +
@@ -159,10 +178,11 @@ async function waitFor(evalFn, tries) {
     "  document.getElementById('nnCName').value = 'Jordan Lee';\n" +
     "  document.getElementById('nnCEmail').value = 'jordan@northwind.test';\n" +
     "  document.getElementById('nnCPhone').value = '715-555-0101';\n" +
-    "  return { focusOk: focusOk, name: name.value, formHidden: document.getElementById('ndNew').hidden, descSame: document.getElementById('ndDesc') === window.__desc };\n" +
+    "  return { focusOk: focusOk, name: name.value, popOpen: document.getElementById('pop').classList.contains('open'), descSame: document.getElementById('ndDesc') === window.__desc, dealOpen: document.getElementById('modal').classList.contains('open') };\n" +
     "})()");
   assert.strictEqual(typed.focusOk, true, "company name input lost focus or value while typing");
-  assert.strictEqual(typed.formHidden, false);
+  assert.strictEqual(typed.popOpen, true);
+  assert.strictEqual(typed.dealOpen, true);
   assert.strictEqual(typed.descSame, true);
   assert.strictEqual(typed.name, "Northwind Trading");
 
@@ -170,14 +190,16 @@ async function waitFor(evalFn, tries) {
   var saved = await waitFor(function () {
     return evaluate("(function () {\n" +
       "  var co = document.getElementById('ndCo');\n" +
-      "  if (!co || co.value === '__new__' || !co.value) return null;\n" +
+      "  if (!co || co.value === '10' || !co.value) return null;\n" +
       "  return {\n" +
       "    companyId: co.value,\n" +
+      "    companyName: document.querySelector('#mbox .pick-q').value,\n" +
       "    contactId: document.getElementById('ndCt').value,\n" +
+      "    contactName: document.getElementById('ndCt').selectedOptions[0].textContent,\n" +
       "    desc: document.getElementById('ndDesc').value,\n" +
       "    descKept: document.getElementById('ndDesc') === window.__desc && document.getElementById('ndDesc').dataset.keep === 'yes',\n" +
       "    rep: document.getElementById('ndRep').value,\n" +
-      "    formHidden: document.getElementById('ndNew').hidden,\n" +
+      "    popOpen: document.getElementById('pop').classList.contains('open'),\n" +
       "    pipelineKept: document.querySelector(\"[data-act='new-deal']\").dataset.pipelineMark === 'stay',\n" +
       "    inserts: window.__inserts\n" +
       "  };\n" +
@@ -187,7 +209,9 @@ async function waitFor(evalFn, tries) {
   assert.strictEqual(saved.desc, "Stretch wrap for the new plant");
   assert.strictEqual(saved.descKept, true, "deal description input was replaced");
   assert.strictEqual(saved.rep, "Annie");
-  assert.strictEqual(saved.formHidden, true);
+  assert.strictEqual(saved.popOpen, false);
+  assert.strictEqual(saved.companyName, "Northwind Trading");
+  assert.ok(saved.contactName.indexOf("Jordan Lee") >= 0, saved.contactName);
   assert.strictEqual(saved.pipelineKept, true, "the page re-rendered while the mini-form was in use");
   var companyInsert = saved.inserts.filter(function (x) { return x.table === "crm_companies"; });
   var contactInsert = saved.inserts.filter(function (x) { return x.table === "crm_contacts"; });
@@ -205,16 +229,10 @@ async function waitFor(evalFn, tries) {
   assert.strictEqual(contactInsert[0].row.company_id, companyInsert[0].id);
   assert.strictEqual(saved.companyId, String(companyInsert[0].id));
   assert.strictEqual(saved.contactId, String(contactInsert[0].id));
-  var selectedName = await evaluate("document.getElementById('ndCo').selectedOptions[0].textContent");
-  var selectedContact = await evaluate("document.getElementById('ndCt').selectedOptions[0].textContent");
-  assert.strictEqual(selectedName, "Northwind Trading");
-  assert.strictEqual(selectedContact, "Jordan Lee");
 
   var beforeDup = saved.inserts.length;
   await evaluate("(function () {\n" +
-    "  var co = document.getElementById('ndCo');\n" +
-    "  co.value = '__new__';\n" +
-    "  co.dispatchEvent(new Event('change', { bubbles: true }));\n" +
+    "  document.querySelector(\"[data-act='nd-new-show']\").click();\n" +
     "  document.getElementById('nnName').value = '  acme packaging ';\n" +
     "  document.querySelector(\"[data-act='nd-new-ok']\").click();\n" +
     "})()");
@@ -238,18 +256,16 @@ async function waitFor(evalFn, tries) {
   await evaluate("document.querySelector(\"[data-act='nd-use']\").click();");
   var used = await evaluate("(function () {\n" +
     "  var co = document.getElementById('ndCo');\n" +
-    "  return { id: co.value, name: co.selectedOptions[0].textContent, hidden: document.getElementById('ndNew').hidden, desc: document.getElementById('ndDesc').value, rep: document.getElementById('ndRep').value };\n" +
+    "  return { id: co.value, name: document.querySelector('#mbox .pick-q').value, popOpen: document.getElementById('pop').classList.contains('open'), desc: document.getElementById('ndDesc').value, rep: document.getElementById('ndRep').value };\n" +
     "})()");
   assert.strictEqual(used.id, "10");
   assert.strictEqual(used.name, "Acme Packaging");
-  assert.strictEqual(used.hidden, true);
+  assert.strictEqual(used.popOpen, false);
   assert.strictEqual(used.desc, "Stretch wrap for the new plant");
   assert.strictEqual(used.rep, "Annie");
 
   await evaluate("(function () {\n" +
-    "  var co = document.getElementById('ndCo');\n" +
-    "  co.value = '__new__';\n" +
-    "  co.dispatchEvent(new Event('change', { bubbles: true }));\n" +
+    "  document.querySelector(\"[data-act='nd-new-show']\").click();\n" +
     "  document.getElementById('nnName').value = 'wrap co';\n" +
     "  document.getElementById('nnCName').value = '';\n" +
     "  document.getElementById('nnCEmail').value = '';\n" +
@@ -257,19 +273,26 @@ async function waitFor(evalFn, tries) {
     "  document.querySelector(\"[data-act='nd-new-ok']\").click();\n" +
     "})()");
   await sleep(200);
-  var vendor = await evaluate("(function () {\n" +
-    "  return { inserts: window.__inserts.length, toast: document.getElementById('toasts').textContent, stillNew: document.getElementById('ndCo').value };\n" +
+  var vendorName = await evaluate("(function () {\n" +
+    "  return { inserts: window.__inserts.length, toast: document.getElementById('toasts').textContent, still: document.getElementById('ndCo').value, popOpen: document.getElementById('pop').classList.contains('open') };\n" +
     "})()");
-  assert.strictEqual(vendor.inserts, beforeDup);
-  assert.ok(vendor.toast.indexOf("already a vendor") >= 0, vendor.toast);
-  assert.strictEqual(vendor.stillNew, "__new__");
+  assert.strictEqual(vendorName.inserts, beforeDup);
+  assert.ok(vendorName.toast.indexOf("already a vendor") >= 0, vendorName.toast);
+  assert.strictEqual(vendorName.still, "10");
+  assert.strictEqual(vendorName.popOpen, true);
+  await evaluate("document.querySelector(\"[data-act='pop-close']\").click();");
 
   await evaluate("document.querySelector(\".tab[data-view='training']\").click();");
   var training = await waitFor(function () {
     return evaluate("(function () { var el = document.getElementById('training-add-customer-from-deal'); return el ? el.textContent : ''; })()");
   }, 20);
-  assert.ok(training && training.indexOf("Adding a new customer from a new deal") >= 0, training);
-  assert.ok(training.indexOf("+ Add new customer") >= 0);
+  assert.ok(training && training.indexOf("Find a customer or add one on a new deal") >= 0, training);
+  assert.ok(training.indexOf("New Customer") >= 0);
+  assert.ok(training.indexOf("Find customer") >= 0);
+  var vendorHelp = await evaluate("(function () { var el = document.getElementById('training-add-vendor'); return el ? el.textContent : ''; })()");
+  assert.ok(vendorHelp.indexOf("Add New Vendor") >= 0, vendorHelp);
+  var emailHelp = await evaluate("(function () { var el = document.getElementById('training-email'); return el ? el.textContent : ''; })()");
+  assert.ok(emailHelp.indexOf("emails tally") >= 0, emailHelp);
   assert.ok(await evaluate("!!document.getElementById('training-tab-enter') && document.getElementById('training-tab-enter').textContent.indexOf('Customer') >= 0"));
   assert.ok(await evaluate("!!document.getElementById('training-move-to-lost') && document.getElementById('training-move-to-lost').textContent.indexOf('Move to Lost Sale') >= 0"));
 
@@ -306,13 +329,58 @@ async function waitFor(evalFn, tries) {
   assert.strictEqual(created.row.custom._contact_id, contactInsert[0].id);
   assert.ok(created.drawer.indexOf("Stretch wrap for the new plant") >= 0);
   assert.ok(created.drawer.indexOf("Northwind Trading") >= 0);
+  assert.ok(created.drawer.indexOf("Add New Vendor") >= 0, created.drawer);
+
+  var price = await evaluate("(function () {\n" +
+    "  var input = document.querySelector(\"[data-dl='0:price']\");\n" +
+    "  input.value = '12.5';\n" +
+    "  input.dataset.keep = 'yes';\n" +
+    "  window.__price = input;\n" +
+    "  document.querySelector(\"[data-act='add-vendor'][data-vendor-target='dl:0']\").click();\n" +
+    "  return { pop: document.getElementById('pop').classList.contains('open'), text: document.getElementById('popbox').textContent, cost: !!document.querySelector('#popbox [id*=cost], #popbox [placeholder*=cost]') };\n" +
+    "})()");
+  assert.strictEqual(price.pop, true, "Add New Vendor did not open");
+  assert.ok(price.text.indexOf("Add New Vendor") >= 0, price.text);
+  assert.strictEqual(price.cost, false, "vendor popup asked for cost");
+  await evaluate("(function () {\n" +
+    "  document.getElementById('avName').value = 'North Mill';\n" +
+    "  document.getElementById('avCat').value = 'Film';\n" +
+    "  document.getElementById('avContact').value = 'Mia North';\n" +
+    "  document.querySelector(\"[data-act='av-ok']\").click();\n" +
+    "})()");
+  var addedVendor = await waitFor(function () {
+    return evaluate("(function () {\n" +
+      "  var sel = document.querySelector(\"[data-dl='0:vendor_id']\");\n" +
+      "  var price = document.querySelector(\"[data-dl='0:price']\");\n" +
+      "  if (!sel || !sel.value || document.getElementById('pop').classList.contains('open')) return null;\n" +
+      "  var company = window.__inserts.filter(function (x) { return x.table === 'crm_companies' && x.row.kind === 'vendor'; });\n" +
+      "  var profile = window.__inserts.filter(function (x) { return x.table === 'crm_vendors'; });\n" +
+      "  return { vendorId: sel.value, price: price.value, same: price === window.__price, keep: price.dataset.keep, company: company, profile: profile, drawer: document.getElementById('drawer').classList.contains('open') };\n" +
+      "})()");
+  }, 30);
+  assert.ok(addedVendor, "vendor was not selected. inserts=" + JSON.stringify(await evaluate("window.__inserts")));
+  assert.strictEqual(addedVendor.drawer, true);
+  assert.strictEqual(addedVendor.price, "12.5");
+  assert.strictEqual(addedVendor.same, true, "the quote price field was replaced");
+  assert.strictEqual(addedVendor.keep, "yes");
+  assert.strictEqual(addedVendor.company.length, 1);
+  assert.strictEqual(addedVendor.company[0].row.name, "North Mill");
+  assert.strictEqual(addedVendor.company[0].row.kind, "vendor");
+  assert.strictEqual(addedVendor.profile.length, 1);
+  assert.strictEqual(addedVendor.profile[0].row.supplier, "North Mill");
+  assert.strictEqual(addedVendor.profile[0].row.company_id, addedVendor.company[0].id);
+  assert.strictEqual(addedVendor.profile[0].row.category, "Film");
+  assert.strictEqual(addedVendor.profile[0].row.contact, "Mia North");
+  assert.strictEqual(addedVendor.profile[0].row.last_price, undefined);
+  assert.strictEqual(addedVendor.profile[0].row.terms, undefined);
+  assert.strictEqual(addedVendor.vendorId, String(addedVendor.company[0].id));
 
   ws.close();
   browser.close();
   proc.kill();
   server.close();
-  fs.rmSync(userDir, { recursive: true, force: true });
-  console.log("crm-new-customer.test.js: form state kept, company and contact created and selected, duplicate offered");
+  try { fs.rmSync(userDir, { recursive: true, force: true }); } catch (e) { /* Chrome may still be releasing the profile. */ }
+  console.log("crm-new-customer.test.js: find customer fills the deal, new customer popup keeps typed fields, vendor popup selects without closing the quote");
 })().catch(function (err) {
   console.error(err);
   process.exit(1);
