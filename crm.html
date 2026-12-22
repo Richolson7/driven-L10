@@ -164,6 +164,12 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--raise)}
 .filters button{background:none;border:1px solid var(--line);border-radius:20px;padding:4px 12px;color:var(--muted)}
 .filters button[aria-pressed="true"]{border-color:var(--text);color:var(--text)}
 .late{color:var(--bad);font-weight:600}
+.bid-table tr.bid-soon td{background:color-mix(in srgb,var(--bad) 18%,var(--panel))}
+.bid-table tr.bid-week td{background:color-mix(in srgb,var(--warn) 20%,var(--panel))}
+.bid-table tr.bid-closed td{color:var(--muted);background:color-mix(in srgb,var(--muted) 12%,var(--panel))}
+.bid-table tr.click:hover td{filter:brightness(1.06)}
+.bid-stats .stat b{font-size:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bid-table a{font-weight:700}
 .rlog th,.rlog td{white-space:nowrap}
 #portalSection .rlog th,#portalSection .rlog td{white-space:normal}
 .rlog td.wrap{white-space:normal;min-width:180px}
@@ -489,6 +495,11 @@ details.seq[open] summary{background:var(--raise)}
   .cal .dow,.cal .day.out{display:none}
   .cal .day{min-height:0}
   .tablewrap{overflow-x:visible;max-width:100%}
+  .bid-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bid-stats .stat{padding:8px 10px}
+  .bid-stats .stat b{font-size:18px}
+  .bid-table tr.click{padding:10px 0}
+  .bid-table .bar,.bar{gap:8px}
   .stack-table,.stack-table thead,.stack-table tbody,.stack-table tr,.stack-table td{display:block;width:100%}
   .stack-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .stack-table tr{border-bottom:1px solid var(--line);padding:8px 0}
@@ -578,6 +589,7 @@ html.crm-has-session #shell[hidden]{display:block !important}
       <button class="tab tab-pin" data-view="companies" data-cat="sales">Companies</button>
       <button class="tab tab-pin" data-view="tasks" data-cat="sales">Follow-ups<span class="n" id="taskCount" hidden></span></button>
       <div class="tab-rest">
+        <button class="tab" data-view="bids" data-cat="sales">Bids<span class="n" id="bidCount" hidden></span></button>
         <a class="tab" href="vendors.html" data-cat="sales">Vendors</a>
         <button class="tab" data-view="calculator" data-cat="cs">Calculators</button>
         <button class="tab" data-view="docs" data-cat="admin">Setup and forms</button>
@@ -667,6 +679,7 @@ html.crm-has-session #shell[hidden]{display:block !important}
 <script src="js/crm-portal-orders.js"></script>
 <script src="js/crm-messages.js"></script>
 <script src="js/crm-today.js"></script>
+<script src="js/crm-bids.js"></script>
 <script src="js/crm-quote-cols.js"></script>
 <script src="js/crm-app.js"></script>
 <script>
