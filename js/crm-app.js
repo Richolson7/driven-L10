@@ -1031,7 +1031,7 @@
     });
   }
 
-  var VIEW_CAT = { today: "sales", training: "train", pipeline: "sales", companies: "sales", vendors: "sales", docs: "admin", tasks: "sales", calendar: "ops", orders: "ops", reorder: "ops", automations: "admin", sequences: "sales", setup: "admin", calculator: "cs", commissions: "acct", "customer-portal": "cs" };
+  var VIEW_CAT = { today: "sales", training: "train", pipeline: "sales", companies: "sales", bids: "sales", vendors: "sales", docs: "admin", tasks: "sales", calendar: "ops", orders: "ops", reorder: "ops", automations: "admin", sequences: "sales", setup: "admin", calculator: "cs", commissions: "acct", "customer-portal": "cs" };
 
   function pinChrome() {
     var narrow = window.matchMedia && window.matchMedia("(max-width: 820px)").matches;
@@ -1086,6 +1086,8 @@
     var tn = $("#todayCount"); if (tn) { tn.hidden = !todayN; tn.textContent = todayN; }
     var pq = pendingQueue().length;
     var sc = $("#seqCount"); if (sc) { sc.hidden = !pq; sc.textContent = pq; }
+    var bidN = window.CRMBids && CRMBids.urgentCount ? CRMBids.urgentCount() : 0;
+    var bc = $("#bidCount"); if (bc) { bc.hidden = !bidN; bc.textContent = bidN; }
     var rc = $("#reorderCount");
     if (rc && window.CRMPortal && CRMPortal.belowMinCount) {
       var belowMin = CRMPortal.belowMinCount();
@@ -1103,7 +1105,7 @@
     if (window.CRMCommissions) CRMCommissions.syncNav();
     var calcCat = S.calcCat || "";
     if (S.view === "calculator" && view && view.dataset.calcTheme === theme && view.dataset.calcCat === calcCat && view.querySelector("iframe.calc-frame")) return;
-    var views = { today: vToday, pipeline: vPipeline, companies: vCompanies, vendors: function () { if (window.CRMVendors) CRMVendors.render(); }, docs: vDocs, tasks: vTasks, calendar: vCalendar, orders: vOrders, reorder: vReorder, automations: vAutomations, sequences: vSequences, setup: vSetup, calculator: vCalculator, training: vTraining, commissions: function () { if (window.CRMCommissions) CRMCommissions.render(); }, "customer-portal": customerPortalView };
+    var views = { today: vToday, pipeline: vPipeline, companies: vCompanies, bids: function () { if (window.CRMBids) CRMBids.render(); else $("#view").innerHTML = "<p class='banner'>Bids did not load. Reload the page.</p>"; }, vendors: function () { if (window.CRMVendors) CRMVendors.render(); }, docs: vDocs, tasks: vTasks, calendar: vCalendar, orders: vOrders, reorder: vReorder, automations: vAutomations, sequences: vSequences, setup: vSetup, calculator: vCalculator, training: vTraining, commissions: function () { if (window.CRMCommissions) CRMCommissions.render(); }, "customer-portal": customerPortalView };
     (views[S.view] || vPipeline)();
     if (keepScroll) {
       var y = scrollY;
@@ -2273,6 +2275,8 @@
     if (e.target.closest("a[href]")) return;
     if (od) { openDeal(+od.dataset.openDeal); return; }
     if (oc) { openCompany(+oc.dataset.openCompany); return; }
+    var ob = e.target.closest("[data-open-bid]");
+    if (ob && window.CRMBids) { CRMBids.open(+ob.dataset.openBid); return; }
     var tab = e.target.closest(".tab");
     if (tab) {
       var sectionTabs = $("#sectionTabs");
@@ -2296,6 +2300,7 @@
     var id = a.dataset.id;
     if (act && act.indexOf("vnd-") === 0 && window.CRMVendors) { CRMVendors.handle(a); return; }
     if (act && act.indexOf("com-") === 0 && window.CRMCommissions) { CRMCommissions.handle(a); return; }
+    if (act && act.indexOf("bid-") === 0 && window.CRMBids) { CRMBids.handle(a); return; }
     if (act && act.indexOf("sup-") === 0 && window.CRMSupply) { CRMSupply.handle(a); return; }
     if (act === "tm-read" && window.CRMMessages) { CRMMessages.mark(id); return; }
     if (act === "close") { closeDrawer(); return; }
@@ -3694,6 +3699,7 @@
     if (gen !== sessionGen) return;
     if (window.CRMVendors) await CRMVendors.load();
     if (window.CRMCommissions) await CRMCommissions.load();
+    if (window.CRMBids) await CRMBids.load();
     if (window.CRMSupply) await CRMSupply.load();
     if (window.CRMPortal) await CRMPortal.load();
     if (window.CRMPortalOrders) await CRMPortalOrders.load();
@@ -4126,6 +4132,7 @@
     meName: meName,
     email: function () { return S.authEmail || ""; },
     companies: function () { return S.companies; },
+    team: function () { return S.team; },
     render: render,
     setView: function (view, extra) {
       if (extra && extra.calcCat != null) S.calcCat = extra.calcCat;
