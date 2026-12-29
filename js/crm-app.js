@@ -1490,7 +1490,6 @@
   }
 
   function openDeal(id, opts) {
-    if (drawerHoldClosed) return;
     var d = dealById(id); if (!d) return;
     var c = co(d.company_id) || {};
     var m = margin(d);
@@ -2155,7 +2154,6 @@
       quoteCatalogRows(d.id, index, "", line.product_id) + "</tbody></table></div></div>";
   }
   function openQuote(dealId) {
-    if (drawerHoldClosed) return;
     var d = dealById(dealId); if (!d) return;
     if (!d.quote) d.quote = blankQuote(d);
     var q = d.quote;
@@ -2376,8 +2374,11 @@
   }
   var drawerSaveChain = Promise.resolve();
   var drawerSaveFailed = false;
-  var drawerHoldClosed = false;
   var saveCloseBusy = false;
+  function drawerShowingDeal(id) {
+    var dr = $("#drawer");
+    return !!(dr && dr.classList.contains("open") && dr.dataset.deal === String(id));
+  }
   function trackDrawerSave(work) {
     var run = Promise.resolve().then(work).then(function (ok) {
       if (ok === false) drawerSaveFailed = true;
@@ -2428,7 +2429,6 @@
       toast("The save did not finish. The panel is still open.", "bad");
       return;
     }
-    drawerHoldClosed = true;
     closeDrawer();
     render();
   }
@@ -2511,7 +2511,7 @@
     if (a && a.tagName === "INPUT" && a.type === "checkbox" && a.dataset.act !== "toggle-task") return;
     if (a) { handle(a, e); return; }
     if (e.target.closest("a[href]")) return;
-    if (od) { drawerHoldClosed = false; openDeal(+od.dataset.openDeal); return; }
+    if (od) { openDeal(+od.dataset.openDeal); return; }
     if (oc) { openCompany(+oc.dataset.openCompany); return; }
     var tab = e.target.closest(".tab");
     if (tab) {
@@ -2602,7 +2602,7 @@
       onQuoteField(picked, { part: "line", raw: a.dataset.i + ":product_id", value: act === "q-pick-clear" ? "" : a.dataset.product });
       return;
     }
-    if (act === "open-quote") { drawerHoldClosed = false; openQuote(+id); return; }
+    if (act === "open-quote") { openQuote(+id); return; }
     if (act === "q-save") { saveAndCloseDrawer(); return; }
     if (act === "deal-save-close") { saveAndCloseDrawer(); return; }
     if (act === "q-print") { var pd = dealById(+id); if (pd) printQuote(quoteForPdf(pd)); return; }
@@ -4191,7 +4191,7 @@
     var prevBrief = d.brief;
     if (f.k === "vendor_id" && (v == null || v === "") && !empty(prev)) {
       render();
-      openDeal(d.id);
+      if (drawerShowingDeal(d.id)) openDeal(d.id);
       return;
     }
     d[f.k] = v;
@@ -4234,7 +4234,7 @@
       await refreshMassHost(d);
     }
     render();
-    openDeal(d.id);
+    if (drawerShowingDeal(d.id)) openDeal(d.id);
     return !!ok;
   }
   async function saveCompanyField(c, el) {
