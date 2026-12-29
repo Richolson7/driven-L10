@@ -462,9 +462,114 @@
     if (categoryOrderContext()) h += "<p class='log vm-order-help' id='vmOrderHelp'>" + esc(help) + "</p>";
     return h;
   }
+  /* Vendor-product search. Matches product, specs, vendor, and customer.
+     Specs and quote notes can hold costs from the Dec 15 master list, so a result
+     shows the product, vendor, MOQ, lead time, and customer. It does not show specs,
+     quote notes, or last price. Last price stays on the vendor's own product table,
+     and only for people who can already see cost. */
+  function safeDetail(s) {
+    var t = String(s == null ? "" : s).trim();
+    if (!t || t.indexOf("$") >= 0) return "";
+    return t;
+  }
+  function customerFromSpecs(specs) {
+    var m = /For:\s*([^.\n]+)/i.exec(String(specs || ""));
+    if (!m) return "";
+    return safeDetail(m[1].replace(/\s+/g, " "));
+  }
+  function vendorProductParts(p, e) {
+    var parts = [p.product, p.category, p.specs, p.moq, p.lead_time];
+    if (!e) return parts;
+    parts.push(e.name, e.location);
+    var ids = rowIds(e);
+    V.vcust.forEach(function (c) {
+      if (ids.indexOf(String(c.vendor_id)) >= 0) parts.push(c.customer_name, c.feeds);
+    });
+    V.quotes.forEach(function (x) {
+      if (ids.indexOf(String(x.vendor_id)) >= 0) parts.push(x.customer_name, x.item);
+    });
+    return parts;
+  }
+  function vendorProductHits(q) {
+    return V.vprod.filter(function (p) {
+      if (junkProduct(p)) return false;
+      return matches(q, vendorProductParts(p, entByRow(p.vendor_id)));
+    }).slice().sort(function (a, b) {
+      var ea = entByRow(a.vendor_id), eb = entByRow(b.vendor_id);
+      return cmpName(a.product || a.category, b.product || b.category) || cmpName(ea ? ea.name : "", eb ? eb.name : "");
+    });
+  }
+  function vendorProductMatchesType(p) {
+    if (!V.prodType) return true;
+    var t = typeById(V.prodType);
+    if (!t) return false;
+    var names = [t.name, t.crm_category].concat(t.aliases || []).map(function (a) { return words(a).trim(); }).filter(function (a) { return a.length > 2; });
+    var cat = words(p.category).trim();
+    var prod = words(p.product).trim();
+    return names.some(function (n) {
+      if (cat && (cat === n || cat.indexOf(n) >= 0 || (n.indexOf(cat) >= 0 && cat.length > 3))) return true;
+      if (!cat && prod && (prod.indexOf(n) >= 0 || (n.indexOf(prod) >= 0 && prod.length > 3))) return true;
+      return false;
+    });
+  }
+  function customerForProduct(p, e, q) {
+    var named = customerFromSpecs(p.specs);
+    var qn = words(q).trim();
+    if (named && (!qn || matches(q, [named]))) return named;
+    if (e && qn) {
+      var ids = rowIds(e), hit = "";
+      V.vcust.forEach(function (c) {
+        if (hit || ids.indexOf(String(c.vendor_id)) < 0) return;
+        if (matches(q, [c.customer_name])) hit = c.customer_name;
+      });
+      V.quotes.forEach(function (x) {
+        if (hit || ids.indexOf(String(x.vendor_id)) < 0) return;
+        if (matches(q, [x.customer_name])) hit = x.customer_name;
+      });
+      if (hit) return safeDetail(hit);
+    }
+    return named;
+  }
+  function matchedProductLabels(e) {
+    if (!words(V.q).trim()) return [];
+    var ids = rowIds(e), names = [];
+    V.vprod.forEach(function (p) {
+      if (ids.indexOf(String(p.vendor_id)) < 0 || junkProduct(p)) return;
+      if (!matches(V.q, [p.product, p.specs, p.category, p.moq, p.lead_time])) return;
+      var n = safeDetail(p.product);
+      if (n && names.indexOf(n) < 0) names.push(n);
+    });
+    return names;
+  }
+  function vendorProductTable(list, q) {
+    if (!list.length) return "";
+    var shown = list.slice(0, 200);
+    var h = "<div class='vm-h3'>Vendor products</div><p class='log'>Listed on the vendor. These stay findable when they are not in the product catalog and when there is no purchase history." +
+      (list.length > shown.length ? " Showing " + shown.length + " of " + list.length + "." : "") + "</p>";
+    h += "<div class='panel tablewrap' id='vmVendorProducts'><table><thead><tr><th>Product</th><th>Vendor</th><th>MOQ</th><th>Lead time</th><th>Customer</th></tr></thead><tbody>" +
+      shown.map(function (p) {
+        var e = entByRow(p.vendor_id);
+        var name = p.product || p.category || "Product";
+        var cat = safeDetail(p.category);
+        return "<tr" + (e ? " class='click' data-vm='open-products' data-k='" + esc(e.key) + "'" : "") + "><td class='vm-wrap'><b>" + esc(name) + "</b>" +
+          (cat && words(cat) !== words(name) ? "<div class='vm-dim'>" + esc(cat) + "</div>" : "") + "</td><td>" + esc(e ? e.name : "") + "</td><td>" + esc(safeDetail(p.moq)) + "</td><td>" +
+          esc(safeDetail(p.lead_time)) + "</td><td>" + esc(customerForProduct(p, e, q)) + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+    return h;
+  }
   function entMatch(e) {
     if (V.category && e.categories.indexOf(V.category) < 0) return false;
-    return matches(V.q, [e.name, e.categories.join(" "), e.location, e.rows.map(function (r) { return [r.products_specs, r.core_products, r.contact, r.status].join(" "); }).join(" ")]);
+    var ids = rowIds(e);
+    var prod = V.vprod.filter(function (p) { return ids.indexOf(String(p.vendor_id)) >= 0 && !junkProduct(p); }).map(function (p) {
+      return [p.product, p.specs, p.category, p.moq, p.lead_time].join(" ");
+    }).join(" ");
+    var cust = V.vcust.filter(function (c) { return ids.indexOf(String(c.vendor_id)) >= 0; }).map(function (c) {
+      return [c.customer_name, c.feeds].join(" ");
+    }).join(" ");
+    var quoteBits = V.quotes.filter(function (x) { return ids.indexOf(String(x.vendor_id)) >= 0; }).map(function (x) {
+      return [x.customer_name, x.item].join(" ");
+    }).join(" ");
+    return matches(V.q, [e.name, e.categories.join(" "), e.location, e.rows.map(function (r) { return [r.products_specs, r.core_products, r.contact, r.status].join(" "); }).join(" "), prod, cust, quoteBits]);
   }
 
   /* ---------- Board (like Pipeline) ---------- */
@@ -502,9 +607,10 @@
     var open = V.tasks.filter(function (t) { return !t.done && String(t.company_id) === String(e.companyId); });
     var next = open.filter(function (t) { return t.due; }).sort(function (a, b) { return a.due.localeCompare(b.due); })[0];
     var foot = e.s.last_order_date ? "Last order " + ago(e.s.last_order_date) : e.s.last_quote_date ? "Last quote " + ago(e.s.last_quote_date) : (e.companyId ? "No orders yet" : "Not in the CRM");
+    var hits = matchedProductLabels(e);
     return "<button class='card " + cls + "' draggable='true' data-vm='open' data-k='" + e.key + "' data-vm-drag='" + e.key + "'>" +
       "<div class='co'>" + esc(e.name) + "</div>" +
-      "<div class='desc'>" + esc(e.categories.join(", ") || "No category") + "</div>" +
+      "<div class='desc'>" + esc(e.categories.join(", ") || "No category") + (hits.length ? "<div class='vm-dim'>" + esc(hits.slice(0, 2).join("; ")) + (hits.length > 2 ? " +" + (hits.length - 2) : "") + "</div>" : "") + "</div>" +
       (canCost() && e.s.spend ? "<div class='row'><span>Spend</span><span class='money'>" + short(e.s.spend) + "</span></div>" : "") +
       "<div class='foot'><span>" + esc(foot) + "</span>" + (next ? "<span class='" + (next.due <= today() ? "due" : "") + "'>" + day(next.due).replace(/, \d{4}$/, "") + "</span>" : "") + "</div>" +
       ((e.use !== "Not rated" || e.hold || e.watch || e.verify) ? "<div class='vm-tags'>" + (e.use !== "Not rated" ? useChip(e.use) : "") + trendGlyph(scoreAvg(e.score), scoreAvg(previousScore(e))) + flags(e) + "</div>" : "") +
@@ -529,7 +635,9 @@
     h += ents.length ? ents.map(function (e) {
       var s = e.s;
       var touch = s.last_activity_at || s.last_contact_at;
-      return "<tr class='click' data-vm='open' data-k='" + e.key + "'><td><b>" + esc(e.name) + "</b>" + (e.location ? "<div class='vm-dim'>" + esc(e.location) + "</div>" : "") + "</td>" +
+      var hits = matchedProductLabels(e);
+      return "<tr class='click' data-vm='open' data-k='" + e.key + "'><td><b>" + esc(e.name) + "</b>" + (e.location ? "<div class='vm-dim'>" + esc(e.location) + "</div>" : "") +
+        (hits.length ? "<div class='vm-dim'>" + esc(hits.slice(0, 2).join("; ")) + (hits.length > 2 ? " +" + (hits.length - 2) : "") + "</div>" : "") + "</td>" +
         "<td>" + stageName(e.stage) + "</td><td>" + esc(e.categories.join(", ")) + "</td>" +
         "<td>" + (s.last_order_date ? day(s.last_order_date) : "<span class='vm-dim'>None</span>") + (s.last_quote_date ? "<div class='vm-dim'>Quoted " + ago(s.last_quote_date) + "</div>" : "") + "</td>" +
         "<td>" + (touch ? ago(touch) : "<span class='vm-dim'>Never</span>") + "</td>" +
@@ -786,7 +894,7 @@
   /* ---------- Find a product ---------- */
   function findHtml() {
     return "<div class='vm-ask'><label for='vmFind'>When did we last buy it, and from who?</label>" +
-      "<input id='vmFind' type='search' autocomplete='off' placeholder='Try: stretch film, 48x40, corner, Quality Tape' value='" + esc(V.findQ) + "'></div>" +
+      "<input id='vmFind' type='search' autocomplete='off' placeholder='Product, specs, vendor, or customer: shrink bundling, gaylord, 48x40' value='" + esc(V.findQ) + "'></div>" +
       "<div id='vmResults'>" + findResults() + "</div>";
   }
   function itemIndex() {
@@ -812,7 +920,8 @@
       var o = r.order || {}, qt = r.quote || {};
       return matches(V.findQ, [r.item, r.category, o.vendor_name, qt.vendor_name, o.customer_name, qt.customer_name, o.po_number]);
     });
-    if (!rows.length) return "<div class='panel'><p class='empty'>" + (all.length ? "Nothing matches. Try fewer words, or check Purchase history." : "No order or quote lines on file yet.") + "</p></div>";
+    var listed = vendorProductHits(V.findQ);
+    if (!rows.length && !listed.length) return "<div class='panel'><p class='empty'>" + (all.length ? "Nothing matches. Try fewer words, or check Purchase history." : "No order or quote lines on file yet.") + "</p></div>";
     var cost = canCost();
     function cell(h) {
       if (!h) return "<td><span class='vm-dim'>Never</span></td><td></td>" + (cost ? "<td></td>" : "") + "<td></td>";
@@ -821,14 +930,19 @@
         (cost ? "<td class='vm-num'>" + (money(h.unit_cost) || "<span class='vm-dim'>none</span>") + "</td>" : "") +
         "<td class='vm-num'>" + money(h.sell_price) + "</td>";
     }
-    var noOrders = !all.some(function (r) { return r.order; });
-    return (noOrders ? "<p class='banner'>No ordered lines in the CRM yet. Everything here is a quote. Real buy history fills in once orders move past Customer PO, or once the Order Log is brought in.</p>" : "") +
-      "<div class='panel tablewrap'><table><thead><tr><th rowspan='2'>Item</th><th colspan='" + (cost ? 4 : 3) + "' style='border-bottom:1px solid var(--line)'>Last ordered</th><th colspan='" + (cost ? 4 : 3) + "' style='border-bottom:1px solid var(--line)'>Last quoted</th><th rowspan='2' class='vm-num'>Lines</th></tr>" +
-      "<tr><th>When</th><th>Vendor</th>" + (cost ? "<th class='vm-num'>Cost</th>" : "") + "<th class='vm-num'>Sell</th><th>When</th><th>Vendor</th>" + (cost ? "<th class='vm-num'>Cost</th>" : "") + "<th class='vm-num'>Sell</th></tr></thead><tbody>" +
-      rows.slice(0, 200).map(function (r) {
-        return "<tr class='click' data-vm='item' data-k='" + esc(r.key) + "'><td class='vm-wrap'><b>" + esc(r.item) + "</b>" + (r.category ? "<div class='vm-dim'>" + esc(r.category) + "</div>" : "") + "</td>" +
-          cell(r.order) + cell(r.quote) + "<td class='vm-num'>" + r.n + (Object.keys(r.vendors).length > 1 ? "<div class='vm-dim'>" + Object.keys(r.vendors).length + " vendors</div>" : "") + "</td></tr>";
-      }).join("") + "</tbody></table></div>";
+    var h = "";
+    if (rows.length) {
+      var noOrders = !all.some(function (r) { return r.order; });
+      h += (noOrders ? "<p class='banner'>No ordered lines in the CRM yet. Everything here is a quote. Real buy history fills in once orders move past Customer PO, or once the Order Log is brought in.</p>" : "") +
+        "<div class='panel tablewrap'><table><thead><tr><th rowspan='2'>Item</th><th colspan='" + (cost ? 4 : 3) + "' style='border-bottom:1px solid var(--line)'>Last ordered</th><th colspan='" + (cost ? 4 : 3) + "' style='border-bottom:1px solid var(--line)'>Last quoted</th><th rowspan='2' class='vm-num'>Lines</th></tr>" +
+        "<tr><th>When</th><th>Vendor</th>" + (cost ? "<th class='vm-num'>Cost</th>" : "") + "<th class='vm-num'>Sell</th><th>When</th><th>Vendor</th>" + (cost ? "<th class='vm-num'>Cost</th>" : "") + "<th class='vm-num'>Sell</th></tr></thead><tbody>" +
+        rows.slice(0, 200).map(function (r) {
+          return "<tr class='click' data-vm='item' data-k='" + esc(r.key) + "'><td class='vm-wrap'><b>" + esc(r.item) + "</b>" + (r.category ? "<div class='vm-dim'>" + esc(r.category) + "</div>" : "") + "</td>" +
+            cell(r.order) + cell(r.quote) + "<td class='vm-num'>" + r.n + (Object.keys(r.vendors).length > 1 ? "<div class='vm-dim'>" + Object.keys(r.vendors).length + " vendors</div>" : "") + "</td></tr>";
+        }).join("") + "</tbody></table></div>";
+    } else if (!all.length) h += "<p class='log'>No order or quote lines on file yet. Matching products listed on vendors are below.</p>";
+    else h += "<p class='log'>No order or quote lines match. Matching products listed on vendors are below.</p>";
+    return h + vendorProductTable(listed, V.findQ);
   }
   function openItem(key) {
     var it = itemIndex().filter(function (r) { return r.key === key; })[0];
@@ -890,16 +1004,32 @@
   function catalogHtml() {
     var pills = "<div class='filters' style='margin-bottom:12px'><button data-vm='prod-show' data-v='products' aria-pressed='" + (V.prodShow !== "types") + "'>Products</button><button data-vm='prod-show' data-v='types' aria-pressed='" + (V.prodShow === "types") + "'>Product lines</button></div>";
     if (V.prodShow === "types") return pills + categoriesHtml();
-    var rows = V.catalog.filter(productMatch).slice().sort(function (a, b) { return cmpName(a.name, b.name); });
     var unsaved = quoteLinesWithoutProduct();
     var cost = canCost();
-    var h = pills + "<div class='vm-ask'><label for='vmProdQ'>Find a product</label><input id='vmProdQ' type='search' autocomplete='off' placeholder='Size, material, vendor or QuickBooks item: 48x60, corner, stretch, Versa-Pak' value='" + esc(V.prodQ) + "'></div>";
+    var h = pills + "<div class='vm-ask'><label for='vmProdQ'>Find a product</label><input id='vmProdQ' type='search' autocomplete='off' placeholder='Size, material, vendor or QuickBooks item: shrink bundling, gaylord, 48x60, Versa-Pak' value='" + esc(V.prodQ) + "'></div>";
     h += "<div class='bar'><span class='vm-dim'>" + V.catalog.length + " products, " + V.catalog.filter(function (p) { return p.qbo_item_id; }).length + " linked to QuickBooks</span><div class='spacer'></div>" +
       (unsaved.length ? "<button class='ghost' data-vm='save-lines'>Save " + unsaved.length + " quote line" + (unsaved.length === 1 ? "" : "s") + " as products</button>" : "") +
       "<select id='vmProdType'>" + typeOptions(V.prodType, false).replace("<option value=''>Pick a type</option>", "<option value=''>All types</option>") + "</select>" +
       "<button class='ghost' data-vm='bulk-products'>Add many</button><button class='primary' data-vm='new-product'>Add product</button></div>";
-    h += "<div id='vmProdResults'>" + productRows(rows, cost) + "</div>";
+    h += "<div id='vmProdResults'>" + catalogResultsHtml(cost) + "</div>";
     return h;
+  }
+  function catalogListedVendorProducts(catalogRows) {
+    var seen = {};
+    catalogRows.forEach(function (c) { seen[String(c.id)] = 1; });
+    return vendorProductHits(V.prodQ).filter(function (p) {
+      if (!vendorProductMatchesType(p)) return false;
+      if (p.product_id && seen[String(p.product_id)]) return false;
+      return true;
+    });
+  }
+  function catalogResultsHtml(cost) {
+    var rows = V.catalog.filter(productMatch).slice().sort(function (a, b) { return cmpName(a.name, b.name); });
+    var listed = catalogListedVendorProducts(rows);
+    if (!rows.length && !listed.length) {
+      return "<div class='panel'><p class='empty'>" + ((V.catalog.length || V.vprod.length) ? "No product matches. Try fewer words, or add it." : "No products yet. Add one, or save the lines on your quotes as products.") + "</p></div>";
+    }
+    return (rows.length ? productRows(rows, cost) : "") + vendorProductTable(listed, V.prodQ);
   }
   function productRows(rows, cost) {
     if (!rows.length) return "<div class='panel'><p class='empty'>" + (V.catalog.length ? "No product matches. Try fewer words, or add it." : "No products yet. Add one, or save the lines on your quotes as products.") + "</p></div>";
@@ -1971,7 +2101,7 @@
   var WHY = {
     board: "Good vendors protect our margins, on-time delivery, and the promises we make to customers.",
     list: "This is the list the team buys from. If a vendor is not here, do not quote them.",
-    find: "Search what we have bought before asking a vendor to quote something new.",
+    find: "Search past orders and the products listed on each vendor, including ones that are not in the catalog.",
     rfq: "Backups mean no single vendor can stall an order.",
     orders: "Purchase history is who we really buy from, not just who is on a list.",
     catalog: "Product lines keep quotes and orders using the same names, so a backup is easy to find.",
@@ -2101,7 +2231,7 @@
     live("vmQ", "q"); live("vmOrdQ", "ordQ"); live("vmCatQ", "catQ");
     live("vmProdQ", "prodQ", function () {
       var b = document.getElementById("vmProdResults");
-      if (b) b.innerHTML = productRows(V.catalog.filter(productMatch).slice().sort(function (a, b) { return cmpName(a.name, b.name); }), canCost());
+      if (b) b.innerHTML = catalogResultsHtml(canCost());
     });
     [["vmCat", "category"], ["vmShow", "listShow"], ["vmOrdV", "ordVendor"], ["vmProdType", "prodType"]].forEach(function (p) {
       var el = document.getElementById(p[0]);
@@ -2141,6 +2271,7 @@
     if (a === "src") { V.source = el.dataset.v; render(); return; }
     if (a === "more") { V["lim_" + el.dataset.v] = 1000; render(); return; }
     if (a === "open") { V.detailTab = "overview"; openEnt(k); return; }
+    if (a === "open-products") { V.detailTab = "products"; openEnt(k); return; }
     if (a === "open-score") { V.detailTab = "score"; openEnt(k); return; }
     if (a === "tab") { V.detailTab = el.dataset.v; openEnt(V.openKey); return; }
     if (a === "item") { openItem(k); return; }
