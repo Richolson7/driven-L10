@@ -1490,6 +1490,7 @@
   }
 
   function openDeal(id, opts) {
+    if (drawerHoldClosed) return;
     var d = dealById(id); if (!d) return;
     var c = co(d.company_id) || {};
     var m = margin(d);
@@ -1565,9 +1566,10 @@
     var patch = { custom: dealBag(d) };
     if (key === "vendor_invoice_url") patch.bill_url = value || null;
     var ok = await saveDealColumns(d, patch, key.indexOf("driven") === 0 ? "Driven invoice" : "vendor invoice");
-    if (!ok) return;
+    if (!ok) return false;
     if ($("#drawer").dataset.deal === String(d.id)) openDeal(d.id);
     else if ($("#drawer").dataset.quote === String(d.id)) openQuote(d.id);
+    return true;
   }
   function productLinesHtml(d) {
     var lines = linesOf(d);
@@ -2153,6 +2155,7 @@
       quoteCatalogRows(d.id, index, "", line.product_id) + "</tbody></table></div></div>";
   }
   function openQuote(dealId) {
+    if (drawerHoldClosed) return;
     var d = dealById(dealId); if (!d) return;
     if (!d.quote) d.quote = blankQuote(d);
     var q = d.quote;
@@ -2371,192 +2374,66 @@
     }
     return { change: change, buyerChoice: buyerChoice };
   }
-  function readQuoteEditor(d) {
-    var dr = $("#drawer");
-    if (!dr || dr.dataset.quote !== String(d.id) || !d.quote) return false;
-    var heads = dr.querySelectorAll("[data-q]");
-    for (var h = 0; h < heads.length; h++) {
-      applyQuoteEdit(d, { part: "head", key: heads[h].dataset.q, value: controlValue(heads[h]) });
-    }
-    var lines = dr.querySelectorAll("[data-ql]");
-    for (var i = 0; i < lines.length; i++) {
-      applyQuoteEdit(d, { part: "line", raw: lines[i].dataset.ql, value: controlValue(lines[i]) });
-    }
-    var invoices = dr.querySelectorAll("[data-inv]");
-    for (var n = 0; n < invoices.length; n++) {
-      var key = invoices[n].dataset.inv;
-      var value = String(invoices[n].value || "").trim();
-      d[key] = value;
-      if (key === "vendor_invoice_url") d.bill_url = value;
-    }
-    return true;
-  }
-  function quoteDealPatch(d) {
-    var patch = Object.assign({}, Q.headerBackfill(d.quote, d));
-    patch.company_id = d.quote.company_id || null;
-    patch.ship_to_id = d.quote.ship_to_id || null;
-    patch.sales_rep = d.quote.rep || "";
-    patch.quote_sent_date = d.quote.sent_date || null;
-    patch.freight = d.quote.freight == null || d.quote.freight === "" ? null : d.quote.freight;
-    patch.customer_po_number = d.quote.po || "";
-    var line = d.quote.lines && d.quote.lines[0];
-    if (line) {
-      if (line.price != null && line.price !== "") patch.price_per_unit = line.price;
-      if (line.qty != null && line.qty !== "") {
-        patch.quantity = line.qty;
-        patch.vendor_quantity = line.qty;
-      }
-      if (line.vendor_id != null && line.vendor_id !== "") patch.vendor_id = line.vendor_id;
-      if (line.cost != null && line.cost !== "") patch.vendor_price_per_unit = line.cost;
-    }
-    patch.custom = dealBag(d);
-    if (d.vendor_invoice_url) patch.bill_url = d.vendor_invoice_url;
-    return patch;
-  }
-  function sameSaveValue(a, b) {
-    if (a == null || a === "") return b == null || b === "";
-    if (b == null || b === "") return false;
-    return String(a) === String(b);
-  }
-  function keepStored(next, current) {
-    if ((next == null || next === "") && !(current == null || current === "")) return current;
-    return next;
-  }
-  var quoteSaveBusy = false;
-  async function saveOpenQuote(id) {
-    var d = dealById(id);
-    if (!d || quoteSaveBusy) return;
-    if (!d.quote) d.quote = blankQuote(d);
-    var prev = clone(d.quote);
-    var prevDeal = clone(d);
-    var prevOrders = clone(d.order_lines || []);
-    if (!readQuoteEditor(d)) return;
-    var quoteChanged = JSON.stringify(prev) !== JSON.stringify(d.quote);
-    var patch = {};
-    var full = quoteDealPatch(d);
-    Object.keys(full).forEach(function (k) {
-      if (k === "custom") return;
-      if (!sameSaveValue(full[k], prevDeal[k])) patch[k] = full[k];
+  var drawerSaveChain = Promise.resolve();
+  var drawerSaveFailed = false;
+  var drawerHoldClosed = false;
+  var saveCloseBusy = false;
+  function trackDrawerSave(work) {
+    var run = Promise.resolve().then(work).then(function (ok) {
+      if (ok === false) drawerSaveFailed = true;
+      return ok;
+    }, function () {
+      drawerSaveFailed = true;
+      return false;
     });
-    if (!quoteChanged && !Object.keys(patch).length) {
-      closeDrawer();
-      render();
-      return;
+    drawerSaveChain = drawerSaveChain.then(function () { return run; }, function () { return run; });
+    return run;
+  }
+  function controlEdited(el) {
+    if (!el || el === document.body) return false;
+    if (el.type === "checkbox" || el.type === "radio") return el.checked !== el.defaultChecked;
+    if (el.tagName === "SELECT") {
+      var now = el.options[el.selectedIndex] ? el.options[el.selectedIndex].value : "";
+      var was = "";
+      for (var i = 0; i < el.options.length; i++) if (el.options[i].defaultSelected) was = el.options[i].value;
+      return now !== was;
     }
-    if (quoteChanged) patch.custom = dealBag(d);
-    quoteSaveBusy = true;
-    var ok = true;
-    if (Object.keys(patch).length) ok = await saveDealColumns(d, patch, "quote");
-    if (ok && quoteChanged) ok = await saveQuoteDoc(d);
-    quoteSaveBusy = false;
+    if (el.defaultValue == null) return false;
+    return String(el.value) !== String(el.defaultValue);
+  }
+  function commitFocusedDrawerField() {
+    var el = document.activeElement;
+    var dr = $("#drawer");
+    if (!el || !dr || !dr.contains(el) || !controlEdited(el)) return;
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  async function waitForDrawerSaves() {
+    var seen = drawerSaveChain;
+    await seen;
+    while (seen !== drawerSaveChain) {
+      seen = drawerSaveChain;
+      await seen;
+    }
+    var failed = drawerSaveFailed;
+    drawerSaveFailed = false;
+    return !failed;
+  }
+  async function saveAndCloseDrawer() {
+    if (saveCloseBusy) return;
+    saveCloseBusy = true;
+    commitFocusedDrawerField();
+    var ok = await waitForDrawerSaves();
+    saveCloseBusy = false;
     if (!ok) {
-      d.quote = prev;
-      d.order_lines = prevOrders;
-      toast("The quote did not save. It is still open.", "bad");
+      toast("The save did not finish. The panel is still open.", "bad");
       return;
     }
-    toast("Quote saved.");
+    drawerHoldClosed = true;
     closeDrawer();
     render();
   }
-  function lineControlChanged(d, el) {
-    var bits = String(el.dataset.dl || "").split(":");
-    var line = linesOf(d)[+bits[0]];
-    if (!line) return false;
-    var key = bits[1];
-    var shown = key === "optional" || key === "included" ? (line[key] ? "1" : "0") : (line[key] == null ? "" : line[key]);
-    if (key === "optional") shown = CRMLines.isOptional(line) ? "1" : "0";
-    if (key === "included") shown = CRMLines.isIncluded(line) ? "1" : "0";
-    return !sameSaveValue(controlValue(el), shown);
-  }
-  function readDealEditor(d) {
-    var dr = $("#drawer");
-    if (!dr || dr.dataset.deal !== String(d.id)) return false;
-    var fields = dr.querySelectorAll("[data-k]");
-    for (var i = 0; i < fields.length; i++) {
-      var f = DEAL_FIELDS.find(function (x) { return x.k === fields[i].dataset.k; });
-      if (!f) continue;
-      var v = keepStored(readInput(fields[i], f.t), d[f.k]);
-      if (sameSaveValue(v, d[f.k])) continue;
-      d[f.k] = v;
-      if (f.k === "description") {
-        d.brief = v == null ? "" : String(v).trim();
-        d.description = d.brief;
-      }
-    }
-    var custom = dr.querySelectorAll("[data-x]");
-    d.custom = d.custom || {};
-    for (var c = 0; c < custom.length; c++) {
-      var nextCustom = custom[c].type === "checkbox" ? custom[c].checked : custom[c].value;
-      if (!sameSaveValue(nextCustom, d.custom[custom[c].dataset.x])) d.custom[custom[c].dataset.x] = nextCustom;
-    }
-    var lines = dr.querySelectorAll("[data-dl]");
-    var lineChanged = false;
-    for (var n = 0; n < lines.length; n++) if (lineControlChanged(d, lines[n])) lineChanged = true;
-    if (lineChanged) {
-      if (!d.quote) d.quote = blankQuote(d);
-      for (var q = 0; q < lines.length; q++) {
-        if (lineControlChanged(d, lines[q])) applyQuoteEdit(d, { part: "line", raw: lines[q].dataset.dl, value: controlValue(lines[q]) });
-      }
-    }
-    var invoices = dr.querySelectorAll("[data-inv]");
-    for (var v = 0; v < invoices.length; v++) {
-      var key = invoices[v].dataset.inv;
-      var value = String(invoices[v].value || "").trim();
-      var shown = key === "driven_invoice" ? (d.driven_invoice || "") : key === "vendor_invoice" ? (d.vendor_invoice || d.vendor_po_number || "") : key === "vendor_invoice_url" ? (d.vendor_invoice_url || d.bill_url || "") : (d[key] || "");
-      if (key === "driven_invoice" && !shown) {
-        var lineInv = linesOf(d).map(function (l) { return l.invoice_number; }).filter(Boolean)[0];
-        shown = lineInv || "";
-      }
-      if (sameSaveValue(value, shown) || ((value == null || value === "") && shown)) continue;
-      d[key] = value;
-      if (key === "vendor_invoice_url") d.bill_url = value;
-    }
-    return true;
-  }
-  function dealEditorPatch(d, before) {
-    var patch = {};
-    DEAL_FIELDS.forEach(function (f) {
-      if (sameSaveValue(d[f.k], before[f.k])) return;
-      if ((d[f.k] == null || d[f.k] === "") && !(before[f.k] == null || before[f.k] === "")) return;
-      patch[f.k] = DATE_KEYS[f.k] ? (d[f.k] || null) : d[f.k];
-    });
-    ["driven_invoice", "driven_invoice_url", "vendor_invoice", "vendor_invoice_url"].forEach(function (k) {
-      if (!sameSaveValue(d[k], before[k])) patch.custom = dealBag(d);
-    });
-    if (JSON.stringify(d.custom || {}) !== JSON.stringify(before.custom || {})) patch.custom = dealBag(d);
-    if (JSON.stringify((d.quote || null)) !== JSON.stringify(before.quote || null)) patch.custom = dealBag(d);
-    if (d.vendor_invoice_url && !sameSaveValue(d.vendor_invoice_url, before.vendor_invoice_url)) patch.bill_url = d.vendor_invoice_url;
-    return patch;
-  }
-  var dealSaveBusy = false;
-  async function saveOpenDeal(id) {
-    var d = dealById(id);
-    if (!d || dealSaveBusy) return;
-    var prev = clone(d);
-    if (!readDealEditor(d)) return;
-    var patch = dealEditorPatch(d, prev);
-    var quoteChanged = JSON.stringify(d.quote || null) !== JSON.stringify(prev.quote || null);
-    if (!Object.keys(patch).length && !quoteChanged) {
-      closeDrawer();
-      render();
-      return;
-    }
-    dealSaveBusy = true;
-    var ok = true;
-    if (Object.keys(patch).length) ok = await saveDealColumns(d, patch, "deal");
-    if (ok && quoteChanged && d.quote) ok = await saveQuoteDoc(d);
-    dealSaveBusy = false;
-    if (!ok) {
-      var live = dealById(id);
-      if (live) Object.keys(prev).forEach(function (k) { live[k] = prev[k]; });
-      toast("The deal did not save. It is still open.", "bad");
-      return;
-    }
-    toast("Saved.");
-    closeDrawer();
-    render();
-  }
+  async function saveOpenQuote() { return saveAndCloseDrawer(); }
+  async function saveOpenDeal() { return saveAndCloseDrawer(); }
   async function onQuoteField(d, change) {
     var prev = clone(d.quote);
     var prevOrders = clone(d.order_lines || []);
@@ -2579,7 +2456,7 @@
     if (ok && !d._syncing) await refreshMassHost(d);
     render();
     paintLines(d);
-    if (!ok) return;
+    return !!ok;
   }
   /* Saving a quote line replaces the drawer markup. That used to drop the
      scroll position and the field being edited, so the quote jumped to the
@@ -2623,10 +2500,9 @@
   document.addEventListener("pointerdown", function (e) {
     var save = e.target.closest("[data-act='q-save'], [data-act='deal-save-close']");
     if (!save) return;
-    /* Keep the field focused so the value being typed is still there when Save reads it. */
+    /* Keep the field focused so Save & Close can commit it through the normal change handler. */
     e.preventDefault();
-    if (save.dataset.act === "deal-save-close") saveOpenDeal(+save.dataset.id);
-    else saveOpenQuote(+save.dataset.id);
+    saveAndCloseDrawer();
   });
   document.addEventListener("click", function (e) {
     var a = e.target.closest("[data-act]");
@@ -2635,7 +2511,7 @@
     if (a && a.tagName === "INPUT" && a.type === "checkbox" && a.dataset.act !== "toggle-task") return;
     if (a) { handle(a, e); return; }
     if (e.target.closest("a[href]")) return;
-    if (od) { openDeal(+od.dataset.openDeal); return; }
+    if (od) { drawerHoldClosed = false; openDeal(+od.dataset.openDeal); return; }
     if (oc) { openCompany(+oc.dataset.openCompany); return; }
     var tab = e.target.closest(".tab");
     if (tab) {
@@ -2726,9 +2602,9 @@
       onQuoteField(picked, { part: "line", raw: a.dataset.i + ":product_id", value: act === "q-pick-clear" ? "" : a.dataset.product });
       return;
     }
-    if (act === "open-quote") { openQuote(+id); return; }
-    if (act === "q-save") { saveOpenQuote(+id); return; }
-    if (act === "deal-save-close") { saveOpenDeal(+id); return; }
+    if (act === "open-quote") { drawerHoldClosed = false; openQuote(+id); return; }
+    if (act === "q-save") { saveAndCloseDrawer(); return; }
+    if (act === "deal-save-close") { saveAndCloseDrawer(); return; }
     if (act === "q-print") { var pd = dealById(+id); if (pd) printQuote(quoteForPdf(pd)); return; }
     if (act === "q-download") { var dd = dealById(+id); if (dd) downloadQuote(quoteForPdf(dd)); return; }
     if (act === "packet-dl") { downloadPacket(a.dataset.kind, a.dataset.path ? [{ kind: a.dataset.kind, name: a.dataset.name || "", path: a.dataset.path }] : (a.dataset.name ? [a.dataset.name] : [])); return; }
@@ -4206,23 +4082,23 @@
     if (el.dataset.setup) { saveSetup(+el.dataset.id, el.dataset.setup, el.checked); return; }
     if (el.dataset.ol) { saveOrderCell(el.dataset.ol, el.value); return; }
     if (el.dataset.od) { saveOrderDeal(el.dataset.od, el.value); return; }
-    if (el.dataset.inv) { saveInvoiceField(el); return; }
+    if (el.dataset.inv) { trackDrawerSave(function () { return saveInvoiceField(el); }); return; }
     var dr = el.closest("#drawer");
     if (dr && dr.dataset.quote && (el.dataset.q || el.dataset.ql)) {
       var d = dealById(+dr.dataset.quote);
       if (!d || !d.quote) return;
-      if (el.dataset.ql) onQuoteField(d, { part: "line", raw: el.dataset.ql, value: controlValue(el) });
-      else onQuoteField(d, { part: "head", key: el.dataset.q, value: controlValue(el) });
+      if (el.dataset.ql) trackDrawerSave(function () { return onQuoteField(d, { part: "line", raw: el.dataset.ql, value: controlValue(el) }); });
+      else trackDrawerSave(function () { return onQuoteField(d, { part: "head", key: el.dataset.q, value: controlValue(el) }); });
       return;
     }
     if (dr && dr.dataset.deal && el.dataset.dl) {
       var dealLine = dealById(+dr.dataset.deal);
       if (!dealLine) return;
       if (!dealLine.quote) dealLine.quote = blankQuote(dealLine);
-      onQuoteField(dealLine, { part: "line", raw: el.dataset.dl, value: controlValue(el) });
+      trackDrawerSave(function () { return onQuoteField(dealLine, { part: "line", raw: el.dataset.dl, value: controlValue(el) }); });
       return;
     }
-    if (dr && dr.dataset.deal && (el.dataset.k || el.dataset.x)) { saveDealField(dealById(+dr.dataset.deal), el); return; }
+    if (dr && dr.dataset.deal && (el.dataset.k || el.dataset.x)) { trackDrawerSave(function () { return saveDealField(dealById(+dr.dataset.deal), el); }); return; }
     if (dr && dr.dataset.company && (el.dataset.k || el.dataset.x)) { saveCompanyField(co(+dr.dataset.company), el); return; }
   });
 
@@ -4305,8 +4181,8 @@
     if (el.dataset.x) {
       d.custom = d.custom || {};
       d.custom[el.dataset.x] = el.type === "checkbox" ? el.checked : el.value;
-      await saveDealCustom(d);
-      return;
+      var customOk = await saveDealCustom(d);
+      return !!customOk;
     }
     var f = DEAL_FIELDS.find(function (x) { return x.k === el.dataset.k; });
     if (!f) return;
@@ -4359,6 +4235,7 @@
     }
     render();
     openDeal(d.id);
+    return !!ok;
   }
   async function saveCompanyField(c, el) {
     if (!c) return;

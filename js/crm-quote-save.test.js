@@ -196,6 +196,19 @@ function saveBoxExpr(act) {
     var png = await send("Page.captureScreenshot", { format: "png" });
     fs.writeFileSync(file, Buffer.from(png.data, "base64"));
   }
+  async function mouseClick(selector) {
+    var box = await evaluate("(function(){var el=document.querySelector(" + JSON.stringify(selector) + "); if(!el) return null; var r=el.getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height/2};})()");
+    if (!box) throw new Error("missing click target " + selector);
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: box.x, y: box.y, button: "left", clickCount: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x, y: box.y, button: "left", clickCount: 1 });
+  }
+  async function typeInto(selector, text) {
+    await mouseClick(selector);
+    await evaluate("(function(){var el=document.querySelector(" + JSON.stringify(selector) + "); el.focus(); el.select && el.select(); return true;})()");
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", windowsVirtualKeyCode: 8 });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Backspace", windowsVirtualKeyCode: 8 });
+    if (text) await send("Input.insertText", { text: text });
+  }
   async function closePanels() {
     await evaluate("(function(){var close=document.querySelector(\"#drawer [data-act='close']\"); if(close) close.click(); var cancel=document.querySelector(\"[data-act='mclose']\"); if(cancel) cancel.click(); return true;})()");
     await sleep(80);
@@ -242,14 +255,16 @@ function saveBoxExpr(act) {
     var openCompany = await evaluate("(function(){var btn=[].find.call(document.querySelectorAll('#drawer .dfoot button'), function(b){return (b.textContent||'').trim()==='Open company';}); if(!btn) return null; var r=btn.getBoundingClientRect(); return {left:Math.round(r.left), right:Math.round(r.right), vw:window.innerWidth, inView:r.right<=window.innerWidth+1 && r.left>=0};})()");
     assert.ok(openCompany && openCompany.inView, "deal footer overflowed " + JSON.stringify(openCompany));
     await shot(path.join(OUT, "quote-save-close-deal.png"));
+    var closeHit = await evaluate("(function(){var btn=document.querySelector(\"#drawer [data-act='close']\"); var r=btn.getBoundingClientRect(); var hit=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2); return !!(hit && (hit===btn || btn.contains(hit)));})()");
+    assert.strictEqual(closeHit, true, "Close is hidden under the header");
     var beforeNoEdit = await evaluate("window.__updates.length");
-    await evaluate("document.querySelector(\"[data-act='deal-save-close']\").click()");
+    await mouseClick("[data-act='deal-save-close']");
     assert.ok(await waitFor("!document.getElementById('drawer').classList.contains('open')", 20), "no-edit deal save did not close");
     assert.strictEqual(await evaluate("window.__updates.length"), beforeNoEdit, "no-edit deal save wrote a change " + JSON.stringify(await evaluate("window.__updates.slice(" + beforeNoEdit + ")")));
     await evaluate("document.querySelector(\"[data-open-deal='78']\").click()");
     if (!await waitFor("document.getElementById('drawer').dataset.deal==='78'", 20)) throw new Error("deal without quote missing");
     var beforeBlank = await evaluate("window.__updates.length");
-    await evaluate("document.querySelector(\"[data-act='deal-save-close']\").click()");
+    await mouseClick("[data-act='deal-save-close']");
     assert.ok(await waitFor("!document.getElementById('drawer').classList.contains('open')", 20), "deal without quote did not close");
     var blankWrites = await evaluate("window.__updates.slice(" + beforeBlank + ")");
     assert.strictEqual(blankWrites.length, 0, "deal without quote was written " + JSON.stringify(blankWrites));
@@ -262,8 +277,8 @@ function saveBoxExpr(act) {
     assert.strictEqual(multi.inView, true, "Save not in view with several lines " + JSON.stringify(multi));
     assert.strictEqual(multi.hit, true, "Save covered with several lines " + JSON.stringify(multi));
 
-    await evaluate("(function(){var el=document.querySelector(\"[data-q='po']\"); el.focus(); el.value='PO-STUB-44'; return document.activeElement===el;})()");
-    await evaluate("document.querySelector(\"[data-act='q-save']\").click()");
+    await typeInto("[data-q='po']", "PO-STUB-44");
+    await mouseClick("[data-act='q-save']");
     var saved = await waitFor("window.__updates.some(function(u){return u.op==='update' && u.row && (u.row.customer_po_number==='PO-STUB-44' || (u.row.custom && u.row.custom._quote && u.row.custom._quote.po==='PO-STUB-44'));})", 30);
     assert.ok(saved, "Save did not store the PO still being typed " + JSON.stringify(await evaluate("window.__updates")));
     var closed = await waitFor("!document.getElementById('drawer').classList.contains('open')", 20);
@@ -274,8 +289,8 @@ function saveBoxExpr(act) {
     await evaluate("document.querySelector(\"[data-act='open-quote']\").click()");
     if (!await waitFor("!!document.querySelector(\"[data-act='q-save']\")", 20)) throw new Error("quote missing before failed save");
     await evaluate("window.__failSave = true");
-    await evaluate("(function(){var el=document.querySelector(\"[data-q='po']\"); el.focus(); el.value='PO-FAIL'; return true;})()");
-    await evaluate("document.querySelector(\"[data-act='q-save']\").click()");
+    await typeInto("[data-q='po']", "PO-FAIL");
+    await mouseClick("[data-act='q-save']");
     await sleep(300);
     assert.strictEqual(await evaluate("document.getElementById('drawer').classList.contains('open') && document.getElementById('drawer').dataset.quote==='77'"), true, "failed save closed the quote");
     var errText = await evaluate("(document.getElementById('toasts')||{}).innerText||''");
@@ -284,11 +299,27 @@ function saveBoxExpr(act) {
     await evaluate("document.querySelector(\"[data-act='close']\").click()");
     await evaluate("document.querySelector(\"[data-open-deal='77']\").click()");
     if (!await waitFor("!!document.querySelector(\"[data-act='deal-save-close']\")", 20)) throw new Error("deal missing before deal save");
-    await evaluate("(function(){var el=document.querySelector(\"[data-dl='0:desc']\"); el.focus(); el.value='Stub saved line'; return true;})()");
-    await evaluate("document.querySelector(\"[data-act='deal-save-close']\").click()");
+    await typeInto("[data-dl='0:desc']", "Stub saved line");
+    await mouseClick("[data-act='deal-save-close']");
     var dealSaved = await waitFor("window.__updates.some(function(u){return u.op==='update' && u.row && u.row.custom && u.row.custom._quote && u.row.custom._quote.lines && u.row.custom._quote.lines[0] && u.row.custom._quote.lines[0].desc==='Stub saved line';})", 30);
     assert.ok(dealSaved, "deal Save & Close did not store the line " + JSON.stringify(await evaluate("window.__updates.slice(-4)")));
     assert.ok(await waitFor("!document.getElementById('drawer').classList.contains('open')", 20), "deal stayed open after save");
+    await sleep(250);
+    assert.strictEqual(await evaluate("document.getElementById('drawer').classList.contains('open')"), false, "a finished save reopened the deal");
+    await evaluate("document.querySelector(\"[data-open-deal='77']\").click()");
+    if (!await waitFor("!!document.querySelector(\"[data-k='customer_po_number']\")", 20)) throw new Error("deal missing before clear");
+    await sleep(350);
+    await typeInto("[data-k='customer_po_number']", "PO-CLEAR");
+    await mouseClick("[data-act='deal-save-close']");
+    if (!await waitFor("!document.getElementById('drawer').classList.contains('open')", 30)) throw new Error("deal did not close after setting PO");
+    await evaluate("document.querySelector(\"[data-open-deal='77']\").click()");
+    if (!await waitFor("!!document.querySelector(\"[data-k='customer_po_number']\")", 20)) throw new Error("deal missing before clear");
+    await sleep(350);
+    await typeInto("[data-k='customer_po_number']", "");
+    await mouseClick("[data-act='deal-save-close']");
+    var cleared = await waitFor("window.__updates.some(function(u){return u.op==='update' && u.row && u.row.customer_po_number==='';})", 30);
+    assert.ok(cleared, "clearing Customer PO did not save " + JSON.stringify(await evaluate("window.__updates.slice(-3)")));
+    assert.ok(await waitFor("!document.getElementById('drawer').classList.contains('open')", 20), "deal stayed open after clearing a field");
     await evaluate("document.querySelector(\"[data-open-deal='77']\").click()");
     if (!await waitFor("!!document.querySelector(\"[data-act='q-save'], [data-act='open-quote']\")", 20)) throw new Error("deal missing for screenshot");
     await evaluate("document.querySelector(\"[data-act='open-quote']\").click()");
