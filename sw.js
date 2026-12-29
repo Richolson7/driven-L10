@@ -1,9 +1,10 @@
 /* App shell only. HTML, scripts, icons, and the two manifests.
    Supabase, JSON, and anything outside this list are never stored. */
-var CACHE = "driven-shell-v4";
+var CACHE = "driven-shell-v5";
 var PRECACHE = [
   "./index.html",
   "./crm.html",
+  "./print-scorecard.html",
   "./manifest.json",
   "./crm-manifest.json",
   "./icons/icon-l10-180.png",
@@ -21,7 +22,7 @@ function isShell(url) {
   if (/\/js\/[A-Za-z0-9._-]+\.js$/.test(path)) return true;
   if (/\/css\/[A-Za-z0-9._-]+\.css$/.test(path)) return true;
   if (/\/icons\/icon-(l10|crm)-(180|192|512)\.png$/.test(path)) return true;
-  if (/\/(index\.html|crm\.html|huddle\.html|vendors\.html|weekly\.html|calculator\.html|manifest\.json|crm-manifest\.json|sw\.js)$/.test(path)) return true;
+  if (/\/(index\.html|crm\.html|huddle\.html|vendors\.html|weekly\.html|print-scorecard\.html|calculator\.html|manifest\.json|crm-manifest\.json|sw\.js)$/.test(path)) return true;
   if (path.endsWith("/")) return true;
   return false;
 }

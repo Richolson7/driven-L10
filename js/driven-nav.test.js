@@ -12,7 +12,8 @@ assert.deepStrictEqual(labels, [
   "Morning Huddle",
   "CRM",
   "Vendor Portal",
-  "Ops"
+  "Ops",
+  "Print"
 ]);
 
 ["index.html", "crm.html", "huddle.html", "vendors.html", "weekly.html"].forEach(function (file) {
@@ -24,7 +25,14 @@ assert.deepStrictEqual(labels, [
 
 var hub = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 assert.ok(hub.indexOf('href="vendors.html"') < 0 || hub.indexOf("driven-nav") >= 0);
-assert.strictEqual((hub.match(/vendors\.html/g) || []).length, 0);
+assert.ok(hub.indexOf('href="vendors.html"') >= 0);
+assert.ok(hub.indexOf("Vendor Portal") >= 0);
+assert.ok(hub.indexOf('href="print-scorecard.html"') >= 0);
+var printPage = fs.readFileSync(path.join(__dirname, "..", "print-scorecard.html"), "utf8");
+assert.ok(printPage.indexOf("print-color-adjust:exact") >= 0);
+assert.ok(printPage.indexOf("size:landscape") >= 0);
+assert.ok(printPage.indexOf("print-btn") >= 0);
+assert.ok(fs.readFileSync(path.join(__dirname, "l10-print-scorecard.js"), "utf8").indexOf(">Print</button>") >= 0);
 assert.ok(hub.indexOf("Customer Service") >= 0); // participant role remains
 assert.ok(hub.indexOf('data-panel="service"') < 0);
 

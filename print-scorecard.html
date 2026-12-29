@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Print scorecard — Driven Solutions</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/driven-shell.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+body{margin:0;background:#fff;color:#1a1a1a;font-family:Barlow,sans-serif}
+.print-wrap{padding:16px 18px 28px}
+.print-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 12px}
+.print-head h1{margin:0;font-size:28px;color:#1a1a1a}
+.print-head p{margin:4px 0 0;font-size:16px}
+.print-btn{min-height:52px;padding:0 28px;border:0;border-radius:8px;background:#1f8a12;color:#fff;font:700 20px Barlow Condensed,sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.print-graphs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.print-card{border:2px solid #ccc;border-radius:6px;padding:6px;background:#fff;break-inside:avoid}
+.print-card.g{border-color:#1f8a12;background:#eef8ea}
+.print-card.a{border-color:#b86e00;background:#fff6e8}
+.print-card.r{border-color:#c93a2c;background:#fdecea}
+.print-card-title{font:700 11px Barlow Condensed,sans-serif;letter-spacing:.04em;text-transform:uppercase;margin:0 0 4px}
+.print-card canvas{width:100%;height:78px}
+.print-table{width:100%;border-collapse:collapse;font-size:12px}
+.print-table th,.print-table td{border:1px solid #ccc;padding:4px 6px;text-align:left}
+.print-table tr.g td:last-child{color:#1f8a12;font-weight:700}
+.print-table tr.a td:last-child{color:#b86e00;font-weight:700}
+.print-table tr.r td:last-child{color:#c93a2c;font-weight:700}
+#printGate{min-height:100vh;display:grid;place-items:center;background:#070708;color:#F4F4F2}
+#printShell[hidden],#printGate[hidden]{display:none!important}
+@media print {
+  @page{size:landscape;margin:8mm}
+  html,body,.print-wrap,.print-card,.print-table,.print-card.g,.print-card.a,.print-card.r{
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+  }
+  .driven-top,.print-btn,#printGate{display:none!important}
+  .print-wrap{padding:0}
+  .print-graphs{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+</style>
+</head>
+<body>
+<div id="printGate">
+  <form id="gateForm" style="width:min(420px,92vw);background:#141416;border:1px solid #3A3A40;border-radius:12px;padding:24px">
+    <h1>Print scorecard</h1>
+    <p>Sign in with your work email and password.</p>
+    <label for="gateEmail">Email</label>
+    <input id="gateEmail" type="email" required style="width:100%;margin:6px 0 12px;padding:10px">
+    <label for="gatePassword">Password</label>
+    <input id="gatePassword" type="password" required style="width:100%;margin:6px 0 12px;padding:10px">
+    <button type="submit" class="print-btn" style="width:100%">Sign in</button>
+    <p id="gateMsg" role="status"></p>
+  </form>
+</div>
+<div id="printShell" hidden>
+  <div class="driven-top">
+    <div class="driven-brand"><strong>Driven Solutions</strong></div>
+    <nav class="driven-nav" id="driven-nav" aria-label="Driven">
+      <a href="index.html#tasks" data-nav="tasks">Task Tracker</a>
+      <a href="index.html#meeting" data-nav="meeting">Level 10</a>
+      <a href="index.html#marketing" data-nav="marketing">Marketing</a>
+      <a href="index.html#sales" data-nav="sales">Sales</a>
+      <a href="huddle.html" data-nav="huddle">Morning Huddle</a>
+      <a href="crm.html" data-nav="crm">CRM</a>
+      <a href="vendors.html" data-nav="vendors">Vendor Portal</a>
+      <a href="index.html#ops" data-nav="ops">Ops</a>
+      <a href="print-scorecard.html" data-nav="print" aria-current="page">Print</a>
+    </nav>
+  </div>
+  <div class="print-wrap" id="print-root">Loading the current week…</div>
+</div>
+<script src="js/crm-db.js"></script>
+<script src="js/crm-auth.js"></script>
+<script src="js/staff-gate.js"></script>
+<script src="js/l10-charts.js"></script>
+<script src="js/l10-print-scorecard.js"></script>
+<script src="js/driven-nav.js"></script>
+<script>
+(function () {
+  var db = window.CRMDB && CRMDB.db;
+  var email = "";
+  async function enter(session) {
+    email = String((session && session.user && session.user.email) || "").trim();
+    if (!email) return;
+    var pattern = StaffGate.escapeLike(email);
+    var res = await db.from("crm_team").select("id,name,email,active").ilike("email", pattern).eq("active", true).limit(2);
+    var person = StaffGate.match(email, res.error ? [] : res.data);
+    if (!person) {
+      document.getElementById("gateMsg").textContent = email + " is not an active Driven team address.";
+      return;
+    }
+    document.getElementById("printGate").hidden = true;
+    document.getElementById("printShell").hidden = false;
+    var data = await L10PrintScorecard.load(db);
+    L10PrintScorecard.render(data, email);
+  }
+  document.getElementById("gateForm").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var res = await db.auth.signInWithPassword({
+      email: document.getElementById("gateEmail").value.trim(),
+      password: document.getElementById("gatePassword").value
+    });
+    if (res.error) document.getElementById("gateMsg").textContent = res.error.message;
+  });
+  if (window.CRMAuth) {
+    CRMAuth.bind({
+      place: "print scorecard",
+      onSession: function (session) { enter(session); },
+      onSignedOut: function () {
+        document.getElementById("printShell").hidden = true;
+        document.getElementById("printGate").hidden = false;
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -8,7 +8,8 @@
     { id: "huddle", label: "Morning Huddle", href: "huddle.html" },
     { id: "crm", label: "CRM", href: "crm.html" },
     { id: "vendors", label: "Vendor Portal", href: "vendors.html" },
-    { id: "ops", label: "Ops", href: "index.html#ops", panel: "ops" }
+    { id: "ops", label: "Ops", href: "index.html#ops", panel: "ops" },
+    { id: "print", label: "Print", href: "print-scorecard.html" }
   ];
 
   function pageName() {
@@ -21,20 +22,24 @@
     if (page === "crm.html") return "crm";
     if (page === "vendors.html") return "vendors";
     if (page === "huddle.html") return "huddle";
+    if (page === "print-scorecard.html") return "print";
     var hash = (location.hash || "").replace(/^#/, "");
     if (hash === "meeting" || hash === "marketing" || hash === "sales" || hash === "ops" || hash === "tasks") return hash;
     if (root.currentPanel) return root.currentPanel === "l10" ? "sales" : root.currentPanel;
     return "tasks";
   }
 
-  function render() {
-    var mounts = document.querySelectorAll(".driven-nav");
-    if (!mounts.length) return;
-    var current = currentId();
-    var html = ITEMS.map(function (item) {
+  function linkHtml(current) {
+    return ITEMS.map(function (item) {
       var currentAttr = item.id === current ? ' aria-current="page"' : "";
       return '<a href="' + item.href + '" data-nav="' + item.id + '"' + currentAttr + ">" + item.label + "</a>";
     }).join("");
+  }
+
+  function render() {
+    var mounts = document.querySelectorAll(".driven-nav");
+    if (!mounts.length) return;
+    var html = linkHtml(currentId());
     mounts.forEach(function (mount) { mount.innerHTML = html; });
   }
 
@@ -57,7 +62,7 @@
     root.addEventListener("hashchange", render);
   }
 
-  root.DrivenNav = { items: ITEMS, render: render, currentId: currentId };
+  root.DrivenNav = { items: ITEMS, render: render, currentId: currentId, linkHtml: linkHtml };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })(typeof window !== "undefined" ? window : this);
