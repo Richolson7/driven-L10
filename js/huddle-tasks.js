@@ -189,7 +189,7 @@
     var ownerName = options && options.owner ? String(options.owner) : "";
     var html = "<section class='tasks' id='taskAccountability' aria-label='What we need to do'>";
     html += "<h2>What we need to do</h2>";
-    html += "<p class='fine'>Call these out before the close. Next 7 days is after today, through seven days out. A shared task counts for every person named.</p>";
+    html += "<p class='fine'>Each person shows open, overdue, and done. Only overdue tasks are listed. Show all stays closed. A shared task counts for every person named.</p>";
     if (note) html += "<p class='fine'>" + esc(note) + "</p>";
     if (interactive) {
       html += "<p class='fine'>Check a task to mark it done. A new task is added for the person who is signed in.</p>";
@@ -202,33 +202,26 @@
     html += "<div class='task-grid'>";
     summary.forEach(function (person) {
       var counts = person.counts;
-      html += "<article class='task-card'><h3>" + esc(person.name) + "</h3><div class='task-counts'>";
-      html += countCell("Open", counts.open, "");
-      html += countCell("Overdue", counts.overdue, counts.overdue ? "bad" : "");
-      html += countCell("Due today", counts.dueToday, counts.dueToday ? "today" : "");
-      html += countCell("Next 7 days", counts.comingDue, "");
-      html += countCell("Done", counts.done, "");
-      html += "</div>";
-      if (!person.callouts.length) {
-        html += "<p class='fine'>Nothing overdue or due today.</p>";
-      } else {
-        html += "<ul class='task-list'>";
-        person.callouts.forEach(function (item) {
+      var overdueClass = counts.overdue > 0 ? " bad" : "";
+      html += "<article class='task-card'><h3>" + esc(person.name) + "</h3>";
+      html += "<p class='task-summary'>" + counts.open + " open · <span class='overdue-count" + overdueClass + "'>" + counts.overdue + " overdue</span> · " + counts.done + " done</p>";
+      var overdue = (person.callouts || []).filter(function (item) { return item.kind === "overdue"; });
+      if (overdue.length) {
+        html += "<ul class='task-list overdue-list'>";
+        overdue.forEach(function (item) {
           html += listItem(calloutInner(item), item.id, interactive);
         });
         html += "</ul>";
       }
-      if (interactive) {
-        var rest = otherOpen(person);
-        if (rest.length) {
-          html += "<p class='fine'>Other open</p><ul class='task-list'>";
-          rest.forEach(function (item) {
-            var body = esc(item.text || "(no text)");
-            if (item.due) body += " <span class='when'>" + esc(prettyDue(item.due)) + "</span>";
-            html += listItem(body, item.id, true);
-          });
-          html += "</ul>";
-        }
+      var rest = (person.open || []).filter(function (item) { return item.kind !== "overdue"; });
+      if (rest.length) {
+        html += "<details class='task-all'><summary>Show all</summary><ul class='task-list'>";
+        rest.forEach(function (item) {
+          var body = esc(item.text || "(no text)");
+          if (item.due) body += " <span class='when'>" + esc(prettyDue(item.due)) + "</span>";
+          html += listItem(body, item.id, interactive);
+        });
+        html += "</ul></details>";
       }
       html += "</article>";
     });
