@@ -121,7 +121,12 @@ main{padding:18px}
 .stat.won b{color:var(--accent)}
 
 /* board */
+.board-scroll-top{overflow-x:auto;overflow-y:hidden;height:14px;margin:0 0 6px}
+.board-scroll-top[hidden]{display:none}
+.board-scroll-spacer{height:1px}
 .boardwrap{overflow-x:auto;padding-bottom:10px}
+.vendor-po-keep{margin:0 0 12px}
+.vendor-po-keep summary{cursor:pointer;font-weight:700}
 .zones{display:grid;grid-template-columns:repeat(8,minmax(230px,1fr));gap:10px;min-width:0}
 .zone{grid-row:1;font-family:"Barlow Condensed",sans-serif;font-size:15px;font-weight:600;padding:4px 2px 6px;border-bottom:3px solid;display:flex;justify-content:space-between;align-items:end}
 .zone small{font-family:Barlow,sans-serif;font-weight:500;color:var(--muted);font-size:12px}
@@ -480,6 +485,7 @@ details.seq[open] summary{background:var(--raise)}
   html{scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   main,.toasts{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
   #teamMessages{margin-left:12px;margin-right:12px}
+  .board-scroll-top{display:none}
   .boardwrap{overflow-x:visible}
   .zones{display:flex;flex-direction:column;min-width:0}
   .zone{display:none}

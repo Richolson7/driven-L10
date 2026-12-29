@@ -77,13 +77,14 @@
       h += "<p class='log'>Checking this sets the order to Payable for every rep on it. Clearing it sends those lines back to Earned unless that commission was already marked Paid.</p>";
     }
     h += "</fieldset>";
-    h += "<fieldset><legend>Vendor POs</legend>";
-    if (!pos.length) h += "<p class='log'>No vendor PO linked yet.</p>";
-    else h += "<ul class='mini'>" + pos.map(function (p) {
-      return "<li><b>" + esc(p.po_number || "PO") + "</b> · " + esc(p.vendor_name || "") + " · " + esc(p.status || "") + (p.po_date ? " · " + esc(String(p.po_date).slice(0, 10)) : "") + "</li>";
-    }).join("") + "</ul>";
-    if (full()) h += "<p class='log'>PO cost is on the Vendors purchase-order tab. This list is the PO number only.</p>";
-    h += "</fieldset>";
+    if (pos.length || (deal.vendor_po_number && String(deal.vendor_po_number).trim())) {
+      h += "<details class='vendor-po-keep'><summary>Saved vendor PO</summary>";
+      if (deal.vendor_po_number) h += "<p class='log'>Vendor PO # " + esc(deal.vendor_po_number) + "</p>";
+      if (pos.length) h += "<ul class='mini'>" + pos.map(function (p) {
+        return "<li><b>" + esc(p.po_number || "PO") + "</b> · " + esc(p.vendor_name || "") + " · " + esc(p.status || "") + (p.po_date ? " · " + esc(String(p.po_date).slice(0, 10)) : "") + "</li>";
+      }).join("") + "</ul>";
+      h += "<p class='log'>These vendor PO records stay on the deal. The invoice boxes below are the working fields.</p></details>";
+    }
     return h;
   }
 
