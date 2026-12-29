@@ -18,6 +18,7 @@
     touches: "Touches",
     calls: "Calls",
     emails: "Emails",
+    line_walks: "Line walks",
     quotes_sent: "Quotes sent",
     sales_landed: "Sales landed",
     wins: "Wins"
@@ -50,6 +51,7 @@
     return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
   }
   function showPair(metric, cell) {
+    cell = cell || { actual: 0, goal: null, tone: "" };
     var actual = metric === "sales_landed" ? money(cell.actual) : String(cell.actual);
     var goal = cell.goal == null ? "—" : (metric === "sales_landed" ? money(cell.goal) : String(cell.goal));
     var cls = cell.tone ? " " + cell.tone : "";
@@ -210,15 +212,17 @@
     if (signOutBtn) signOutBtn.hidden = false;
   }
 
-  var DISPLAY_METRICS = ["calls", "emails", "touches", "quotes_sent", "sales_landed", "wins"];
+  var DISPLAY_METRICS = ["calls", "emails", "touches", "line_walks", "quotes_sent", "sales_landed", "wins"];
   function sameName(a, b) {
     return String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
   }
   function salesRowHtml(row) {
     var cells = "";
     DISPLAY_METRICS.forEach(function (metric) {
-      cells += showPair(metric, row.cells[metric].yesterday);
-      cells += showPair(metric, row.cells[metric].week);
+      var pair = row.cells && row.cells[metric];
+      var blank = { actual: 0, goal: null, tone: "" };
+      cells += showPair(metric, pair && pair.yesterday ? pair.yesterday : blank);
+      cells += showPair(metric, pair && pair.week ? pair.week : blank);
     });
     var cls = sameName(row.name, "Team") ? " class='team'" : "";
     return "<tr" + cls + "><th>" + esc(row.name) + "</th>" + cells + "</tr>";
@@ -241,6 +245,7 @@
     sales += "<button type='button' data-kind='call'>Log calls</button>";
     sales += "<button type='button' data-kind='email'>Log emails</button>";
     sales += "<button type='button' data-kind='touch'>Log touches</button>";
+    sales += "<button type='button' data-kind='line_walk'>Log line walks</button>";
     sales += "<button type='button' data-kind='quote'>Log quotes</button></div>";
     sales += "<p class='fine'>" + esc(notes.join(" ")) + "</p>";
     sales += "<details><summary>Edit goals</summary><form id='goalForm'>";
@@ -345,7 +350,7 @@
   }
 
   async function logKind(kind) {
-    var label = kind === "call" ? "Call" : kind === "email" ? "Email" : kind === "quote" ? "Quote" : "Touch";
+    var label = kind === "call" ? "Call" : kind === "email" ? "Email" : kind === "quote" ? "Quote" : kind === "line_walk" ? "Line walk" : "Touch";
     setStatus("Saving " + label.toLowerCase() + "…");
     var res = await CRMDB.db.from("crm_activity").insert({
       kind: kind,

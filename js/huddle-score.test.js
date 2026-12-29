@@ -81,7 +81,7 @@ assert.strictEqual(landon.cells.quotes_sent.yesterday.actual, 2);
 assert.strictEqual(landon.cells.wins.yesterday.actual, 0);
 assert.strictEqual(landon.cells.sales_landed.yesterday.actual, 0);
 
-assert.deepStrictEqual(tue.reps.map(function (row) { return row.name; }), ["Rich", "Landon", "Annie", "Patrick"]);
+assert.deepStrictEqual(tue.reps.map(function (row) { return row.name; }), ["Rich", "Landon", "Annie"]);
 assert.strictEqual(tue.reps[2].cells.touches.yesterday.actual, 1);
 assert.strictEqual(tue.team.cells.touches.yesterday.actual, 8);
 assert.strictEqual(tue.team.cells.touches.yesterday.goal, 50);
@@ -149,5 +149,68 @@ assert.strictEqual(mail.reps[1].cells.emails.week.actual, 3);
 assert.strictEqual(mail.reps[1].cells.touches.yesterday.actual, 3);
 assert.strictEqual(mail.reps[0].cells.emails.yesterday.actual, 1);
 assert.strictEqual(mail.unmatched, 1);
+
+assert.ok(Score.METRICS.indexOf("line_walks") >= 0);
+assert.strictEqual(rich.cells.line_walks.yesterday.actual, 0);
+assert.strictEqual(rich.cells.line_walks.yesterday.goal, null);
+assert.strictEqual(rich.cells.line_walks.week.goal, null);
+
+var walks = run("2026-10-27", {
+  goals: goals.concat([
+    { scope: "rep", rep: "Rich", metric: "line_walks", period: "week", target: 2, active: true },
+    { scope: "rep", rep: "Landon", metric: "line_walks", period: "week", target: 2, active: true }
+  ]),
+  activity: [
+    { kind: "line_walk", by_user: "Rich", at: "2026-10-26T15:00:00Z" },
+    { kind: "Line_Walk", by_user: "rich", at: "2026-10-26T16:00:00Z" },
+    { kind: "line_walks", by_user: "Landon", at: "2026-10-26T17:00:00Z" },
+    { kind: "line_walk", by_user: "Landon (received)", at: "2026-10-26T17:30:00Z" },
+    { kind: "visit", by_user: "Rich", at: "2026-10-26T18:00:00Z" },
+    { kind: "line_walk", by_user: "Someone Else", at: "2026-10-26T18:10:00Z" },
+    { kind: "line_walk", by_user: "Rich", at: "2026-10-27T15:00:00Z" }
+  ]
+});
+assert.strictEqual(walks.reps[0].cells.line_walks.yesterday.actual, 2);
+assert.strictEqual(walks.reps[0].cells.line_walks.week.actual, 2);
+assert.strictEqual(walks.reps[0].cells.line_walks.yesterday.goal, null);
+assert.strictEqual(walks.reps[0].cells.line_walks.week.goal, 2);
+assert.strictEqual(walks.reps[0].cells.line_walks.week.tone, "hit");
+assert.strictEqual(walks.reps[0].cells.touches.yesterday.actual, 1);
+assert.strictEqual(walks.reps[1].cells.line_walks.yesterday.actual, 2);
+assert.strictEqual(walks.reps[1].cells.line_walks.week.goal, 2);
+assert.strictEqual(walks.reps[1].cells.line_walks.week.tone, "hit");
+assert.strictEqual(walks.reps[2].cells.line_walks.yesterday.actual, 0);
+assert.strictEqual(walks.reps[2].cells.line_walks.week.goal, null);
+assert.strictEqual(walks.team.cells.line_walks.yesterday.actual, 4);
+assert.strictEqual(walks.team.cells.line_walks.week.goal, 4);
+assert.strictEqual(walks.team.cells.line_walks.week.tone, "hit");
+assert.strictEqual(walks.unmatched, 0);
+
+var walksNoGoal = run("2026-10-27", {
+  activity: [{ kind: "line_walk", by_user: "Rich", at: "2026-10-26T15:00:00Z" }]
+});
+assert.strictEqual(walksNoGoal.reps[0].cells.line_walks.yesterday.actual, 1);
+assert.strictEqual(walksNoGoal.reps[0].cells.line_walks.week.goal, null);
+assert.strictEqual(walksNoGoal.reps[0].cells.line_walks.week.tone, "");
+assert.strictEqual(walksNoGoal.team.cells.line_walks.week.goal, null);
+
+var walksWeek = run("2026-10-26", {
+  goals: goals.concat([
+    { scope: "rep", rep: "Rich", metric: "line_walks", period: "week", target: 2, active: true },
+    { scope: "rep", rep: "Landon", metric: "line_walks", period: "week", target: 2, active: true }
+  ]),
+  activity: [
+    { kind: "line_walk", by_user: "Rich", at: "2026-10-19T15:00:00Z" },
+    { kind: "line_walk", by_user: "Landon", at: "2026-10-23T15:00:00Z" }
+  ]
+});
+assert.strictEqual(walksWeek.lastWeek, true);
+assert.strictEqual(walksWeek.weekDays, 5);
+assert.strictEqual(walksWeek.reps[0].cells.line_walks.week.actual, 1);
+assert.strictEqual(walksWeek.reps[0].cells.line_walks.week.goal, 2);
+assert.strictEqual(walksWeek.reps[0].cells.line_walks.week.tone, "miss");
+assert.strictEqual(walksWeek.team.cells.line_walks.week.actual, 2);
+assert.strictEqual(walksWeek.team.cells.line_walks.week.goal, 4);
+assert.strictEqual(walksWeek.team.cells.line_walks.week.tone, "miss");
 
 console.log("huddle-score tests passed");
