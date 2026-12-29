@@ -96,7 +96,7 @@
     if (TOUCH_KINDS[kind]) bucket.touches += 1;
   }
   function inWindow(day, start, end) { return !!day && day >= start && day <= end; }
-  var SALES_ROSTER = ["Rich", "Landon", "Annie", "Patrick"];
+  var SALES_ROSTER = ["Rich", "Landon", "Annie"];
   function repNames(goals) {
     var names = SALES_ROSTER.slice();
     var extras = [];

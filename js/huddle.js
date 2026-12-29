@@ -1,7 +1,6 @@
 /* Morning huddle screen. Numbers come from HuddleScore.
    After a team sign-in, a touch can be logged, goals can be saved,
    and open tasks can be checked off or added.
-   Patrick's week loads and calls are read live and shown under his row.
    This file sends no email or text. */
 (function () {
   "use strict";
@@ -234,9 +233,7 @@
     sales += "<p class='range'>Yesterday " + esc(pretty(result.yesterday)) + " · " + esc(weekLabel) + " " + esc(pretty(result.weekStart)) + " – " + esc(pretty(result.weekEnd)) + " (" + result.weekDays + " weekday" + (result.weekDays === 1 ? "" : "s") + ")</p>";
     sales += "<div class='scroll'><table><thead><tr><th>Rep</th>" + head + "</tr></thead><tbody>";
     sales += result.reps.map(function (row) {
-      var line = salesRowHtml(row);
-      if (sameName(row.name, "Patrick")) line += Card.patrickSectionHtml(patrick, columns);
-      return line;
+      return salesRowHtml(row);
     }).join("");
     sales += salesRowHtml(result.team);
     sales += "</tbody></table></div>";
@@ -456,9 +453,6 @@
     else notes.push("Outreach tally dials are added to calls, and its emails are added to emails and touches.");
     var truckChecks = results[6].error ? [] : ((results[6].data && results[6].data.truck_checks) || []);
     var shipments = results[7].error ? [] : (results[7].data || []);
-    if (results[6].error) notes.push("The truck log did not load, so Patrick's loads may be missing. " + CRMDB.explain(results[6].error));
-    if (results[7].error) notes.push("Shipments did not load, so those loads are not in Patrick's week. " + CRMDB.explain(results[7].error));
-    else if (shipments.length >= 2000) notes.push("The shipment list hit 2,000 rows, so some of Patrick's loads may be missing.");
     var wonKeys = stages.filter(function (s) {
       var cut = stages.find(function (x) { return x.key === "customer_po"; });
       return cut && s.position >= cut.position;
