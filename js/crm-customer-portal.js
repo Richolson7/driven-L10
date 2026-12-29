@@ -295,13 +295,9 @@
     btn.setAttribute("data-cat", "cs");
     btn.textContent = "Customer Portal";
     btn.hidden = true;
-    var calc = nav.querySelector(".tab[data-view='calculator']");
-    if (calc && calc.parentNode === nav) nav.insertBefore(btn, calc.nextSibling);
-    else {
-      var commissions = document.getElementById("commissionsTab");
-      if (commissions && commissions.parentNode === nav) nav.insertBefore(btn, commissions);
-      else nav.appendChild(btn);
-    }
+    var reorder = nav.querySelector(".tab[data-view='reorder']");
+    if (reorder && reorder.parentNode) reorder.parentNode.insertBefore(btn, reorder.nextSibling);
+    else nav.appendChild(btn);
   }
   function syncNav() {
     ensureTab();
