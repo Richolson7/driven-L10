@@ -540,14 +540,16 @@ const KPIS = {
   ]
 };
 
+// Weekly Level 10 agenda (Monday), matching the Path tab and Brain section 21.
 const AGENDA = [
-  {key:'segue', label:'Segue', min:5},
-  {key:'headlines', label:'Headlines', min:5},
-  {key:'scorecard', label:'Scorecard', min:10},
-  {key:'rocks', label:'Rocks', min:5},
-  {key:'todos', label:'To-Dos', min:5},
-  {key:'ids', label:'IDS', min:55},
-  {key:'conclude', label:'Conclude', min:5},
+  {key:'red', label:'Red items', min:5},
+  {key:'wins', label:'Wins & Gung Ho', min:5},
+  {key:'scorecard', label:'Scorecard review', min:10},
+  {key:'rocks', label:'Rock check', min:5},
+  {key:'feedback', label:'Customer feedback', min:5},
+  {key:'handoff', label:'Handoff check', min:5},
+  {key:'tools', label:'Tool check', min:5},
+  {key:'ids', label:'IDS', min:50},
 ];
 const DEFAULT_PARTICIPANTS = ['President','Ops Manager','Sales Lead','Customer Service','Admin','Warehouse Lead 1','Warehouse Lead 2'];
 const SEED_TASKS = [];
@@ -1714,6 +1716,7 @@ function removeParticipant(name){
   saveAllData();
   renderStepMain();
 }
+function saveAgendaNote(key, val){ notes[key] = val; debouncedSave(); }
 function saveHeadlines(){ notes.headlines = document.getElementById('note-headlines').value; debouncedSave(); }
 function saveCascade(skipRead){ if(!skipRead) notes.cascade = document.getElementById('note-cascade').value; debouncedSave(); }
 function saveRating(){ notes.rating = document.getElementById('note-rating').value; debouncedSave(); }
@@ -1722,10 +1725,18 @@ function renderStepMain(){
   const step = AGENDA[stepIdx];
   const main = document.getElementById('meeting-main');
 
-  if (step.key === 'segue'){
+  if (step.key === 'red'){
     main.innerHTML = `
-      <div class="step-title">SEGUE — 5 min</div>
-      <div class="step-sub">One good thing — personal or professional. 30 sec each.</div>
+      <div class="step-title">RED ITEMS</div>
+      <div class="step-sub">Josh is the tool and handoff enforcer. Every Monday before the L10 he reviews the tool health report and the handoff tracker. He opens the L10 by calling out every red item by name, and he gets a fix-with-a-date or a drop decision from its owner before the meeting ends. Amber fixes the broken tools and systems Josh flags, by the date agreed. Anything red two meetings in a row goes to Rich.</div>
+      <textarea class="note-area" id="note-red" placeholder="Red items called out, and the fix-with-a-date or drop decision..." onchange="saveAgendaNote('red', this.value)">${notes.red||''}</textarea>
+      <button class="mic-btn" style="margin-top:8px" onclick="startVoiceInto('note-red', this)">🎤 Dictate</button>`;
+  }
+
+  else if (step.key === 'wins' || step.key === 'segue'){
+    main.innerHTML = `
+      <div class="step-title">WINS AND GUNG HO SHOUT-OUTS</div>
+      <div class="step-sub">Wins from the week, and Gung Ho shout-outs for the team.</div>
       <div class="segue-grid" id="segue-grid"></div>
       <div class="add-participant">
         <input class="tinp" id="new-participant" placeholder="Add participant..." style="flex:1">
@@ -1735,7 +1746,7 @@ function renderStepMain(){
       <div class="segue-card">
         <h4>${p}<button onclick="removeParticipant('${p}')">✕</button></h4>
         <div style="display:flex;gap:6px;align-items:flex-start">
-          <textarea id="segue-ta-${i}" placeholder="One good thing..." onchange="saveSegue('${p}', this.value)">${notes.segueByPerson[p]||''}</textarea>
+          <textarea id="segue-ta-${i}" placeholder="Win or shout-out..." onchange="saveSegue('${p}', this.value)">${notes.segueByPerson[p]||''}</textarea>
           <button class="mic-btn" onclick="startVoiceIntoSegue('segue-ta-${i}', '${p}', this)">🎤</button>
         </div>
       </div>`).join('');
@@ -1746,8 +1757,8 @@ function renderStepMain(){
     const reds = allKpis.filter(k => getW(k.key,'w4') && getStatus(getW(k.key,'w4'),k)==='r');
     const ambers = allKpis.filter(k => getW(k.key,'w4') && getStatus(getW(k.key,'w4'),k)==='a');
     main.innerHTML = `
-      <div class="step-title">SCORECARD — 10 min</div>
-      <div class="step-sub">Full detail and the four-week graphs live on the Scorecard tab. The purple dashed line is the target. Quick status here:</div>
+      <div class="step-title">SCORECARD REVIEW</div>
+      <div class="step-sub">Huddle numbers, plus quote speed, plus reviews and referrals (target: 10 reviews or referrals a quarter). Full detail and the four-week graphs live on the Scorecard tab. The purple dashed line is the target. Quick status here:</div>
       <div style="display:flex;gap:16px;font-family:'Barlow Condensed',sans-serif;font-weight:700;margin-bottom:16px">
         <span style="color:#5CB800">${allKpis.length-reds.length-ambers.length} On Target</span>
         <span style="color:var(--amb)">${ambers.length} Watch</span>
@@ -1760,8 +1771,8 @@ function renderStepMain(){
 
   else if (step.key === 'rocks'){
     main.innerHTML = `
-      <div class="step-title">ROCK REVIEW — 5 min</div>
-      <div class="step-sub">The 3–7 priorities for this quarter. On track or off track — no in-between.</div>
+      <div class="step-title">ROCK CHECK</div>
+      <div class="step-sub">Mark each rock on track or off track. The 3–7 priorities for this quarter — no in-between.</div>
       <div class="add-row">
         <input class="tinp" id="new-rock-text" placeholder="Rock / goal...">
         <button class="mic-btn" onclick="startVoiceInto('new-rock-text', this)">🎤</button>
@@ -1785,10 +1796,10 @@ function renderStepMain(){
     renderSprints();
   }
 
-  else if (step.key === 'headlines'){
+  else if (step.key === 'feedback' || step.key === 'headlines'){
     main.innerHTML = `
-      <div class="step-title">CUSTOMER / EMPLOYEE HEADLINES — 5 min</div>
-      <div class="step-sub">Wins, losses, employee news.</div>
+      <div class="step-title">CUSTOMER FEEDBACK HEADLINES</div>
+      <div class="step-sub">Customer feedback headlines, from Annie.</div>
       <textarea class="note-area" id="note-headlines" onchange="saveHeadlines()">${notes.headlines||''}</textarea>
       <button class="mic-btn" style="margin-top:8px" onclick="startVoiceInto('note-headlines', this)">🎤 Dictate</button>`;
   }
@@ -1819,6 +1830,24 @@ function renderStepMain(){
       <div id="step-todos-list">${todosListInner()}</div>`;
     populateOwnerSelect('todo-task-owner');
     fillOwnerFilters();
+  }
+
+  else if (step.key === 'handoff'){
+    const handoffs = tasks.filter(t => /\[handoff\]/i.test(t.text||'') || /handoff/i.test(t.category||''));
+    main.innerHTML = `
+      <div class="step-title">HANDOFF CHECK</div>
+      <div class="step-sub">Go through each [Handoff] item in the Task Tracker and update its status (Working, Needs attention, or Not yet verified) and last-checked date. Josh calls out every red item by name and gets a fix-with-a-date or a drop decision before the meeting ends.</div>
+      ${handoffs.length ? handoffs.map(t=>`<div class="trow${t.done?' ok':''}"><div class="trow-body"><div class="trow-title">${escapeAttr(t.text)}</div><div class="chip-row"><span class="chip">${escapeAttr(t.owner||'Unassigned')}</span>${t.due?`<span class="chip">due ${escapeAttr(t.due)}</span>`:''}<span class="chip">${t.done?'Done':'Open'}</span></div></div></div>`).join('') : '<div style="color:var(--td);font-size:13px">No [Handoff] items are in the Task Tracker right now.</div>'}
+      <textarea class="note-area" id="note-handoff" style="margin-top:14px" placeholder="Status and last-checked date for each handoff..." onchange="saveAgendaNote('handoff', this.value)">${notes.handoff||''}</textarea>
+      <button class="mic-btn" style="margin-top:8px" onclick="startVoiceInto('note-handoff', this)">🎤 Dictate</button>`;
+  }
+
+  else if (step.key === 'tools'){
+    main.innerHTML = `
+      <div class="step-title">TOOL CHECK</div>
+      <div class="step-sub">Standing check, led by Josh as enforcer. The owner of each tool says yes or no on whether it was used this week. Task Tracker: Josh. Scorecard and huddle board: Annie. Path tab: Rich. Brain: Amber. CRM: Amber. Josh calls out any tool that wasn't used. Amber fixes broken tools and systems Josh flags, by the date agreed. Anything unused two weeks running is fixed or retired by decision. Anything red two meetings in a row goes to Rich.</div>
+      <textarea class="note-area" id="note-tools" placeholder="Yes or no for each tool, and any tool Josh called out..." onchange="saveAgendaNote('tools', this.value)">${notes.tools||''}</textarea>
+      <button class="mic-btn" style="margin-top:8px" onclick="startVoiceInto('note-tools', this)">🎤 Dictate</button>`;
   }
 
   else if (step.key === 'ids'){
@@ -1906,18 +1935,19 @@ function buildAgendaText(snapshot){
   const s = snapshot || { date: new Date().toISOString().split('T')[0], notes, rocks, issues, tasks };
   let out = '';
   out += `DRIVEN SOLUTIONS — L10 MEETING\n${s.date}\n${'='.repeat(40)}\n\n`;
-  out += `1. SEGUE — GOOD NEWS\n`;
+  out += `1. RED ITEMS\nJosh opens the L10 by calling out every red item by name and gets a fix-with-a-date or a drop decision from its owner before the meeting ends.\n${(s.notes.red||'—')}\n\n`;
+  out += `2. WINS AND GUNG HO SHOUT-OUTS\n`;
   const sb = s.notes.segueByPerson || {};
   out += Object.keys(sb).length ? Object.entries(sb).map(([p,v])=>`  ${p}: ${v||'—'}`).join('\n')+'\n\n' : '  (none)\n\n';
-  out += `2. CUSTOMER / EMPLOYEE HEADLINES\n${(s.notes.headlines||'—')}\n\n`;
   const allKpis = [...KPIS.Sales, ...KPIS.Ops];
   const reds = allKpis.filter(k => getW(k.key,'w4') && getStatus(getW(k.key,'w4'),k)==='r').length;
   const ambers = allKpis.filter(k => getW(k.key,'w4') && getStatus(getW(k.key,'w4'),k)==='a').length;
-  out += `3. SCORECARD REVIEW\n${allKpis.length-reds-ambers} On Target, ${ambers} Watch, ${reds} Below Floor\n\n`;
-  out += `4. ROCK REVIEW\n` + (s.rocks.length ? s.rocks.map(r=>`  [${r.onTrack?'ON TRACK':'OFF TRACK'}] ${r.text} (${r.owner||'—'}${r.due?', due '+r.due:''})`).join('\n')+'\n\n' : '  (none)\n\n');
-  out += `5. TO-DO LIST REVIEW\n` + (s.tasks.length ? s.tasks.map(t=>`  [${t.done?'x':' '}] ${t.text} (${t.owner||'—'}${t.due?', due '+t.due:''})`).join('\n')+'\n\n' : '  (none)\n\n');
-  out += `6. IDS — ISSUES\n` + (s.issues.length ? s.issues.map(i=>`  [${i.status.toUpperCase()}] ${i.text} (${i.owner||'—'})`).join('\n')+'\n\n' : '  (none)\n\n');
-  out += `7. CONCLUDE\nCascading message: ${(s.notes.cascade||'—')}\nMeeting rating: ${(s.notes.rating||'—')}/10\n`;
+  out += `3. SCORECARD REVIEW — huddle numbers, plus quote speed, plus reviews and referrals (target: 10 reviews or referrals a quarter)\n${allKpis.length-reds-ambers} On Target, ${ambers} Watch, ${reds} Below Floor\n\n`;
+  out += `4. ROCK CHECK\n` + (s.rocks.length ? s.rocks.map(r=>`  [${r.onTrack?'ON TRACK':'OFF TRACK'}] ${r.text} (${r.owner||'—'}${r.due?', due '+r.due:''})`).join('\n')+'\n\n' : '  (none)\n\n');
+  out += `5. CUSTOMER FEEDBACK HEADLINES (Annie)\n${(s.notes.headlines||'—')}\n\n`;
+  out += `6. HANDOFF CHECK\nGo through each [Handoff] item in the Task Tracker and update its status and last-checked date.\n${(s.notes.handoff||'—')}\n\n`;
+  out += `7. TOOL CHECK — led by Josh as enforcer\nTask Tracker: Josh. Scorecard and huddle board: Annie. Path tab: Rich. Brain: Amber. CRM: Amber.\n${(s.notes.tools||'—')}\n\n`;
+  out += `8. IDS — ISSUES\n` + (s.issues.length ? s.issues.map(i=>`  [${i.status.toUpperCase()}] ${i.text} (${i.owner||'—'})`).join('\n')+'\n\n' : '  (none)\n\n');
   return out;
 }
 function downloadText(filename, text){
