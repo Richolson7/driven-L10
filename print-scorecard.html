@@ -21,7 +21,9 @@ body{margin:0;background:#fff;color:#1a1a1a;font-family:Barlow,sans-serif}
 .print-card.a{border-color:#b86e00;background:#fff6e8}
 .print-card.r{border-color:#c93a2c;background:#fdecea}
 .print-card-title{font:700 11px Barlow Condensed,sans-serif;letter-spacing:.04em;text-transform:uppercase;margin:0 0 4px}
-.print-card canvas{width:100%;height:78px}
+.print-chart{position:relative;height:88px}
+.print-card canvas{width:100%!important;height:88px!important}
+.chart-print-img{display:none;width:100%;height:88px;object-fit:contain}
 .print-table{width:100%;border-collapse:collapse;font-size:12px}
 .print-table th,.print-table td{border:1px solid #ccc;padding:4px 6px;text-align:left}
 .print-table tr.g td:last-child{color:#1f8a12;font-weight:700}
@@ -35,7 +37,9 @@ body{margin:0;background:#fff;color:#1a1a1a;font-family:Barlow,sans-serif}
     -webkit-print-color-adjust:exact;
     print-color-adjust:exact;
   }
-  .driven-top,.print-btn,#printGate{display:none!important}
+  html,body{background:#fff!important;color:#111!important}
+  .driven-top,.print-btn,#printGate,.chart-print-source{display:none!important}
+  .chart-print-img{display:block}
   .print-wrap{padding:0}
   .print-graphs{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
@@ -60,12 +64,11 @@ body{margin:0;background:#fff;color:#1a1a1a;font-family:Barlow,sans-serif}
     <nav class="driven-nav" id="driven-nav" aria-label="Driven">
       <a href="index.html#tasks" data-nav="tasks">Task Tracker</a>
       <a href="index.html#meeting" data-nav="meeting">Level 10</a>
-      <a href="index.html#marketing" data-nav="marketing">Marketing</a>
-      <a href="index.html#sales" data-nav="sales">Sales</a>
       <a href="huddle.html" data-nav="huddle">Morning Huddle</a>
-      <a href="crm.html" data-nav="crm">CRM</a>
+      <a href="crm.html?view=sales-marketing" data-nav="crm">CRM</a>
       <a href="vendors.html" data-nav="vendors">Vendor Portal</a>
       <a href="index.html#ops" data-nav="ops">Ops</a>
+      <a href="index.html#l10" data-nav="scorecard">Scorecard</a>
       <a href="print-scorecard.html" data-nav="print" aria-current="page">Print</a>
     </nav>
   </div>
@@ -75,6 +78,8 @@ body{margin:0;background:#fff;color:#1a1a1a;font-family:Barlow,sans-serif}
 <script src="js/crm-auth.js"></script>
 <script src="js/staff-gate.js"></script>
 <script src="js/l10-charts.js"></script>
+<script src="js/l10-ops-metrics.js"></script>
+<script src="js/l10-print.js"></script>
 <script src="js/l10-print-scorecard.js"></script>
 <script src="js/driven-nav.js"></script>
 <script>
@@ -96,6 +101,17 @@ body{margin:0;background:#fff;color:#1a1a1a;font-family:Barlow,sans-serif}
     var data = await L10PrintScorecard.load(db);
     L10PrintScorecard.render(data, email);
   }
+  function printScorecard() {
+    if (window.L10Print) L10Print.prepare(document.getElementById("print-root"));
+    window.print();
+  }
+  window.addEventListener("beforeprint", function () {
+    if (window.L10Print) L10Print.prepare(document.getElementById("print-root"));
+  });
+  window.addEventListener("afterprint", function () {
+    if (window.L10Print) L10Print.clear(document.getElementById("print-root"));
+  });
+  window.printScorecard = printScorecard;
   document.getElementById("gateForm").addEventListener("submit", async function (event) {
     event.preventDefault();
     var res = await db.auth.signInWithPassword({

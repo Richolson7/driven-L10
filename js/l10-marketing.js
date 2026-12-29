@@ -62,6 +62,14 @@
     { date: "2027-02-28", title: "17 marketing-sourced line walks" },
     { date: "2027-03-31", title: "26 marketing-sourced line walks" }
   ];
+  var BRAND_KIT_URL = "https://drive.google.com/drive/folders/18ksnrNTtQexIK6z5MstAwUMbC9-vzczj";
+  var BRAND_GUIDE_URL = "https://docs.google.com/document/d/1ZWroxm8ZmzPqxnpa_PpKvTLJvLcV41q9fynlWmpwyz0/edit";
+  var CAL_TYPES = ["Blog", "Post", "Reel", "Email"];
+  var CAL_CHANNELS = ["LinkedIn", "Facebook", "Instagram", "website", "Email"];
+  var CAL_OWNERS = ["Amber", "Annie", "Rich", "AI bot"];
+  var CAL_STATUSES = ["Not started", "Drafted", "Approved", "Posted"];
+  var calendarView = "week";
+  var calendarCursor = "";
   var THEMES = [
     ["Jan", "New-year reset"], ["Feb", "Reliability and vendor consolidation"], ["Mar", "Sustainability"],
     ["Apr", "Plant tour month (the free line walk)"], ["May", "Summer scaling"], ["Jun", "Mid-year review"],
@@ -238,6 +246,9 @@
     });
     html += "</tbody></table></div></section>";
 
+    html += renderCalendar(model);
+    html += renderBrandKit();
+
     html += '<section class="mkt-stage" data-stage="google"><div class="kpi-sec-hdr"><div class="kpi-sec-name">6. Google rankings</div></div>';
     var google = model.google || [];
     html += '<p class="sec-sub">' + (model.googleMissing
@@ -299,8 +310,8 @@
     var out = {
       today: new Date().toISOString().slice(0, 10),
       weeks: [], google: [], engines: [], ai: [],
-      activity: [], companies: [], deals: [], tally: [],
-      googleMissing: false, enginesMissing: false, error: ""
+      activity: [], companies: [], deals: [], tally: [], calendar: [],
+      googleMissing: false, enginesMissing: false, calendarMissing: false, error: ""
     };
     if (!db) {
       out.error = "Sign in to load marketing numbers.";
@@ -314,7 +325,8 @@
       db.from("mkt_google_rankings").select("*").order("checked_at", { ascending: true }),
       db.from("mkt_ai_engine_visibility").select("*").order("checked_at", { ascending: true }),
       db.from("mkt_weekly_scorecard").select("week_of, walks_linkedin, walks_website, walks_email, walks_google_ai, walks_fb_ig, walks_marketplace, posts_linkedin_company, posts_linkedin_profile, posts_fb_ig, posts_gbp, posts_video, website_sessions, gbp_views").order("week_of", { ascending: true }),
-      db.rpc("l10_marketing_feed")
+      db.rpc("l10_marketing_feed"),
+      db.from("mkt_content_calendar").select("id, due_date, content_type, title, channel, owner, status, link, notes").order("due_date", { ascending: true })
     ]);
     out.activity = rowsOf(results[0]).rows;
     out.companies = rowsOf(results[1]).rows;
@@ -329,7 +341,151 @@
     out.weeks = weeks.missing && feed ? (feed.weeks || []) : weeks.rows;
     out.googleMissing = google.missing && !(feed && feed.google);
     out.enginesMissing = engines.missing && !(feed && feed.engines);
+    var calendar = rowsOf(results[8]);
+    out.calendar = calendar.rows;
+    out.calendarMissing = calendar.missing;
     return out;
+  }
+
+  function addDays(iso, days) {
+    var date = new Date(String(iso).slice(0, 10) + "T00:00:00Z");
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  }
+  function monthStart(iso) {
+    return String(iso).slice(0, 8) + "01";
+  }
+  function monthEnd(iso) {
+    var date = new Date(monthStart(iso) + "T00:00:00Z");
+    date.setUTCMonth(date.getUTCMonth() + 1);
+    date.setUTCDate(0);
+    return date.toISOString().slice(0, 10);
+  }
+  function isOverdue(row, today) {
+    return row && row.status !== "Posted" && String(row.due_date).slice(0, 10) < today;
+  }
+  function calendarWindow(model) {
+    var today = model.today || new Date().toISOString().slice(0, 10);
+    var rows = model.calendar || [];
+    if (!calendarCursor) {
+      var inView = rows.some(function (row) {
+        var due = String(row.due_date).slice(0, 10);
+        return due >= mondayOf(today) && due <= addDays(mondayOf(today), 6);
+      });
+      calendarCursor = inView || !rows.length ? today : String(rows[0].due_date).slice(0, 10);
+    }
+    var start = calendarView === "month" ? monthStart(calendarCursor) : mondayOf(calendarCursor);
+    var end = calendarView === "month" ? monthEnd(calendarCursor) : addDays(start, 6);
+    return { today: today, start: start, end: end, rows: rows.filter(function (row) {
+      var due = String(row.due_date).slice(0, 10);
+      return due >= start && due <= end;
+    }) };
+  }
+  function optionList(values, selected) {
+    return values.map(function (value) {
+      return '<option' + (value === selected ? " selected" : "") + ">" + esc(value) + "</option>";
+    }).join("");
+  }
+  function renderCalendar(model) {
+    var win = calendarWindow(model);
+    var html = '<section class="mkt-stage" data-stage="calendar"><div class="kpi-sec-hdr"><div class="kpi-sec-name">Content calendar</div></div>';
+    html += '<p class="sec-sub">What must be done and when. Seeded from the 2027 marketing plan cadence: monthly blog the first Tuesday, 3 social posts a week, and 1 Reel a week. Overdue items stay red until they are posted.</p>';
+    if (model.calendarMissing) html += '<p class="sec-sub">The content calendar is not readable yet. Sign in with a team account.</p>';
+    html += '<div class="mkt-cal-tools">';
+    html += '<button type="button" class="tbtn" data-cal="prev">Previous</button>';
+    html += '<button type="button" class="tbtn' + (calendarView === "week" ? " green" : "") + '" data-cal="week">Week</button>';
+    html += '<button type="button" class="tbtn' + (calendarView === "month" ? " green" : "") + '" data-cal="month">Month</button>';
+    html += '<button type="button" class="tbtn" data-cal="next">Next</button>';
+    html += "<span>" + esc(prettyDate(win.start)) + " – " + esc(prettyDate(win.end)) + "</span></div>";
+    html += '<div class="mkt-table-wrap"><table class="kpi-table"><thead><tr><th>Due</th><th>Type</th><th>Title / topic</th><th>Channel</th><th>Owner</th><th>Status</th><th>Link</th><th></th></tr></thead><tbody>';
+    if (!win.rows.length) html += '<tr><td colspan="8">No content is due in this ' + calendarView + ".</td></tr>";
+    win.rows.forEach(function (row) {
+      var overdue = isOverdue(row, win.today);
+      html += '<tr class="' + (overdue ? "mkt-overdue" : "") + '" data-cal-id="' + esc(row.id) + '">';
+      html += '<td><input class="tinp" type="date" data-field="due_date" value="' + esc(String(row.due_date).slice(0, 10)) + '"></td>';
+      html += '<td><select class="tsel" data-field="content_type">' + optionList(CAL_TYPES, row.content_type) + "</select></td>";
+      html += '<td><input class="tinp" data-field="title" value="' + esc(row.title) + '"></td>';
+      html += '<td><select class="tsel" data-field="channel">' + optionList(CAL_CHANNELS, row.channel) + "</select></td>";
+      html += '<td><select class="tsel" data-field="owner">' + optionList(CAL_OWNERS, row.owner) + "</select></td>";
+      html += '<td><select class="tsel" data-field="status">' + optionList(CAL_STATUSES, row.status) + "</select></td>";
+      html += '<td><input class="tinp" data-field="link" value="' + esc(row.link || "") + '" placeholder="https://"></td>';
+      html += '<td><button type="button" class="tbtn green" data-cal="save">Save</button></td></tr>';
+    });
+    html += "</tbody></table></div>";
+    html += '<div class="mkt-h">Add a calendar item</div><form class="add-row" id="mkt-cal-add">';
+    html += '<input class="tinp" name="due_date" type="date" required>';
+    html += '<select class="tsel" name="content_type">' + optionList(CAL_TYPES, "Post") + "</select>";
+    html += '<input class="tinp" name="title" placeholder="Title or topic" required>';
+    html += '<select class="tsel" name="channel">' + optionList(CAL_CHANNELS, "LinkedIn") + "</select>";
+    html += '<select class="tsel" name="owner">' + optionList(CAL_OWNERS, "Amber") + "</select>";
+    html += '<select class="tsel" name="status">' + optionList(CAL_STATUSES, "Not started") + "</select>";
+    html += '<input class="tinp" name="link" placeholder="Link">';
+    html += '<button class="tbtn green" type="submit">Add</button></form></section>';
+    return html;
+  }
+  function renderBrandKit() {
+    var html = '<section class="mkt-stage" data-stage="brand"><div class="kpi-sec-hdr"><div class="kpi-sec-name">Brand kit</div></div>';
+    html += '<div class="mkt-swatches">';
+    html += '<div class="mkt-swatch"><i style="background:#39FF14"></i><b>Neon green</b><div>#39FF14</div></div>';
+    html += '<div class="mkt-swatch"><i style="background:#1A1A1A"></i><b>Near-black</b><div>#1A1A1A</div></div>';
+    html += '<div class="mkt-swatch"><i style="background:#000000"></i><b>Black</b><div>#000000</div></div>';
+    html += '<div class="mkt-swatch"><i style="background:#6B6B6B"></i><b>Gray</b><div>#6B6B6B</div></div>';
+    html += '<div class="mkt-swatch"><i style="background:#D9D9D9"></i><b>Light gray</b><div>#D9D9D9</div></div>';
+    html += '<div class="mkt-swatch"><i style="background:#FFFFFF;border-color:#6B6B6B"></i><b>White</b><div>#FFFFFF</div></div>';
+    html += "</div>";
+    html += '<p style="font-family:\'Barlow Condensed\',sans-serif;font-weight:800;font-size:28px;margin:0 0 6px">Barlow Condensed ExtraBold headlines</p>';
+    html += '<p style="font-family:Montserrat,sans-serif;font-weight:400;margin:0 0 14px">Montserrat Regular body. Use this for sentences under the headline.</p>';
+    html += '<a class="mkt-brand-btn" href="' + esc(BRAND_KIT_URL) + '" target="_blank" rel="noopener">Open Driven Brand Kit</a> ';
+    html += '<a class="mkt-brand-btn" href="' + esc(BRAND_GUIDE_URL) + '" target="_blank" rel="noopener">Open Brand Guide</a>';
+    html += "</section>";
+    return html;
+  }
+  function rowFrom(el) {
+    var row = {};
+    el.querySelectorAll("[data-field]").forEach(function (field) {
+      row[field.getAttribute("data-field")] = field.value.trim();
+    });
+    if (!row.link) row.link = null;
+    return row;
+  }
+  function bind(root, db, model, reload) {
+    if (!root) return;
+    root.querySelectorAll("[data-cal]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        var action = btn.getAttribute("data-cal");
+        if (action === "week" || action === "month") calendarView = action;
+        else if (action === "prev" || action === "next") {
+          var step = calendarView === "month" ? 32 : 7;
+          calendarCursor = addDays(calendarCursor || model.today, action === "next" ? step : -step);
+          if (calendarView === "month") calendarCursor = monthStart(calendarCursor);
+        } else if (action === "save") {
+          var tr = btn.closest("tr");
+          var id = tr && tr.getAttribute("data-cal-id");
+          if (!db || !id) return;
+          var saved = await db.from("mkt_content_calendar").update(rowFrom(tr)).eq("id", id);
+          if (saved.error) { alert(saved.error.message); return; }
+        } else return;
+        if (typeof reload === "function") reload();
+      });
+    });
+    var form = root.querySelector("#mkt-cal-add");
+    if (form) form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      if (!db) return;
+      var data = new FormData(form);
+      var row = {
+        due_date: data.get("due_date"),
+        content_type: data.get("content_type"),
+        title: String(data.get("title") || "").trim(),
+        channel: data.get("channel"),
+        owner: data.get("owner"),
+        status: data.get("status"),
+        link: String(data.get("link") || "").trim() || null
+      };
+      var inserted = await db.from("mkt_content_calendar").insert(row);
+      if (inserted.error) { alert(inserted.error.message); return; }
+      if (typeof reload === "function") reload();
+    });
   }
 
   return {
@@ -339,6 +495,10 @@
     MILESTONES: MILESTONES,
     render: render,
     load: load,
+    bind: bind,
+    BRAND_KIT_URL: BRAND_KIT_URL,
+    BRAND_GUIDE_URL: BRAND_GUIDE_URL,
+    isOverdue: isOverdue,
     rockProgress: rockProgress,
     isMarketingSource: isMarketingSource,
     mondayOf: mondayOf

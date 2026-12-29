@@ -7,12 +7,11 @@ nav.replace(/label: "([^"]+)"/g, function (_, label) { labels.push(label); retur
 assert.deepStrictEqual(labels, [
   "Task Tracker",
   "Level 10",
-  "Marketing",
-  "Sales",
   "Morning Huddle",
   "CRM",
   "Vendor Portal",
   "Ops",
+  "Scorecard",
   "Print"
 ]);
 
@@ -28,6 +27,9 @@ assert.ok(hub.indexOf('href="vendors.html"') < 0 || hub.indexOf("driven-nav") >=
 assert.ok(hub.indexOf('href="vendors.html"') >= 0);
 assert.ok(hub.indexOf("Vendor Portal") >= 0);
 assert.ok(hub.indexOf('href="print-scorecard.html"') >= 0);
+assert.ok(hub.indexOf('href="index.html#sales"') < 0);
+assert.ok(hub.indexOf('href="index.html#marketing"') < 0);
+assert.ok(hub.indexOf("crm.html?view=sales-marketing") >= 0);
 var printPage = fs.readFileSync(path.join(__dirname, "..", "print-scorecard.html"), "utf8");
 assert.ok(printPage.indexOf("print-color-adjust:exact") >= 0);
 assert.ok(printPage.indexOf("size:landscape") >= 0);

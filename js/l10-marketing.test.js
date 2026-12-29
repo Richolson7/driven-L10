@@ -11,7 +11,11 @@ var html = Marketing.render({
   activity: [{ kind: "call", at: "2026-12-28T15:00:00Z" }, { kind: "email", at: "2026-12-29T15:00:00Z" }],
   tally: [],
   google: [],
-  engines: []
+  engines: [],
+  calendar: [
+    { id: 1, due_date: "2026-12-28", content_type: "Post", title: "Late post", channel: "LinkedIn", owner: "Amber", status: "Not started", link: "" },
+    { id: 2, due_date: "2026-12-29", content_type: "Reel", title: "This week reel", channel: "Instagram", owner: "Amber", status: "Drafted", link: "" }
+  ]
 });
 
 assert.ok(html.indexOf("Brand reach by channel") >= 0);
@@ -24,6 +28,23 @@ assert.ok(html.indexOf("AI visibility") >= 0);
 assert.ok(html.indexOf("Marketing Plan walkthrough") >= 0);
 assert.ok(html.indexOf("How We Show Up playbook and Reels plan due to Rich") >= 0);
 assert.ok(html.indexOf("8 marketing-sourced line walks") >= 0);
+assert.ok(html.indexOf("Content calendar") >= 0);
+assert.ok(html.indexOf("Brand kit") >= 0);
+assert.ok(html.indexOf("#39FF14") >= 0);
+assert.ok(html.indexOf("#1A1A1A") >= 0);
+assert.ok(html.indexOf("#6B6B6B") >= 0);
+assert.ok(html.indexOf("#D9D9D9") >= 0);
+assert.ok(html.indexOf("#39E06B") < 0);
+assert.ok(html.indexOf("Slate") < 0);
+assert.ok(html.indexOf("Barlow Condensed ExtraBold") >= 0);
+assert.ok(html.indexOf("Montserrat Regular") >= 0);
+assert.ok(html.indexOf("https://drive.google.com/drive/folders/18ksnrNTtQexIK6z5MstAwUMbC9-vzczj") >= 0);
+assert.ok(html.indexOf("https://docs.google.com/document/d/1ZWroxm8ZmzPqxnpa_PpKvTLJvLcV41q9fynlWmpwyz0/edit") >= 0);
+assert.ok(html.indexOf("mkt-overdue") >= 0);
+assert.ok(html.indexOf("Late post") >= 0);
+assert.strictEqual(Marketing.BRAND_KIT_URL, "https://drive.google.com/drive/folders/18ksnrNTtQexIK6z5MstAwUMbC9-vzczj");
+assert.strictEqual(Marketing.isOverdue({ due_date: "2026-12-20", status: "Not started" }, "2026-12-29"), true);
+assert.strictEqual(Marketing.isOverdue({ due_date: "2026-12-20", status: "Posted" }, "2026-12-29"), false);
 assert.ok(html.indexOf("$600") < 0);
 assert.ok(html.indexOf("net income") < 0);
 assert.ok(html.indexOf("gross margin") < 0);
@@ -41,5 +62,10 @@ assert.ok(sql.indexOf("l10_marketing_feed") >= 0);
 assert.ok(sql.indexOf("cash_on_hand") < 0);
 assert.ok(sql.indexOf("$600") < 0);
 assert.ok(sql.indexOf("marketing_revenue") < 0);
+var calSql = fs.readFileSync(path.join(__dirname, "..", "supabase", "migrations", "20261229201500_mkt_content_calendar.sql"), "utf8");
+assert.ok(calSql.indexOf("mkt_content_calendar") >= 0);
+assert.ok(calSql.indexOf("private.is_crm_team()") >= 0);
+assert.ok(calSql.indexOf("2027-01-05") >= 0);
+assert.ok(calSql.indexOf("2027-04-01") < 0);
 
 console.log("l10-marketing tests passed");

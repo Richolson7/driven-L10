@@ -18,7 +18,7 @@
     ],
     Ops: [
       { key: "quote_time", label: "Quote Time (hrs)", target: 4, floor: 24, reverse: true },
-      { key: "fulfillment_time", label: "Order Fulfillment (days)", target: 2, floor: 5, reverse: true },
+      { key: "fulfillment_time", label: "Order Fulfillment %", target: 95, floor: 80 },
       { key: "vendor_performance", label: "Vendor Performance %", target: 95, floor: 75 },
       { key: "on_time_delivery", label: "On Time Delivery %", target: 95, floor: 85 },
       { key: "ar_days", label: "A/R Days", target: 28, floor: 35, reverse: true }
@@ -77,13 +77,13 @@
     var labels = root.L10Charts.weekLabels(data);
     var html = "";
     html += '<header class="print-head"><div><h1>Driven Solutions scorecard</h1><p>Week of ' + pretty(date) + "</p></div>";
-    html += '<button type="button" class="print-btn" onclick="window.print()">Print</button></header>';
+    html += '<button type="button" class="print-btn" onclick="window.printScorecard ? printScorecard() : window.print()">Print</button></header>';
     tabsFor(email).forEach(function (tab) {
       html += '<h2>' + tab + " graphs</h2><div class=\"print-graphs\">";
       KPIS[tab].forEach(function (kpi, idx) {
         var trend = root.L10Charts.weekSeries(data, kpi.key);
         var status = statusOf(trend[3], kpi);
-        html += '<div class="print-card ' + status + '"><div class="print-card-title">' + kpi.label + '</div><canvas id="print-' + tab + "-" + idx + '" aria-label="' + kpi.label + '"></canvas></div>';
+        html += '<div class="print-card ' + status + '"><div class="print-card-title">' + kpi.label + '</div><div class="print-chart"><canvas id="print-' + tab + "-" + idx + '" aria-label="' + kpi.label + '"></canvas></div></div>';
       });
       html += "</div>";
     });
@@ -92,10 +92,21 @@
       KPIS[tab].forEach(function (kpi) {
         var value = currentValue(data, kpi.key);
         var status = statusOf(value, kpi);
-        var label = status === "g" ? "On track" : status === "a" ? "Watch" : status === "r" ? "Off track" : "No data";
-        html += "<tr class=\"" + status + "\"><td>" + kpi.label + "</td><td>" + (kpi.target == null ? "—" : kpi.target) + "</td><td>" + (value == null ? "—" : value) + "</td><td>" + label + "</td></tr>";
+        var label = status === "g" ? "On track" : status === "a" ? "Watch" : status === "r" ? "Off track" : "No data yet";
+        var reason = (data.ops_notes && data.ops_notes[kpi.key]) || "";
+        html += "<tr class=\"" + status + "\" title=\"" + String(reason).replace(/"/g, "&quot;") + "\"><td>" + kpi.label + "</td><td>" + (kpi.target == null ? "—" : kpi.target) + "</td><td>" + (value == null ? "No data yet" : value) + "</td><td>" + label + "</td></tr>";
       });
     });
+    html += "</tbody></table>";
+    var owners = data.owner_metrics || {};
+    var reviews = owners.reviews || {};
+    html += "<h2>Owner rows</h2><table class=\"print-table\"><thead><tr><th>Owner</th><th>Metric</th><th>This week</th><th>Target</th></tr></thead><tbody>";
+    html += "<tr><td>Annie</td><td>Quote Time (hrs)</td><td>" + (owners.annie_quote_time == null ? "No data yet" : owners.annie_quote_time) + "</td><td>4</td></tr>";
+    var thanks = owners.thank_yous || {};
+    var vendor = owners.vendor || {};
+    html += "<tr title=\"" + String(thanks.reason || "").replace(/"/g, "&quot;") + "\"><td>Amber</td><td>Handwritten thank-yous</td><td>" + (thanks.value == null ? "No data yet" : thanks.value + "%") + "</td><td>100% of orders</td></tr>";
+    html += "<tr><td>Amber</td><td>Google Reviews</td><td>" + (reviews.count == null ? "No data yet" : (reviews.count + " reviews, " + reviews.rating + " stars, " + (reviews.added || 0) + " new this week")) + "</td><td>25 by Mar 31, 2027</td></tr>";
+    html += "<tr title=\"" + String(vendor.reason || "Amber owns vendor management.").replace(/"/g, "&quot;") + "\"><td>Amber</td><td>Vendor performance</td><td>" + (vendor.value == null ? "No data yet" : vendor.value + "%") + "</td><td>95%</td></tr>";
     html += "</tbody></table>";
     var rootEl = document.getElementById("print-root");
     rootEl.innerHTML = html;
@@ -125,10 +136,16 @@
 
   async function load(db) {
     var row = await db.from("dashboard_data").select("week_data").eq("id", "driven_cmd").maybeSingle();
-    if (!row.error && row.data && row.data.week_data) return row.data.week_data;
-    var weeks = await db.rpc("l10_scorecard_weeks");
-    if (!weeks.error && weeks.data && typeof weeks.data === "object") return weeks.data;
-    return {};
+    var data = (!row.error && row.data && row.data.week_data) ? row.data.week_data : null;
+    if (!data) {
+      var weeks = await db.rpc("l10_scorecard_weeks");
+      data = (!weeks.error && weeks.data && typeof weeks.data === "object") ? weeks.data : {};
+    }
+    if (root.L10OpsMetrics) {
+      var feed = await root.L10OpsMetrics.load(db);
+      if (feed) data = root.L10OpsMetrics.apply(data, root.L10OpsMetrics.build(feed, data.slot_weeks || {}));
+    }
+    return data;
   }
 
   root.L10PrintScorecard = { render: render, load: load, weekDate: weekDate, KPIS: KPIS };

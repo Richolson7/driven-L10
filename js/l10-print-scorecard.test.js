@@ -10,4 +10,14 @@ var js = fs.readFileSync(path.join(__dirname, "l10-print-scorecard.js"), "utf8")
 assert.ok(js.indexOf("graphs") >= 0);
 assert.ok(js.indexOf("Scorecard data") >= 0);
 assert.ok(js.indexOf("cash_on_hand") >= 0);
+assert.ok(js.indexOf("ar_days") >= 0);
+assert.ok(js.indexOf("fulfillment_time") >= 0);
+assert.ok(page.indexOf("js/l10-print.js") >= 0);
+var hub = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+assert.ok(hub.indexOf("printScorecardPanel('ops')") >= 0);
+assert.ok(hub.indexOf("scorecard-owners") >= 0);
+assert.ok(js.indexOf("Handwritten thank-yous") >= 0);
+assert.ok(js.indexOf("Google Reviews") >= 0);
+assert.ok(hub.indexOf("print-color-adjust:exact") >= 0);
+assert.ok(hub.indexOf("chart-grid{page-break-inside:avoid}") < 0);
 console.log("l10-print-scorecard tests passed");

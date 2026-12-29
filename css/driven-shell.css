@@ -17,3 +17,28 @@ html,body{background:var(--bg);color:var(--text);font-family:Barlow,"Segoe UI",s
 .driven-nav a:hover,.driven-nav button:hover{color:var(--text)}
 .driven-nav [aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent)}
 .h-title,.sec-title,.step-title,.gate-card h1,h1{font-family:"Barlow Condensed",sans-serif}
+.mkt-stage{margin:0 0 18px;border-top:3px solid var(--stage,var(--accent))}
+.mkt-stage[data-stage="brand"]{--stage:var(--train)}
+.mkt-stage[data-stage="who"]{--stage:var(--sales)}
+.mkt-stage[data-stage="touches"]{--stage:var(--ops)}
+.mkt-stage[data-stage="plan"]{--stage:var(--acct)}
+.mkt-stage[data-stage="calendar"]{--stage:var(--admin)}
+.mkt-stage[data-stage="google"]{--stage:var(--admin)}
+.mkt-stage[data-stage="ai"]{--stage:var(--train)}
+.mkt-card{background:var(--raise);border:1px solid var(--line);border-radius:4px;padding:14px;margin:0 0 12px}
+.mkt-h{font-family:"Barlow Condensed",sans-serif;font-size:15px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;margin:14px 0 8px}
+.mkt-list{margin:0 0 12px 18px;line-height:1.5}
+.mkt-overdue{color:var(--bad);font-weight:700}
+.mkt-cal-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.mkt-swatches{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 12px}
+.mkt-swatch{width:140px}
+.mkt-swatch i{display:block;height:64px;border-radius:6px;border:1px solid var(--line);margin-bottom:6px}
+.mkt-brand-btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 22px;border-radius:8px;background:var(--accent);color:#16210F;font:700 18px "Barlow Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;text-decoration:none}
+.mkt-brand-btn[aria-disabled="true"]{opacity:.7;pointer-events:none}
+.mkt-engine-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.mkt-engine{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px}
+.mkt-table-wrap{max-width:100%;overflow-x:auto}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+.chart-card{background:var(--raise);border:1px solid var(--line);border-radius:4px;padding:14px}
+.chart-wrap{position:relative;height:190px}
+.chart-title{font-family:"Barlow Condensed",sans-serif;font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px}
