@@ -47,6 +47,10 @@ var fixture = {
     id: 77, company_id: 10, description: "Stub quote", stage: "working_on_quote",
     sales_rep: "Amber", quantity: 4, price_per_unit: 11, vendor_id: 11, vendor_price_per_unit: 6,
     freight: 0, custom: { _status: "open", _quote: { number: "Q-STUB-0077", status: "draft", company_id: 10, rep: "Amber", date: "2026-12-29", valid: 30, freight: 0, lines: lines } }
+  }, {
+    id: 78, company_id: 10, description: "Stub deal without quote", stage: "working_on_quote",
+    sales_rep: "Amber", quantity: 2, price_per_unit: 9, vendor_id: 11, vendor_price_per_unit: 5,
+    freight: 0, customer_po_number: "PO-KEEP", custom: { _status: "open" }
   }],
   products: []
 };
@@ -238,6 +242,19 @@ function saveBoxExpr(act) {
     var openCompany = await evaluate("(function(){var btn=[].find.call(document.querySelectorAll('#drawer .dfoot button'), function(b){return (b.textContent||'').trim()==='Open company';}); if(!btn) return null; var r=btn.getBoundingClientRect(); return {left:Math.round(r.left), right:Math.round(r.right), vw:window.innerWidth, inView:r.right<=window.innerWidth+1 && r.left>=0};})()");
     assert.ok(openCompany && openCompany.inView, "deal footer overflowed " + JSON.stringify(openCompany));
     await shot(path.join(OUT, "quote-save-close-deal.png"));
+    var beforeNoEdit = await evaluate("window.__updates.length");
+    await evaluate("document.querySelector(\"[data-act='deal-save-close']\").click()");
+    assert.ok(await waitFor("!document.getElementById('drawer').classList.contains('open')", 20), "no-edit deal save did not close");
+    assert.strictEqual(await evaluate("window.__updates.length"), beforeNoEdit, "no-edit deal save wrote a change " + JSON.stringify(await evaluate("window.__updates.slice(" + beforeNoEdit + ")")));
+    await evaluate("document.querySelector(\"[data-open-deal='78']\").click()");
+    if (!await waitFor("document.getElementById('drawer').dataset.deal==='78'", 20)) throw new Error("deal without quote missing");
+    var beforeBlank = await evaluate("window.__updates.length");
+    await evaluate("document.querySelector(\"[data-act='deal-save-close']\").click()");
+    assert.ok(await waitFor("!document.getElementById('drawer').classList.contains('open')", 20), "deal without quote did not close");
+    var blankWrites = await evaluate("window.__updates.slice(" + beforeBlank + ")");
+    assert.strictEqual(blankWrites.length, 0, "deal without quote was written " + JSON.stringify(blankWrites));
+    await evaluate("document.querySelector(\"[data-open-deal='77']\").click()");
+    if (!await waitFor("!!document.querySelector(\"[data-act='open-quote']\")", 20)) throw new Error("deal drawer missing after no-edit save");
     await evaluate("document.querySelector(\"[data-act='open-quote']\").click()");
     if (!await waitFor("document.querySelectorAll(\"[data-ql$=':desc']\").length===6", 20)) throw new Error("six line quote missing");
     var multi = await evaluate(saveBoxExpr("q-save"));
@@ -257,6 +274,7 @@ function saveBoxExpr(act) {
     await evaluate("document.querySelector(\"[data-act='open-quote']\").click()");
     if (!await waitFor("!!document.querySelector(\"[data-act='q-save']\")", 20)) throw new Error("quote missing before failed save");
     await evaluate("window.__failSave = true");
+    await evaluate("(function(){var el=document.querySelector(\"[data-q='po']\"); el.focus(); el.value='PO-FAIL'; return true;})()");
     await evaluate("document.querySelector(\"[data-act='q-save']\").click()");
     await sleep(300);
     assert.strictEqual(await evaluate("document.getElementById('drawer').classList.contains('open') && document.getElementById('drawer').dataset.quote==='77'"), true, "failed save closed the quote");
