@@ -57,7 +57,7 @@
     if (root.L10Marketing) {
       var model = await root.L10Marketing.load(db);
       marketing = root.L10Marketing.render(model);
-      view.innerHTML = '<div class="sec-title">Sales & Marketing</div>' + sales.html + marketing;
+      view.innerHTML = '<div class="sec-title">Sales & Marketing</div>' + marketing + sales.html;
       draw(weeks, sales.labels);
       root.L10Marketing.bind(view, db, model, function () { render(db); });
       return;

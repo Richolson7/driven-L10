@@ -46,6 +46,8 @@ html,body{background:var(--bg);color:var(--text);font-family:Montserrat,Barlow,"
 .mkt-stage[data-stage="google"]{--stage:var(--admin)}
 .mkt-stage[data-stage="ai"]{--stage:var(--train)}
 .mkt-card{background:var(--raise);border:1px solid var(--line);border-radius:4px;padding:14px;margin:0 0 12px}
+.mkt-track{position:relative;height:14px;background:var(--panel);border-radius:99px;margin:8px 0 12px}
+.mkt-fill{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:99px}
 .mkt-h{font-family:"Barlow Condensed",sans-serif;font-size:15px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;margin:14px 0 8px}
 .mkt-list{margin:0 0 12px 18px;line-height:1.5}
 .mkt-overdue{color:var(--bad);font-weight:700}

@@ -7,9 +7,20 @@
     { id: "crm", label: "CRM", href: "crm.html?view=sales-marketing" },
     { id: "vendors", label: "Vendor Portal", href: "vendors.html" },
     { id: "scorecard", label: "Scorecard", href: "index.html#l10", panel: "l10" },
-    { id: "print", label: "Print", href: "print-scorecard.html" }
+    { id: "print", label: "Print", href: "print-scorecard.html" },
+    { id: "command", label: "Command Center", href: "https://richolson7.github.io/commandcentralDSTB/", commandCenter: true }
   ];
+  var COMMAND_CENTER_EMAILS = {
+    "rich@drivensol.com": true,
+    "drdanyoung79@gmail.com": true,
+    "josh@drivensol.com": true
+  };
+  var commandCenterEmail = "";
   var LOGO = "assets/logo-navbar-neon-39ff14.png";
+
+  function canSeeCommandCenter(email) {
+    return !!COMMAND_CENTER_EMAILS[String(email || "").trim().toLowerCase()];
+  }
 
   function pageName() {
     var path = (location.pathname || "").split("/").pop() || "index.html";
@@ -31,7 +42,9 @@
   }
 
   function linkHtml(current) {
-    return ITEMS.map(function (item) {
+    return ITEMS.filter(function (item) {
+      return !item.commandCenter || canSeeCommandCenter(commandCenterEmail);
+    }).map(function (item) {
       var currentAttr = item.id === current ? ' aria-current="page"' : "";
       return '<a href="' + item.href + '" data-nav="' + item.id + '"' + currentAttr + ">" + item.label + "</a>";
     }).join("");
@@ -90,21 +103,48 @@
     render();
   }
 
+  function readSessionEmail() {
+    var db = root.CRMDB && root.CRMDB.db;
+    if (!db || !db.auth || !db.auth.getSession) return Promise.resolve("");
+    return db.auth.getSession().then(function (res) {
+      var session = res && res.data && res.data.session;
+      return String((session && session.user && session.user.email) || "").trim();
+    }).catch(function () { return ""; });
+  }
+
+  function applySessionEmail(email) {
+    commandCenterEmail = String(email || "").trim();
+    render();
+  }
+
   function boot() {
     render();
     document.addEventListener("click", onClick);
     root.addEventListener("hashchange", render);
     root.addEventListener("resize", measure);
+    readSessionEmail().then(applySessionEmail);
+    var db = root.CRMDB && root.CRMDB.db;
+    if (db && db.auth && db.auth.onAuthStateChange) {
+      db.auth.onAuthStateChange(function (_event, session) {
+        applySessionEmail(session && session.user && session.user.email);
+      });
+    }
   }
 
-  root.DrivenNav = {
+  var api = {
     items: ITEMS,
     logo: LOGO,
     render: render,
     currentId: currentId,
     linkHtml: linkHtml,
-    headerHtml: headerHtml
+    headerHtml: headerHtml,
+    canSeeCommandCenter: canSeeCommandCenter,
+    commandCenterEmails: COMMAND_CENTER_EMAILS
   };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
-  else boot();
+  root.DrivenNav = api;
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+    else boot();
+  }
 })(typeof window !== "undefined" ? window : this);

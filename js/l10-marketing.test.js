@@ -19,8 +19,13 @@ var html = Marketing.render({
 });
 
 assert.ok(html.indexOf("Brand reach by channel") >= 0);
-assert.ok(html.indexOf("Who we talk to") >= 0);
-assert.ok(html.indexOf("Target customer") >= 0);
+assert.ok(html.indexOf("Avatar: Who is our customer?") >= 0);
+assert.ok(html.indexOf("2027 marketing plan") >= 0);
+assert.ok(html.indexOf("We're in the people business. Packaging is the tool to get there.") >= 0);
+assert.ok(html.indexOf("Q1 Rock progress") >= 0);
+assert.ok(html.indexOf("No data yet") >= 0);
+assert.ok(html.indexOf("$10M") < 0);
+assert.ok(html.indexOf("drum chemicals") >= 0);
 assert.ok(html.indexOf("Touches vs target") >= 0);
 assert.ok(html.indexOf("Leads and line walks by source") >= 0);
 assert.ok(html.indexOf("Google rankings") >= 0);
@@ -49,6 +54,17 @@ assert.ok(html.indexOf("$600") < 0);
 assert.ok(html.indexOf("net income") < 0);
 assert.ok(html.indexOf("gross margin") < 0);
 assert.strictEqual(Marketing.rockProgress([{ week_of: "2026-12-28", walks_linkedin: 2 }], "2026-12-29").actual, 2);
+assert.strictEqual(Marketing.crmRock({ activity: [], companies: [], deals: [] }).actual, null);
+assert.strictEqual(Marketing.crmRock({
+  companies: [{ id: 1, lead_source: "linkedin" }],
+  deals: [],
+  activity: [{ kind: "line_walk", company_id: 1, at: "2027-01-08T15:00:00Z" }]
+}).actual, 1);
+assert.strictEqual(Marketing.crmRock({
+  companies: [{ id: 1, lead_source: "outreach" }],
+  deals: [],
+  activity: [{ kind: "line_walk", company_id: 1, at: "2027-01-08T15:00:00Z" }]
+}).actual, null);
 assert.strictEqual(Marketing.isMarketingSource("LinkedIn"), true);
 assert.strictEqual(Marketing.isMarketingSource("outreach"), false);
 

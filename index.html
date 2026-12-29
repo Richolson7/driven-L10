@@ -527,6 +527,8 @@ body:not(.l10-in) > :not(#authGate):not(.driven-site-header):not(script){display
     <div class="chart-grid" id="scorecard-charts-Sales" aria-label="Sales trends"></div>
     <div class="sec-title">⚙️ Ops graphs</div>
     <div class="chart-grid" id="scorecard-charts-Ops" aria-label="Ops trends"></div>
+    <div class="sec-title">Marketing graphs</div>
+    <div class="chart-grid" id="scorecard-charts-Marketing" aria-label="Marketing trends"></div>
     <div id="scorecard-finance-graphs" hidden>
       <div class="sec-title">💵 Finance graphs</div>
       <p class="sec-sub">Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</p>
@@ -536,6 +538,7 @@ body:not(.l10-in) > :not(#authGate):not(.driven-site-header):not(script){display
     <p class="sec-sub">Weekly numbers for the graphs above.</p>
     <div id="kpi-Sales"></div>
     <div id="kpi-Ops"></div>
+    <div id="kpi-Marketing"></div>
     <div class="sec-title">Owner rows</div>
     <div id="scorecard-owners"></div>
     <div id="scorecard-finance" hidden>
@@ -555,6 +558,7 @@ body:not(.l10-in) > :not(#authGate):not(.driven-site-header):not(script){display
 <script src="js/l10-print.js"></script>
 <script src="js/l10-task-owners.js"></script>
 <script src="js/l10-marketing.js"></script>
+<script src="js/l10-scorecard-marketing.js"></script>
 <script src="js/driven-nav.js"></script>
 <script>
 const db = window.CRMDB && CRMDB.db;
@@ -857,6 +861,7 @@ async function loadData(){
   document.getElementById('meeting-date').value = new Date().toISOString().split('T')[0];
   document.getElementById('meeting-date-readable').textContent = new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',year:'numeric'}) + ' · 90 minutes';
   await fillOpsScorecard();
+  await fillMarketingScorecard();
   renderAll();
 }
 
@@ -1735,7 +1740,29 @@ function seesPrivateFinance(){
   return !!PRIVATE_FINANCE_EMAILS[String(admittedEmail || '').trim().toLowerCase()];
 }
 function scorecardTabs(){
-  return seesPrivateFinance() ? ['Sales','Ops','Finance'] : ['Sales','Ops'];
+  return seesPrivateFinance() ? ['Sales','Ops','Marketing','Finance'] : ['Sales','Ops','Marketing'];
+}
+var marketingScorecard = null;
+async function fillMarketingScorecard(){
+  if (!window.L10ScorecardMarketing) return;
+  try { marketingScorecard = await L10ScorecardMarketing.load(db); }
+  catch (e) { console.error('fillMarketingScorecard', e); marketingScorecard = L10ScorecardMarketing.build({}); }
+}
+function renderMarketingScorecard(){
+  const el = document.getElementById('kpi-Marketing');
+  const charts = document.getElementById('scorecard-charts-Marketing');
+  const model = marketingScorecard || (window.L10ScorecardMarketing ? L10ScorecardMarketing.build({}) : null);
+  if (charts) {
+    const cards = [
+      ['Google reviews', model && model.reviews],
+      ['Content published', model && model.posts],
+      ['Marketing line walks', model && model.walks],
+      ['Inbound leads', model && model.inbound],
+      ['Google top-10 keywords', model && model.top10]
+    ];
+    charts.innerHTML = cards.map(card => `<div class="chart-card"><div class="chart-title">${card[0]}</div><div class="chart-note">${card[1] == null ? 'No data yet' : card[1]}</div></div>`).join('');
+  }
+  if (el && window.L10ScorecardMarketing) el.innerHTML = L10ScorecardMarketing.summaryHtml(model || {});
 }
 function renderKPITable(tab, targetIds, readOnly){
   const kpis = KPIS[tab] || [];
@@ -1771,7 +1798,7 @@ function renderChartsInto(containerId, tabs){
   const labels = L10Charts.weekLabels(data);
   let html = '';
   tabs.forEach(tab=>{
-    KPIS[tab].forEach((kpi,idx)=>{
+    (KPIS[tab] || []).forEach((kpi,idx)=>{
       const id = `chart-${containerId}-${tab}-${idx}-${kpi.key}`;
       const trend = L10Charts.weekSeries(data, kpi.key);
       const known = trend.some(v => v != null);
@@ -1784,7 +1811,7 @@ function renderChartsInto(containerId, tabs){
   });
   grid.innerHTML = html;
   tabs.forEach(tab=>{
-    KPIS[tab].forEach((kpi,idx)=>{
+    (KPIS[tab] || []).forEach((kpi,idx)=>{
       const id = `chart-${containerId}-${tab}-${idx}-${kpi.key}`;
       const ctx = document.getElementById(id);
       if (!ctx || typeof Chart === 'undefined') return;
@@ -1812,6 +1839,7 @@ function renderCharts(){
   chartInstances = {};
   renderChartsInto('scorecard-charts-Sales', ['Sales']);
   renderChartsInto('scorecard-charts-Ops', ['Ops']);
+  renderMarketingScorecard();
   const financeBox = document.getElementById('scorecard-finance');
   const financeGraphs = document.getElementById('scorecard-finance-graphs');
   if (financeBox) financeBox.hidden = !seesPrivateFinance();
@@ -1826,6 +1854,11 @@ function renderCharts(){
 }
 function renderMeetingScorecard(){
   scorecardTabs().forEach(tab=>{
+    if (tab === 'Marketing') {
+      const meetingMarketing = document.getElementById('meeting-kpi-Marketing');
+      if (meetingMarketing && window.L10ScorecardMarketing) meetingMarketing.innerHTML = L10ScorecardMarketing.summaryHtml(marketingScorecard || {});
+      return;
+    }
     renderKPITable(tab, ['meeting-kpi-'+tab], true);
     renderChartsInto('meeting-charts-'+tab, [tab]);
   });
@@ -1833,7 +1866,7 @@ function renderMeetingScorecard(){
 async function shiftWeeks(){
   if (!scorecardReady || scorecardWeeksOnly){ toast('These weeks are read-only here. Nothing was changed.'); return; }
   const allKeys = new Set();
-  scorecardTabs().forEach(tab => KPIS[tab].forEach(k=>allKeys.add(k.key)));
+  scorecardTabs().forEach(tab => (KPIS[tab] || []).forEach(k=>allKeys.add(k.key)));
   allKeys.forEach(key=>{
     data[`${key}_w1`] = getW(key,'w2');
     data[`${key}_w2`] = getW(key,'w3');
@@ -1999,6 +2032,7 @@ function renderStepMain(){
       <div class="chart-grid" id="meeting-charts-Sales" aria-label="Sales trends"></div>
       <div class="sec-title">⚙️ Ops graphs</div>
       <div class="chart-grid" id="meeting-charts-Ops" aria-label="Ops trends"></div>
+      <div id="meeting-kpi-Marketing"></div>
       ${seesPrivateFinance() ? `<div class="sec-title">💵 Finance graphs</div><p class="step-sub">Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</p><div class="chart-grid" id="meeting-charts-Finance" aria-label="Finance trends"></div>` : ''}
       <div class="sec-title">Scorecard data</div>
       <div id="meeting-kpi-Sales"></div>
@@ -2281,6 +2315,7 @@ function toast(msg){
 function renderAll(){
   try { renderKPITable('Sales'); } catch(e){ console.error('renderKPITable Sales', e); }
   try { renderKPITable('Ops'); } catch(e){ console.error('renderKPITable Ops', e); }
+  try { renderMarketingScorecard(); } catch(e){ console.error('renderMarketingScorecard', e); }
   try { renderOwnerRows(); } catch(e){ console.error('renderOwnerRows', e); }
   try { renderCharts(); } catch(e){ console.error('renderCharts', e); }
   try { renderTasks(); } catch(e){ console.error('renderTasks', e); }

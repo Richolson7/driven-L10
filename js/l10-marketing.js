@@ -111,6 +111,52 @@
     GATES.forEach(function (item) { if (!asOf || asOf >= item.date) gate = item; });
     return { actual: actual, goal: ROCK_GOAL, gate: gate, onTrack: actual >= (asOf && asOf < "2027-01-31" ? 0 : gate.walks) };
   }
+  function crmRock(model) {
+    model = model || {};
+    if (model.activityMissing || model.companiesMissing) return { actual: null, goal: ROCK_GOAL };
+    var companies = {};
+    (model.companies || []).forEach(function (row) { if (row && row.id != null) companies[row.id] = row.lead_source; });
+    var deals = {};
+    (model.deals || []).forEach(function (row) { if (row && row.id != null) deals[row.id] = row; });
+    var actual = 0;
+    (model.activity || []).forEach(function (row) {
+      if (!row || (row.kind !== "line_walk" && row.kind !== "line_walks")) return;
+      var day = String(row.at || "").slice(0, 10);
+      if (day && (day < "2027-01-01" || day > "2027-03-31")) return;
+      var deal = row.deal_id != null ? deals[row.deal_id] : null;
+      var source = (deal && deal.lead_source) || (row.company_id != null ? companies[row.company_id] : "") || (deal && deal.company_id != null ? companies[deal.company_id] : "");
+      if (isMarketingSource(source)) actual += 1;
+    });
+    return { actual: actual ? actual : null, goal: ROCK_GOAL };
+  }
+  function leadHtml(model) {
+    var rock = crmRock(model);
+    var shown = rock.actual == null ? "No data yet" : (rock.actual + " of 26");
+    var width = rock.actual == null ? 0 : Math.min(100, Math.round((rock.actual / ROCK_GOAL) * 100));
+    var html = "";
+    html += '<section class="mkt-stage" data-stage="who"><div class="kpi-sec-hdr"><div class="kpi-sec-name">Avatar: Who is our customer?</div></div>';
+    html += '<div class="mkt-card"><p>B2B manufacturing plant within about 150 miles of River Falls. Food companies are in. No retail sellers.</p>';
+    html += "<p>The product will not ship on a standard 48x40 pallet: rolls, coils, long extrusions, oversized steel, machines, export loads. The plant needs both packaging materials and packaging systems.</p>";
+    html += "<p>Plant types, in order: 1) roll and sheet converters, 2) metal fabrication and machining, 3) industrial machinery, 4) coils/HVAC, 5) plastics extrusion, 6) electrical transformers, 7) drum chemicals.</p>";
+    html += "<p>Buyer: the champion is the engineer who owns the spec (packaging, manufacturing, process, or plant engineer). The decision-maker (plant manager, owner, purchasing, whoever signs) must be in the room by the quote stage. The office is lean, and one buyer often wears 3 or more hats.</p>";
+    html += "<p>Psychology: values service and reliability over lowest price, and treats suppliers as partners.</p>";
+    html += "<p>Pains: checking stock themselves, late or inconsistent suppliers, pressure to keep the line moving, daily firefighting, chasing vendors for updates, vendors who blame-shift. Often old packaging systems with manual counts, rush orders, and a standard spec on non-standard needs.</p></div></section>";
+    html += '<section class="mkt-stage" data-stage="plan"><div class="kpi-sec-hdr"><div class="kpi-sec-name">2027 marketing plan</div></div>';
+    html += '<div class="mkt-card"><p>Locked Dec 28, 2026.</p>';
+    html += "<p><b>We're in the people business. Packaging is the tool to get there.</b></p>";
+    html += "<p>One goal: book free line walks with avatar plants. Marketing fills Rich's calendar with line walks and supports sales. Social is support, not the engine.</p>";
+    html += "<p>One offer: a free line walk.</p>";
+    html += "<p>Q1 2027 Rock: 26 marketing-sourced free line walks by Mar 31, 2027 (2 a week). On track means 8 by Jan 31 and 17 by Feb 28.</p>";
+    html += "<p>Marketing-sourced means the walk came from LinkedIn, website, email nurture, Google or AI search, Facebook/Instagram, or Marketplace, and is tagged in the CRM.</p>";
+    html += "<p>Five gates: Interest, Money, Operation, Trigger, Buyer.</p>";
+    html += "<p>Weekly rhythm: next week's Monday-Friday posts are drafted Friday morning. Rich OKs them Friday. They run Monday-Friday.</p>";
+    html += "<p>Channels: LinkedIn first. Facebook and Instagram Monday-Friday too.</p>";
+    html += "<p>Pillar: AI-powered, people-led.</p></div></section>";
+    html += '<section class="mkt-stage" data-stage="touches"><div class="kpi-sec-hdr"><div class="kpi-sec-name">Q1 Rock progress</div></div>';
+    html += '<div class="mkt-track" aria-label="Q1 Rock progress"><div class="mkt-fill" style="width:' + width + '%"></div></div>';
+    html += "<p>" + shown + ". Marketing-sourced free line walks tagged in the CRM. On track means 8 by Jan 31 and 17 by Feb 28.</p></section>";
+    return html;
+  }
   function isMarketingSource(value) {
     var key = String(value || "").trim().toLowerCase();
     return !!MARKETING_SOURCES[key];
@@ -170,9 +216,9 @@
     });
     var weekKeys = Object.keys(weeks).sort().slice(-8);
 
-    var html = "";
+    var html = leadHtml(model);
     html += '<div class="mkt-summary">';
-    html += '<div class="stat-card"><div class="stat-num">' + rock.actual + '</div><div class="stat-lbl">Marketing line walks of 26</div></div>';
+    html += '<div class="stat-card"><div class="stat-num">' + (crmRock(model).actual == null ? "No data yet" : crmRock(model).actual) + '</div><div class="stat-lbl">Marketing line walks of 26</div></div>';
     html += '<div class="stat-card"><div class="stat-num">' + marketingWalks + '</div><div class="stat-lbl">Deals tagged marketing source</div></div>';
     html += '<div class="stat-card"><div class="stat-num">56</div><div class="stat-lbl">Team touches / week target</div></div>';
     html += '<div class="stat-card"><div class="stat-num">4</div><div class="stat-lbl">Team line walks / week</div></div>';
@@ -180,19 +226,14 @@
     html += '<p class="sec-sub">Amber runs marketing. driven-mkt drafts. Rich approves every post, email, and spend. Team view: no budget or financial figures.</p>';
 
     html += '<section class="mkt-stage" data-stage="brand"><div class="kpi-sec-hdr"><div class="kpi-sec-name">1. Brand reach by channel</div></div>';
-    html += '<p class="sec-sub">How the brand gets out. LinkedIn first. Paid ads stay off until after $2M revenue.</p>';
+    html += '<p class="sec-sub">How the brand gets out. LinkedIn first.</p>';
     html += '<div class="mkt-table-wrap"><table class="kpi-table"><thead><tr><th>#</th><th>Channel</th><th>Goal</th><th>Live numbers</th></tr></thead><tbody>';
     REACH_CHANNELS.forEach(function (channel, index) {
       html += "<tr><td>" + (index + 1) + "</td><td>" + esc(channel.name) + "</td><td>" + esc(channel.goal) + "</td><td>" + esc(channelLive(channel, latest)) + "</td></tr>";
     });
     html += "</tbody></table></div></section>";
 
-    html += '<section class="mkt-stage" data-stage="who"><div class="kpi-sec-hdr"><div class="kpi-sec-name">2. Who we talk to</div></div>';
-    html += '<div class="mkt-card"><div class="mkt-h">Target market</div><p>B2B manufacturing plants within about 150 miles of River Falls. Food companies are in. No retail sellers. Delivery on our own truck within 35 miles; trusted shipping partners farther out.</p></div>';
-    html += '<div class="mkt-card"><div class="mkt-h">Target customer</div><p>A B2B manufacturing plant, $10M–$100M annual revenue, whose product will not ship on a standard 48x40 pallet. Needs packaging materials and packaging systems. Values service and reliability over the lowest price.</p>';
-    html += "<p>Plant types, in order: roll and sheet converters, metal fabrication and machining, industrial machinery, coils and HVAC, plastics extrusion, electrical transformers, drum chemicals.</p>";
-    html += "<p>Buyer: the engineer who owns the spec is the preferred champion. The plant manager, owner, purchasing, or whoever signs must be in the room by the quote stage.</p>";
-    html += "<p>Lead with custom pallets and crates, then film and the rest into the same accounts. The one offer is a free line walk. Lead line: “We're in the people business. Packaging is the tool to get there.”</p></div>";
+    html += '<section class="mkt-stage" data-stage="who"><div class="kpi-sec-hdr"><div class="kpi-sec-name">2. Lead sources</div></div>';
     html += '<div class="mkt-h">Leads and line walks by source</div>';
     html += '<div class="mkt-table-wrap"><table class="kpi-table"><thead><tr><th>Lead source</th><th>Companies</th><th>Deals</th></tr></thead><tbody>';
     if (!sourceKeys.length) html += '<tr><td colspan="3">Lead sources load after sign-in. None are stored in this page.</td></tr>';
@@ -214,9 +255,8 @@
     html += "</tbody></table></div>";
     html += '<p class="mkt-hint">Touches here are CRM calls, visits, meetings, huddle touches, and outreach dials. Emails are counted separately. Marketing-sourced walks come from the weekly scorecard and CRM lead source.</p></section>';
 
-    html += '<section class="mkt-stage" data-stage="plan"><div class="kpi-sec-hdr"><div class="kpi-sec-name">4. Marketing plan</div></div>';
-    html += '<div class="mkt-card"><p>LOCKED Dec 28, 2026. One goal: book free line walks with avatar plants. How We Show Up: operations people in a sales world. Friends first, business second. AI-powered, people-led.</p>';
-    html += "<p>Amber runs the playbook. Annie owns order confirmation and the first-order delivery check-in. Nothing posts, sends, or goes live without Rich's OK on that exact draft.</p></div>";
+    html += '<section class="mkt-stage" data-stage="plan"><div class="kpi-sec-hdr"><div class="kpi-sec-name">4. How we show up</div></div>';
+    html += '<div class="mkt-card"><p>Amber runs the playbook. Annie owns order confirmation and the first-order delivery check-in. Nothing posts, sends, or goes live without Rich\'s OK on that exact draft.</p></div>';
     html += '<div class="mkt-h">How We Show Up</div><ul class="mkt-list">';
     [
       "We reply the same business day.",
@@ -311,16 +351,16 @@
       today: new Date().toISOString().slice(0, 10),
       weeks: [], google: [], engines: [], ai: [],
       activity: [], companies: [], deals: [], tally: [], calendar: [],
-      googleMissing: false, enginesMissing: false, calendarMissing: false, error: ""
+      googleMissing: false, enginesMissing: false, calendarMissing: false, activityMissing: false, companiesMissing: false, error: ""
     };
     if (!db) {
       out.error = "Sign in to load marketing numbers.";
       return out;
     }
     var results = await Promise.all([
-      db.from("crm_activity").select("kind, at, by_user").gte("at", "2026-10-01"),
-      db.from("crm_companies").select("lead_source"),
-      db.from("crm_deals").select("lead_source, stage"),
+      db.from("crm_activity").select("kind, at, by_user, company_id, deal_id").gte("at", "2026-10-01"),
+      db.from("crm_companies").select("id, lead_source"),
+      db.from("crm_deals").select("id, company_id, lead_source, stage"),
       db.from("driven_outreach_tally").select("day, owner, dials, convos, appts, emails"),
       db.from("mkt_google_rankings").select("*").order("checked_at", { ascending: true }),
       db.from("mkt_ai_engine_visibility").select("*").order("checked_at", { ascending: true }),
@@ -328,9 +368,13 @@
       db.rpc("l10_marketing_feed"),
       db.from("mkt_content_calendar").select("id, due_date, content_type, title, channel, owner, status, link, notes").order("due_date", { ascending: true })
     ]);
-    out.activity = rowsOf(results[0]).rows;
-    out.companies = rowsOf(results[1]).rows;
+    var activity = rowsOf(results[0]);
+    var companies = rowsOf(results[1]);
+    out.activity = activity.rows;
+    out.companies = companies.rows;
     out.deals = rowsOf(results[2]).rows;
+    out.activityMissing = activity.missing;
+    out.companiesMissing = companies.missing;
     out.tally = rowsOf(results[3]).rows;
     var google = rowsOf(results[4]);
     var engines = rowsOf(results[5]);
@@ -500,6 +544,7 @@
     BRAND_GUIDE_URL: BRAND_GUIDE_URL,
     isOverdue: isOverdue,
     rockProgress: rockProgress,
+    crmRock: crmRock,
     isMarketingSource: isMarketingSource,
     mondayOf: mondayOf
   };
