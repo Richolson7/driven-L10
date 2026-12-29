@@ -5,10 +5,11 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   root.HuddleScore = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
-  var METRICS = ["touches", "calls", "emails", "quotes_sent", "sales_landed", "wins"];
+  var METRICS = ["touches", "calls", "emails", "line_walks", "quotes_sent", "sales_landed", "wins"];
   var CALL_KINDS = { call: 1 };
   var EMAIL_KINDS = { email: 1 };
   var TOUCH_KINDS = { call: 1, email: 1, touch: 1, text: 1, meeting: 1, visit: 1, other: 1 };
+  var LINE_WALK_KINDS = { line_walk: 1, line_walks: 1 };
 
   function pad(n) { return String(n).padStart(2, "0"); }
   function ymdUTC(date) { return date.getUTCFullYear() + "-" + pad(date.getUTCMonth() + 1) + "-" + pad(date.getUTCDate()); }
@@ -88,7 +89,7 @@
     return ymdInChicago(deal.stage_changed_at);
   }
   function emptyCounts() {
-    return { touches: 0, calls: 0, emails: 0, quotes_sent: 0, sales_landed: 0, wins: 0 };
+    return { touches: 0, calls: 0, emails: 0, line_walks: 0, quotes_sent: 0, sales_landed: 0, wins: 0 };
   }
   function addActivity(bucket, kind) {
     if (CALL_KINDS[kind]) bucket.calls += 1;
@@ -165,6 +166,13 @@
         }
         if (day === yesterday) teamY.quotes_sent += 1;
         if (inWindow(day, weekStart, yesterday)) teamW.quotes_sent += 1;
+        return;
+      }
+      /* Line walks are their own metric. They do not count as touches. */
+      if (LINE_WALK_KINDS[kind]) {
+        if (!rep) return;
+        if (day === yesterday) byRep[rep].y.line_walks += 1;
+        if (inWindow(day, weekStart, yesterday)) byRep[rep].w.line_walks += 1;
         return;
       }
       if (!TOUCH_KINDS[kind]) return;
