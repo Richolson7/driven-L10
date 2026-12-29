@@ -79,7 +79,7 @@
   var NUM_KEYS = { price_per_unit: 1, quantity: 1, vendor_price_per_unit: 1, vendor_quantity: 1, freight: 1, ship_to_id: 1, vendor_id: 1, company_id: 1 };
 
   var editingContactId = null;
-  var S = { theme: "dark", view: "pipeline", calcReturn: "", meId: null, authEmail: "", authLocked: false, entered: false, stages: [], team: [], rules: [], fields: [], companies: [], contacts: [], shipTos: [], deals: [], tasks: [], activity: [], stepRows: [], targets: [], outreach: [], products: [], messages: [], sequenceNote: "", targetsNote: "", quotesNote: "", linesNote: "", productsNote: "", messagesNote: "", feedback: "" };
+  var S = { theme: "dark", view: "open-quotes", calcReturn: "", meId: null, authEmail: "", authLocked: false, entered: false, stages: [], team: [], rules: [], fields: [], companies: [], contacts: [], shipTos: [], deals: [], tasks: [], activity: [], stepRows: [], targets: [], outreach: [], products: [], messages: [], sequenceNote: "", targetsNote: "", quotesNote: "", linesNote: "", productsNote: "", messagesNote: "", feedback: "" };
   function rememberCalcReturn(fromView) {
     if (!fromView || fromView === "calculator") return;
     S.calcReturn = fromView;
@@ -1084,7 +1084,7 @@
     });
   }
 
-  var VIEW_CAT = { today: "sales", training: "train", pipeline: "sales", "quote-board": "sales", companies: "sales", vendors: "sales", docs: "admin", tasks: "sales", "sales-marketing": "sales", routes: "ops", calendar: "ops", orders: "ops", reorder: "ops", automations: "admin", sequences: "sales", setup: "admin", calculator: "cs", commissions: "acct", "customer-portal": "cs" };
+  var VIEW_CAT = { "open-quotes": "sales", today: "sales", training: "train", pipeline: "sales", "quote-board": "sales", companies: "sales", vendors: "sales", docs: "admin", tasks: "sales", "sales-marketing": "sales", routes: "ops", calendar: "ops", orders: "ops", reorder: "ops", automations: "admin", sequences: "sales", setup: "admin", calculator: "cs", commissions: "acct", "customer-portal": "cs" };
 
   function pinChrome() {
     var narrow = window.matchMedia && window.matchMedia("(max-width: 820px)").matches;
@@ -1142,6 +1142,7 @@
     var tn = $("#todayCount"); if (tn) { tn.hidden = !todayN; tn.textContent = todayN; }
     var quoteN = window.CRMQuoteBoard ? CRMQuoteBoard.cards({ deals: S.deals, companies: S.companies }).length : 0;
     var qn = $("#quoteBoardCount"); if (qn) { qn.hidden = !quoteN; qn.textContent = quoteN; }
+    var oq = $("#openQuotesCount"); if (oq) { oq.hidden = !quoteN; oq.textContent = quoteN; }
     var pq = pendingQueue().length;
     var sc = $("#seqCount"); if (sc) { sc.hidden = !pq; sc.textContent = pq; }
     var rc = $("#reorderCount");
@@ -1161,8 +1162,8 @@
     if (window.CRMCommissions) CRMCommissions.syncNav();
     var calcCat = S.calcCat || "";
     if (S.view === "calculator" && view && view.dataset.calcTheme === theme && view.dataset.calcCat === calcCat && view.querySelector("iframe.calc-frame")) return;
-    var views = { today: vToday, pipeline: vPipeline, "quote-board": vQuoteBoard, companies: vCompanies, vendors: function () { if (window.CRMVendors) CRMVendors.render(); }, docs: vDocs, tasks: vTasks, "sales-marketing": function () { if (window.CRMSalesMarketing) CRMSalesMarketing.render(CRMDB.db); }, routes: function () { if (window.CRMRoutes) CRMRoutes.show(CRMDB.db, S.companies, S.shipTos); else $("#view").innerHTML = "<p class='banner'>Route planner did not load. Reload the page.</p>"; }, calendar: vCalendar, orders: vOrders, reorder: vReorder, automations: vAutomations, sequences: vSequences, setup: vSetup, calculator: vCalculator, training: vTraining, commissions: function () { if (window.CRMCommissions) CRMCommissions.render(); }, "customer-portal": customerPortalView };
-    (views[S.view] || vPipeline)();
+    var views = { "open-quotes": vOpenQuotes, today: vToday, pipeline: vPipeline, "quote-board": vQuoteBoard, companies: vCompanies, vendors: function () { if (window.CRMVendors) CRMVendors.render(); }, docs: vDocs, tasks: vTasks, "sales-marketing": function () { if (window.CRMSalesMarketing) CRMSalesMarketing.render(CRMDB.db); }, routes: function () { if (window.CRMRoutes) CRMRoutes.show(CRMDB.db, S.companies, S.shipTos); else $("#view").innerHTML = "<p class='banner'>Route planner did not load. Reload the page.</p>"; }, calendar: vCalendar, orders: vOrders, reorder: vReorder, automations: vAutomations, sequences: vSequences, setup: vSetup, calculator: vCalculator, training: vTraining, commissions: function () { if (window.CRMCommissions) CRMCommissions.render(); }, "customer-portal": customerPortalView };
+    (views[S.view] || vOpenQuotes)();
     if (keepScroll) {
       var y = scrollY;
       var dy = drawerY;
@@ -2117,6 +2118,13 @@
       var on = productId != null && productId !== "" && String(productId) === String(p.id);
       return "<tr class='click" + (on ? " on" : "") + "' data-act='q-pick-product' data-id='" + dealId + "' data-i='" + index + "' data-product='" + p.id + "'><td>" + esc(quoteProductSku(p)) + "</td><td>" + esc(String(quoteProductDesc(p)).replace(/\s+/g, " ")) + "</td></tr>";
     }).join("");
+  }
+  function vOpenQuotes() {
+    if (!window.CRMQuoteBoard) {
+      $("#view").innerHTML = "<p class='banner'>Open quotes did not load. Reload the page.</p>";
+      return;
+    }
+    CRMQuoteBoard.showHome({ deals: S.deals, companies: S.companies, tasks: S.tasks });
   }
   function vQuoteBoard() {
     if (!window.CRMQuoteBoard) {

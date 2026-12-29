@@ -180,10 +180,83 @@
     return html;
   }
 
+  function stageLabel(key) {
+    var stage = STAGES.filter(function (item) { return item.key === key; })[0];
+    return stage ? stage.label : key;
+  }
+
+  function quoteDate(deal) {
+    if (deal && deal.quote && deal.quote.date) return String(deal.quote.date).slice(0, 10);
+    if (deal && deal.quote && deal.quote.created_at) return String(deal.quote.created_at).slice(0, 10);
+    if (deal && deal.created_at) return String(deal.created_at).slice(0, 10);
+    return "";
+  }
+
+  function nextFollowUp(deal, tasks) {
+    var dates = (tasks || []).filter(function (task) {
+      if (!task || task.done) return false;
+      if (task.deal_id && deal && +task.deal_id === +deal.id) return true;
+      return !!(task.company_id && deal && +task.company_id === +deal.company_id);
+    }).map(function (task) { return String(task.due || "").slice(0, 10); }).filter(Boolean).sort();
+    return dates[0] || "";
+  }
+
+  function homeRows(input, nowIso) {
+    var deals = ((input && input.deals) || []).filter(isOpenQuote);
+    return cards(input, nowIso).map(function (card) {
+      var deal = deals.filter(function (row) { return row.id === card.id; })[0];
+      return {
+        id: card.id,
+        customer: card.customer,
+        products: card.products,
+        owner: card.owner,
+        stage: stageLabel(card.stage),
+        quoteDate: quoteDate(deal),
+        hours: card.hours,
+        flag: card.flag,
+        followUp: nextFollowUp(deal, input && input.tasks),
+        unlisted: card.unlisted
+      };
+    });
+  }
+
+  function homeHtml(input, nowIso) {
+    var rows = homeRows(input, nowIso);
+    var html = "<div class='sect' id='openQuotesToday'><h2>Open Quotes Today</h2>";
+    html += "<p class='lead'>Every open quote. Oldest first. Age flags turn at 4 business hours, 1 business day, and 2 business days.</p>";
+    if (!rows.length) return html + "<p class='empty'>No open quotes</p></div>";
+    html += "<div class='tablewrap'><table class='oq-table'><thead><tr><th>Customer</th><th>Product / description</th><th>Owner</th><th>Stage</th><th>Quote date</th><th>Age</th><th>Next follow-up</th></tr></thead><tbody>";
+    rows.forEach(function (row) {
+      var products = row.products.length ? row.products.map(esc).join(", ") : "No product yet";
+      var flag = row.flag.label ? " <span class='qb-flag qb-" + row.flag.key + "'>" + esc(row.flag.label) + "</span>" : "";
+      var unlisted = row.unlisted.length
+        ? "<div class='qb-unlisted'>" + esc(FLAG_TEXT) + ": " + row.unlisted.map(function (line) { return esc(line.desc || "New product"); }).join(", ") + "</div>"
+        : "";
+      var today = String(nowIso || new Date().toISOString()).slice(0, 10);
+      var overdue = row.flag.key === "d1" || row.flag.key === "d2" || (row.followUp && row.followUp < today) ? " oq-overdue" : "";
+      html += "<tr class='click" + overdue + "' data-act='open-quote' data-id='" + row.id + "'>";
+      html += "<td>" + esc(row.customer) + "</td>";
+      html += "<td>" + products + unlisted + "</td>";
+      html += "<td>" + esc(row.owner) + "</td>";
+      html += "<td>" + esc(row.stage) + "</td>";
+      html += "<td>" + esc(row.quoteDate || "No date") + "</td>";
+      html += "<td>" + esc(formatHours(row.hours)) + flag + "</td>";
+      html += "<td>" + esc(row.followUp || "None") + "</td>";
+      html += "</tr>";
+    });
+    return html + "</tbody></table></div></div>";
+  }
+
   function show(input, nowIso) {
     var view = document.querySelector("#view");
     if (!view) return;
     view.innerHTML = boardHtml(input, nowIso);
+  }
+
+  function showHome(input, nowIso) {
+    var view = document.querySelector("#view");
+    if (!view) return;
+    view.innerHTML = homeHtml(input, nowIso);
   }
 
   return {
@@ -198,6 +271,9 @@
     canAddToList: canAddToList,
     cards: cards,
     boardHtml: boardHtml,
-    show: show
+    homeRows: homeRows,
+    homeHtml: homeHtml,
+    show: show,
+    showHome: showHome
   };
 });
