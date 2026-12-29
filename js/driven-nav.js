@@ -3,12 +3,11 @@
   var ITEMS = [
     { id: "tasks", label: "Task Tracker", href: "index.html#tasks", panel: "tasks" },
     { id: "meeting", label: "Level 10", href: "index.html#meeting", panel: "meeting" },
-    { id: "marketing", label: "Marketing", href: "index.html#marketing", panel: "marketing" },
-    { id: "sales", label: "Sales", href: "index.html#sales", panel: "sales" },
     { id: "huddle", label: "Morning Huddle", href: "huddle.html" },
-    { id: "crm", label: "CRM", href: "crm.html" },
+    { id: "crm", label: "CRM", href: "crm.html?view=sales-marketing" },
     { id: "vendors", label: "Vendor Portal", href: "vendors.html" },
     { id: "ops", label: "Ops", href: "index.html#ops", panel: "ops" },
+    { id: "scorecard", label: "Scorecard", href: "index.html#l10", panel: "l10" },
     { id: "print", label: "Print", href: "print-scorecard.html" }
   ];
 
@@ -24,8 +23,10 @@
     if (page === "huddle.html") return "huddle";
     if (page === "print-scorecard.html") return "print";
     var hash = (location.hash || "").replace(/^#/, "");
-    if (hash === "meeting" || hash === "marketing" || hash === "sales" || hash === "ops" || hash === "tasks") return hash;
-    if (root.currentPanel) return root.currentPanel === "l10" ? "sales" : root.currentPanel;
+    if (hash === "l10" || hash === "scorecard") return "scorecard";
+    if (hash === "meeting" || hash === "ops" || hash === "tasks") return hash;
+    if (root.currentPanel === "l10") return "scorecard";
+    if (root.currentPanel) return root.currentPanel;
     return "tasks";
   }
 

@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/icon-crm-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700;800&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/driven-shell.css">
 <style>
 :root{
@@ -564,12 +564,11 @@ html.crm-has-session #shell[hidden]{display:block !important}
     <nav class="driven-nav" id="driven-nav" aria-label="Driven">
       <a href="index.html#tasks" data-nav="tasks">Task Tracker</a>
       <a href="index.html#meeting" data-nav="meeting">Level 10</a>
-      <a href="index.html#marketing" data-nav="marketing">Marketing</a>
-      <a href="index.html#sales" data-nav="sales">Sales</a>
       <a href="huddle.html" data-nav="huddle">Morning Huddle</a>
-      <a href="crm.html" data-nav="crm" aria-current="page">CRM</a>
+      <a href="crm.html?view=sales-marketing" data-nav="crm" aria-current="page">CRM</a>
       <a href="vendors.html" data-nav="vendors">Vendor Portal</a>
       <a href="index.html#ops" data-nav="ops">Ops</a>
+      <a href="index.html#l10" data-nav="scorecard">Scorecard</a>
       <a href="print-scorecard.html" data-nav="print">Print</a>
     </nav>
     <nav class="tabs" id="sectionTabs" aria-label="Sections">
@@ -577,6 +576,7 @@ html.crm-has-session #shell[hidden]{display:block !important}
       <button class="tab tab-pin" data-view="pipeline" data-cat="sales">Pipeline<span class="n" id="msgCount" hidden></span></button>
       <button class="tab tab-pin" data-view="companies" data-cat="sales">Companies</button>
       <button class="tab tab-pin" data-view="tasks" data-cat="sales">Follow-ups<span class="n" id="taskCount" hidden></span></button>
+      <button class="tab tab-pin" data-view="sales-marketing" data-cat="sales">Sales &amp; Marketing</button>
       <div class="tab-rest">
         <button class="tab" data-view="calculator" data-cat="cs">Calculators</button>
         <button class="tab" data-view="docs" data-cat="admin">Setup and forms</button>
@@ -647,6 +647,7 @@ html.crm-has-session #shell[hidden]{display:block !important}
 <div id="printArea"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="js/crm-db.js"></script>
 <script src="js/crm-auth.js"></script>
@@ -667,6 +668,9 @@ html.crm-has-session #shell[hidden]{display:block !important}
 <script src="js/crm-messages.js"></script>
 <script src="js/crm-today.js"></script>
 <script src="js/crm-quote-cols.js"></script>
+<script src="js/l10-charts.js"></script>
+<script src="js/l10-marketing.js"></script>
+<script src="js/crm-sales-marketing.js"></script>
 <script src="js/crm-app.js"></script>
 <script>
 if ("serviceWorker" in navigator) {
