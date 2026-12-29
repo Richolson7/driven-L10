@@ -1,0 +1,13 @@
+var assert = require("assert");
+var fs = require("fs");
+var path = require("path");
+var page = fs.readFileSync(path.join(__dirname, "..", "print-scorecard.html"), "utf8");
+assert.ok(page.indexOf("js/l10-print-scorecard.js") >= 0);
+assert.ok(page.indexOf("Week of") < 0 || page.indexOf("print-scorecard") >= 0);
+assert.ok(page.indexOf("-webkit-print-color-adjust:exact") >= 0);
+assert.ok(page.indexOf("print-color-adjust:exact") >= 0);
+var js = fs.readFileSync(path.join(__dirname, "l10-print-scorecard.js"), "utf8");
+assert.ok(js.indexOf("graphs") >= 0);
+assert.ok(js.indexOf("Scorecard data") >= 0);
+assert.ok(js.indexOf("cash_on_hand") >= 0);
+console.log("l10-print-scorecard tests passed");

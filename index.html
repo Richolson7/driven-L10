@@ -395,7 +395,17 @@ body:not(.l10-in) > :not(#authGate):not(script){display:none!important}
 
 <div class="driven-top">
   <div class="driven-brand"><strong>Driven Solutions</strong><span class="tab-badge" id="task-badge">0</span></div>
-  <nav class="driven-nav" id="driven-nav" aria-label="Driven"></nav>
+  <nav class="driven-nav" id="driven-nav" aria-label="Driven">
+    <a href="index.html#tasks" data-nav="tasks">Task Tracker</a>
+    <a href="index.html#meeting" data-nav="meeting">Level 10</a>
+    <a href="index.html#marketing" data-nav="marketing">Marketing</a>
+    <a href="index.html#sales" data-nav="sales">Sales</a>
+    <a href="huddle.html" data-nav="huddle">Morning Huddle</a>
+    <a href="crm.html" data-nav="crm">CRM</a>
+    <a href="vendors.html" data-nav="vendors">Vendor Portal</a>
+    <a href="index.html#ops" data-nav="ops">Ops</a>
+    <a href="print-scorecard.html" data-nav="print">Print</a>
+  </nav>
   <div class="nav-actions" style="padding:0 18px 8px">
     <button type="button" class="tbtn" id="nav-back" onclick="goBack()" hidden>← Back</button>
     <button type="button" class="tbtn" onclick="showPanel('l10')">Scorecard</button>
@@ -494,7 +504,7 @@ body:not(.l10-in) > :not(#authGate):not(script){display:none!important}
   <div class="panel" id="panel-l10">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
       <div class="sec-title" style="margin:0">📋 Sales</div>
-      <button class="tbtn green" onclick="printScorecardOnly()">🖨️ Print Scorecard Only</button>
+      <a class="tbtn green" href="print-scorecard.html">Print scorecard</a>
     </div>
     <p class="sec-sub" id="scorecard-guide">Graphs come first. Each graph shows the last four saved weeks. The solid line is the weekly number. The purple dashed line is the target. Green is on track, amber is watch, red is off track. A week that was never entered is left blank, not drawn as zero. The detailed numbers sit below the graphs. Sign in the same way you open the CRM if the weeks do not load. Use Google if that is how you sign in. The team graphs are sales, wins, ops, and A/R days. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</p>
     <div class="chart-card" id="scorecard-lock" hidden>
