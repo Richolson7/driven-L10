@@ -65,9 +65,9 @@
     { k: "vendor_id", l: "Vendor", t: "vendor", g: "Vendor" },
     { k: "freight", l: "Freight", t: "number", g: "Vendor" },
     { k: "customer_po_number", l: "Customer PO #", t: "text", g: "Order" },
-    { k: "vendor_po_number", l: "Vendor PO #", t: "text", g: "Order" },
+    { k: "vendor_po_number", l: "Vendor INV #", t: "text", g: "Order" },
     { k: "bill_url", l: "Bill link", t: "text", g: "Order" },
-    { k: "customer_po_url", l: "Customer PO link", t: "text", g: "Order" },
+    { k: "customer_po_url", l: "Driven INV #", t: "text", g: "Order" },
     { k: "driven_po_url", l: "Driven PO #", t: "text", g: "Order" },
     { k: "est_ship_date", l: "Estimated ship date", t: "date", g: "Order" },
     { k: "est_delivery_date", l: "Estimated delivery date", t: "date", g: "Order" },
@@ -186,9 +186,17 @@
   function sortedNames(list) { return (list || []).slice().sort(cmpName); }
   function reps() { return sortedNames(S.team.filter(function (t) { return t.team === "sales" && t.active !== false; }).map(function (t) { return t.name; })); }
   function repOptions() {
-    var names = reps().slice();
-    ["House", "Brady"].forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+    var names = reps().filter(function (n) { return n !== "Brady"; });
+    if (names.indexOf("House") < 0) names.push("House");
     return names.sort(cmpName);
+  }
+  function repChoices(selected) {
+    var names = repOptions().slice();
+    if (selected && names.indexOf(selected) < 0) names.push(selected);
+    return names.sort(cmpName);
+  }
+  function salesRepNames() {
+    return reps().filter(function (n) { return n !== "Brady"; });
   }
   function teamByName() { return sortedBy(S.team, "name"); }
   function customersByName() { return sortedBy(S.companies.filter(function (c) { return c.kind !== "vendor" && !c.archived_at; }), "name"); }
@@ -746,7 +754,7 @@
       var ships = sortedBy(S.shipTos.filter(function (s) { return s.company_id === +d.company_id; }), function (s) { return (s.label || "") + " " + (s.address || ""); });
       return "<select " + a + "><option value=''>" + (ships.length ? "Choose…" : "Add a ship-to on the company first") + "</option>" + ships.map(function (s) { return "<option value='" + s.id + "'" + (+v === s.id ? " selected" : "") + ">" + esc(s.label + ": " + s.address) + "</option>"; }).join("") + "</select>";
     }
-    if (f.t === "rep") return "<select " + a + "><option value=''>Choose…</option>" + repOptions().map(function (r) { return "<option" + (v === r ? " selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select>";
+    if (f.t === "rep") return "<select " + a + "><option value=''>Choose…</option>" + repChoices(v).map(function (r) { return "<option" + (v === r ? " selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select>";
     if (f.t === "area") return "<textarea " + a + ">" + esc(v) + "</textarea>";
     if (f.t === "number") return "<input type='number' step='any' " + a + " value='" + esc(v) + "'>";
     if (f.t === "date") return "<input type='date' " + a + " value='" + esc(v) + "'>";
@@ -1331,7 +1339,7 @@
     var wonDeals = S.deals.filter(function (d) { return d.won_at && match(d) && !countedOnHost(d); });
     var wv = wonDeals.reduce(function (a, d) { return a + val(d); }, 0), wc = wonDeals.reduce(function (a, d) { return a + cost(d); }, 0);
     var quotesOut = open.filter(function (d) { return d.stage === "quote_sent"; }).length;
-    var h = introBlock("home") + "<div class='bar'><input type='search' id='q' placeholder='Company or deal' value='" + esc(F.q) + "'><select id='repf'><option value=''>All reps</option>" + reps().map(function (r) { return "<option" + (F.rep === r ? " selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select>";
+    var h = introBlock("home") + "<div class='bar'><input type='search' id='q' placeholder='Company or deal' value='" + esc(F.q) + "'><select id='repf'><option value=''>All reps</option>" + salesRepNames().map(function (r) { return "<option" + (F.rep === r ? " selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select>";
     h += "<select id='stagef'><option value=''>All stages</option>" + S.stages.map(function (s) { return "<option value='" + esc(s.key) + "'" + (F.stage === s.key ? " selected" : "") + ">" + esc(s.name) + "</option>"; }).join("") + "</select>";
     h += "<label class='date'>Ship from <input type='date' id='shipFrom' value='" + esc(F.shipFrom) + "'></label><label class='date'>Ship to <input type='date' id='shipTo' value='" + esc(F.shipTo) + "'></label>";
     h += "<label class='switch'><input type='checkbox' id='showLost'" + (F.showLost ? " checked" : "") + "> Show lost</label>";
@@ -1924,7 +1932,7 @@
     h += "<select id='oscope'><option value='open'" + (orderF.scope === "open" ? " selected" : "") + ">Open (not paid)</option><option value='paid'" + (orderF.scope === "paid" ? " selected" : "") + ">Paid</option><option value='all'" + (orderF.scope === "all" ? " selected" : "") + ">All lines</option></select>";
     h += "<button class='ghost' data-act='orders-csv'>Export CSV</button></div>";
     if (S.linesNote) h += "<p class='banner'>" + esc(S.linesNote) + "</p>";
-    h += "<p class='log'>Same columns as the KPI Order Log, one row per product line. The green columns are calculated. Vendor is a company picklist. Sales rep adds House and Brady from the sheet; they are not team rows. A blank line freight shows the freight saved on the quote or the deal, and that number is not copied onto the line. QuickBooks sync is off, so reaching Customer PO does not create an Estimate. The Google Sheet is not connected.</p>";
+    h += "<p class='log'>Same columns as the KPI Order Log, one row per product line. The green columns are calculated. Vendor is a company picklist. Sales rep adds House from the sheet; House is not a team row. A blank line freight shows the freight saved on the quote or the deal, and that number is not copied onto the line. QuickBooks sync is off, so reaching Customer PO does not create an Estimate. The Google Sheet is not connected.</p>";
     h += "<div class='panel tablewrap orders-scroll'><table class='olog'><thead><tr>";
     h += th("Line Created Date", "lineDate") + th("Customer", "customer") + th("Product Description", "description") + th("Invoice #", "invoice") + th("Sales Rep", "rep") + th("Category", "category") + th("Vendor", "vendor") + th("Qty Ordered", "qty") + th("Unit", "unit") + th("Vendor Price (ea)", "vendorPrice") + th("Freight Cost ($)", "freight") + th("Sell Price (ea)", "sellPrice");
     h += "<th>Order Revenue ($)</th><th>Vendor Cost ($)</th><th>Overall Cost ($)</th><th>Gross Profit ($)</th><th>Margin %</th>";
@@ -1937,7 +1945,7 @@
       h += "<td>" + sel(pack.customers, r.customerId, "data-od='" + r.dealId + ":company_id'", function (c) { return c.name; }) + "</td>";
       h += "<td><input " + id + ":desc' value='" + esc(r.description) + "' aria-label='Product description'></td>";
       h += "<td><input " + id + ":invoice_number' value='" + esc(r.invoice) + "' aria-label='Invoice number'></td>";
-      h += "<td><select " + id + ":sales_rep'>" + repOptions().map(function (n) { return "<option" + (r.rep === n ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("") + "</select></td>";
+      h += "<td><select " + id + ":sales_rep'>" + repChoices(r.rep).map(function (n) { return "<option" + (r.rep === n ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("") + "</select></td>";
       h += "<td><select " + id + ":category'><option value=''>Choose…</option>" + categoryOptions(r.category) + "</select></td>";
       h += "<td>" + sel(pack.vendors, r.vendorId, id + ":vendor_id'", function (c) { return c.name; }) + "</td>";
       h += "<td><input type='number' step='any' " + id + ":qty' value='" + esc(r.qty == null ? "" : r.qty) + "' aria-label='Qty ordered'></td>";
@@ -2097,7 +2105,7 @@
       "<div class='f'><label>Customer</label>" + companyPick({ selected: q.company_id, attr: "data-q='company_id'", placeholder: "Search customers" }) + "</div>" +
       "<div class='f'><label>Attention</label>" + sel("data-q='contact_id'", cons, q.contact_id, function (o) { return o.name; }) + "</div>" +
       "<div class='f'><label>Ship-to</label>" + sel("data-q='ship_to_id'", ships, q.ship_to_id, function (o) { return o.label + ": " + o.address; }) + "</div>" +
-      "<div class='f'><label>Sales rep</label><select data-q='rep'>" + repOptions().map(function (r) { return "<option" + (q.rep === r ? " selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select></div>" +
+      "<div class='f'><label>Sales rep</label><select data-q='rep'>" + repChoices(q.rep).map(function (r) { return "<option" + (q.rep === r ? " selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select></div>" +
       "<div class='f'><label>Quote date</label><input type='date' data-q='date' value='" + esc(q.date || "") + "'></div>" +
       "<div class='f'><label>Quote sent date</label><input type='date' data-q='sent_date' value='" + esc(q.sent_date || "") + "'></div>" +
       "<div class='f'><label>Valid for (days)</label><input type='number' data-q='valid' value='" + esc(q.valid || 30) + "'></div>" +
@@ -2680,7 +2688,7 @@
     if (name) name.focus();
   }
   function newDealModal(pre) {
-    openModal("<h2>New deal</h2><div class='fields'><div class='f wide'><label>Find customer</label><div class='find-row'>" + companyPick({ id: "ndCo", selected: pre, placeholder: "Find customer" }) + "<button type='button' class='ghost' data-act='nd-new-show'>New Customer</button></div></div><div class='f wide' id='ndFacts'></div><div class='f wide'><label>Contact</label><select id='ndCt'>" + dealContactOptions(pre, "") + "</select></div><div class='f wide'><label>Brief description</label><input id='ndDesc' placeholder='Short name, like stretch wrap'></div><div class='f'><label>Sales rep</label><select id='ndRep'>" + reps().map(function (r) { return "<option>" + esc(r) + "</option>"; }).join("") + "</select></div></div><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='primary' data-act='nd-ok'>Create deal</button></div>");
+    openModal("<h2>New deal</h2><div class='fields'><div class='f wide'><label>Find customer</label><div class='find-row'>" + companyPick({ id: "ndCo", selected: pre, placeholder: "Find customer" }) + "<button type='button' class='ghost' data-act='nd-new-show'>New Customer</button></div></div><div class='f wide' id='ndFacts'></div><div class='f wide'><label>Contact</label><select id='ndCt'>" + dealContactOptions(pre, "") + "</select></div><div class='f wide'><label>Brief description</label><input id='ndDesc' placeholder='Short name, like stretch wrap'></div><div class='f'><label>Sales rep</label><select id='ndRep'>" + salesRepNames().map(function (r) { return "<option>" + esc(r) + "</option>"; }).join("") + "</select></div></div><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='primary' data-act='nd-ok'>Create deal</button></div>");
     var coSel = $("#ndCo");
     if (!coSel) return;
     if (coSel.focus) coSel.focus();

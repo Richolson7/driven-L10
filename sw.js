@@ -1,6 +1,6 @@
 /* App shell only. HTML, scripts, icons, and the two manifests.
    Supabase, JSON, and anything outside this list are never stored. */
-var CACHE = "driven-shell-v10";
+var CACHE = "driven-shell-v12";
 var PRECACHE = [
   "./index.html",
   "./crm.html",

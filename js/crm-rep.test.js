@@ -42,5 +42,9 @@ assert.ok(app.indexOf("Q.defaultQuoteRep") >= 0);
 assert.ok(app.indexOf("Q.quoteRepOnLoad") >= 0);
 assert.ok(app.indexOf("Q.keepQuoteRep") >= 0);
 assert.ok(app.indexOf('if (key === "sales_rep") d.quote.rep = line.sales_rep || "";') >= 0);
+assert.ok(app.indexOf('["House", "Brady"]') < 0);
+assert.ok(app.indexOf('n !== "Brady"') >= 0);
+assert.ok(app.indexOf("function repChoices") >= 0);
+assert.ok(app.indexOf("House and Brady") < 0);
 
 console.log("crm-rep tests ok");
