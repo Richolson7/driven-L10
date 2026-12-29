@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/driven-shell.css">
 <style>
 
 :root{
@@ -375,26 +376,16 @@ button.tab{background:none;cursor:pointer;font:inherit}
     <button class="ghost" type="button" id="gateMode">First time? Create your password</button>
     <button class="linkbtn" type="button" id="gateForgot">Forgot password</button>
     <p id="gateMsg" class="gate-msg" role="status"></p>
-    <nav class="app-switch" aria-label="Driven" style="margin-top:8px">
-      <a href="index.html">Home</a>
-      <a href="crm.html">CRM</a>
-      <a href="vendors.html" aria-current="page">Vendors</a>
-      <a href="huddle.html">Huddle</a>
-    </nav>
+    <nav class="driven-nav" id="driven-nav-gate" aria-label="Driven"></nav>
   </form>
 </div>
 <div id="shell" hidden>
 <header class="top">
   <div class="brand">
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/><path d="M3 7l9 4 9-4M12 11v10" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/></svg></div>
-    <h1>Driven CRM</h1>
-    <nav class="app-switch" aria-label="Driven">
-      <a href="index.html">Home</a>
-      <a href="crm.html">CRM</a>
-      <a href="vendors.html" aria-current="page">Vendors</a>
-      <a href="huddle.html">Huddle</a>
-    </nav>
+    <h1>Vendor Portal</h1>
   </div>
+  <nav class="driven-nav" id="driven-nav" aria-label="Driven"></nav>
   <div class="spacer"></div>
   <button class="cat-ctl train" type="button" id="tourBtn">Take the tour</button>
   <span class="log" id="whoLabel">Signed in</span>
@@ -418,5 +409,6 @@ button.tab{background:none;cursor:pointer;font:inherit}
 <script src="js/crm-vendor-order.js"></script>
 <script src="js/crm-vendors.js"></script>
 <script src="js/vendors-shell.js"></script>
+<script src="js/driven-nav.js"></script>
 </body>
 </html>

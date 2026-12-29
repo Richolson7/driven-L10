@@ -1,0 +1,346 @@
+/* Team marketing view for the L10 hub.
+   Same sections and tables as the Command Center Marketing tab,
+   without budget, pay, margin, or net-income figures. */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  root.L10Marketing = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  var ROCK_GOAL = 26;
+  var GATES = [
+    { date: "2027-01-31", walks: 8, label: "8 by Jan 31" },
+    { date: "2027-02-28", walks: 17, label: "17 by Feb 28" },
+    { date: "2027-03-31", walks: 26, label: "26 by Mar 31" }
+  ];
+  var REACH_CHANNELS = [
+    { name: "LinkedIn first", goal: "Company page 3 posts a week, Rich profile 2 a week, daily comments on target accounts." },
+    { name: "drivensol.com SEO and custom-packaging hub", goal: "People-business homepage, /custom-packaging hub, weekly Google Business Profile post. Nothing goes live without Rich's OK." },
+    { name: "Weekly video and Reels", goal: "One phone video a week, plus the Reels plan. Amber owns filming." },
+    { name: "Email nurture", goal: "New leads, dormant prospects, and the monthly Driven Brief. One owner per contact." },
+    { name: "Facebook and Instagram", goal: "Monday through Friday, adapted from LinkedIn. No links in captions." },
+    { name: "Monthly events", goal: "One event a month as the baseline. Rich goes, plus Amber. Nothing registered or paid without Rich's OK." }
+  ];
+  var RANK_CATEGORIES = [
+    "custom packaging", "industrial packaging", "custom pallets", "wood crates",
+    "stretch film", "shrink film", "corrugated boxes", "packaging supplies", "VMI packaging distributor"
+  ];
+  var RANK_LOCATIONS = ["River Falls WI", "Hudson WI", "Eau Claire WI", "Twin Cities", "Minneapolis", "western Wisconsin"];
+  var ENGINES = [
+    { key: "chatgpt", label: "ChatGPT" },
+    { key: "claude", label: "Claude" },
+    { key: "grok", label: "Grok" },
+    { key: "gemini", label: "Gemini" },
+    { key: "perplexity", label: "Perplexity" },
+    { key: "google_ai_overview", label: "Google AI Overview" }
+  ];
+  var ENGINE_PROMPTS = [
+    "best custom packaging supplier near River Falls WI",
+    "who makes custom wood crates in western Wisconsin",
+    "stretch film supplier Twin Cities",
+    "packaging supplier River Falls WI",
+    "custom pallets Twin Cities",
+    "vendor managed inventory packaging Wisconsin"
+  ];
+  var WALK_FIELDS = ["walks_linkedin", "walks_website", "walks_email", "walks_google_ai", "walks_fb_ig", "walks_marketplace"];
+  var MARKETING_SOURCES = {
+    linkedin: 1, website: 1, email: 1, google: 1, ai: 1, facebook: 1, instagram: 1,
+    marketplace: 1, fb: 1, ig: 1, seo: 1, "google / ai search": 1, "facebook / instagram": 1
+  };
+  var WEEKLY = [
+    { day: "Monday", detail: "Posts go out. Numbers reviewed after L10. LinkedIn company and profile, Facebook and Instagram, Google Business Profile." },
+    { day: "Tuesday", detail: "Company LinkedIn post. Facebook and Instagram. Monthly blog the first Tuesday." },
+    { day: "Wednesday", detail: "Company LinkedIn post. Facebook and Instagram. Rich shoots the weekly phone video." },
+    { day: "Thursday", detail: "Rich profile post plus the weekly video, cut for LinkedIn, Reels, and Facebook." },
+    { day: "Friday", detail: "Company LinkedIn post. Facebook and Instagram. driven-mkt drafts next week's batch. Rich OKs it in one pass." },
+    { day: "Every other week", detail: "Amber runs a one-hour Reels batch. Target 2 Reels a week." },
+    { day: "Monthly", detail: "One local event. Driven Brief on the first Friday. AI visibility check." }
+  ];
+  var MILESTONES = [
+    { date: "2026-12-31", title: "Marketing Plan walkthrough" },
+    { date: "2027-01-01", title: "How We Show Up playbook and Reels plan due to Rich" },
+    { date: "2027-01-31", title: "8 marketing-sourced line walks" },
+    { date: "2027-02-28", title: "17 marketing-sourced line walks" },
+    { date: "2027-03-31", title: "26 marketing-sourced line walks" }
+  ];
+  var THEMES = [
+    ["Jan", "New-year reset"], ["Feb", "Reliability and vendor consolidation"], ["Mar", "Sustainability"],
+    ["Apr", "Plant tour month (the free line walk)"], ["May", "Summer scaling"], ["Jun", "Mid-year review"],
+    ["Jul", "VCI and industrial"], ["Aug", "Peak prep"], ["Sep", "Peak readiness"],
+    ["Oct", "Sustainability reporting"], ["Nov", "Referral push"], ["Dec", "Year-end planning"]
+  ];
+
+  function esc(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function mondayOf(iso) {
+    var day = String(iso || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return "";
+    var date = new Date(day + "T00:00:00Z");
+    var wd = date.getUTCDay();
+    date.setUTCDate(date.getUTCDate() - (wd === 0 ? 6 : wd - 1));
+    return date.toISOString().slice(0, 10);
+  }
+  function prettyDate(iso) {
+    var day = String(iso || "").slice(0, 10);
+    var match = day.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return day || "—";
+    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return months[+match[2] - 1] + " " + (+match[3]);
+  }
+  function walkTotal(row) {
+    return WALK_FIELDS.reduce(function (sum, key) {
+      var n = row && row[key];
+      return sum + (n == null || n === "" ? 0 : +n || 0);
+    }, 0);
+  }
+  function rockProgress(weeks, asOf) {
+    var actual = 0;
+    (weeks || []).forEach(function (row) {
+      if (!asOf || String(row.week_of) <= asOf) actual += walkTotal(row);
+    });
+    var gate = GATES[0];
+    GATES.forEach(function (item) { if (!asOf || asOf >= item.date) gate = item; });
+    return { actual: actual, goal: ROCK_GOAL, gate: gate, onTrack: actual >= (asOf && asOf < "2027-01-31" ? 0 : gate.walks) };
+  }
+  function isMarketingSource(value) {
+    var key = String(value || "").trim().toLowerCase();
+    return !!MARKETING_SOURCES[key];
+  }
+  function countBy(rows, keyFn) {
+    var out = {};
+    (rows || []).forEach(function (row) {
+      var key = keyFn(row) || "(blank)";
+      out[key] = (out[key] || 0) + 1;
+    });
+    return out;
+  }
+  function latestWeek(weeks) {
+    return (weeks || []).slice().sort(function (a, b) {
+      return String(b.week_of).localeCompare(String(a.week_of));
+    })[0] || null;
+  }
+  function channelLive(channel, latest) {
+    if (!latest) return "No saved week yet";
+    if (channel.name.indexOf("LinkedIn") === 0) {
+      return "Last saved week: company " + (latest.posts_linkedin_company == null ? "—" : latest.posts_linkedin_company) +
+        ", profile " + (latest.posts_linkedin_profile == null ? "—" : latest.posts_linkedin_profile);
+    }
+    if (channel.name.indexOf("SEO") >= 0) return "GBP posts " + (latest.posts_gbp == null ? "—" : latest.posts_gbp);
+    if (channel.name.indexOf("video") >= 0) return "Videos shipped " + (latest.posts_video == null ? "—" : latest.posts_video);
+    if (channel.name.indexOf("Facebook") === 0) return "FB/IG posts " + (latest.posts_fb_ig == null ? "—" : latest.posts_fb_ig);
+    if (channel.name.indexOf("Email") === 0) return "Email nurture is logged on the weekly marketing scorecard.";
+    return "Events are logged when a week records them.";
+  }
+
+  function render(model) {
+    model = model || {};
+    var latest = latestWeek(model.weeks);
+    var rock = rockProgress(model.weeks, model.today);
+    var sourceCounts = countBy(model.companies, function (row) { return row.lead_source || "(blank)"; });
+    var dealCounts = countBy(model.deals, function (row) { return row.lead_source || "(blank)"; });
+    var sourceKeys = Object.keys(sourceCounts).concat(Object.keys(dealCounts)).filter(function (key, i, all) {
+      return all.indexOf(key) === i;
+    }).sort();
+    var marketingWalks = (model.deals || []).filter(function (row) { return isMarketingSource(row.lead_source); }).length;
+
+    var weeks = {};
+    (model.activity || []).forEach(function (row) {
+      var week = mondayOf(row.at);
+      if (!week) return;
+      if (!weeks[week]) weeks[week] = { touches: 0, emails: 0, walks: 0 };
+      if (row.kind === "call" || row.kind === "visit" || row.kind === "touch" || row.kind === "meeting" || row.kind === "line_walk") weeks[week].touches += 1;
+      if (row.kind === "email") weeks[week].emails += 1;
+      if (row.kind === "visit" || row.kind === "meeting" || row.kind === "line_walk") weeks[week].walks += 1;
+    });
+    (model.tally || []).forEach(function (row) {
+      var week = mondayOf(row.day);
+      if (!week) return;
+      if (!weeks[week]) weeks[week] = { touches: 0, emails: 0, walks: 0 };
+      weeks[week].touches += (+row.dials || 0);
+      weeks[week].emails += (+row.emails || 0);
+    });
+    var weekKeys = Object.keys(weeks).sort().slice(-8);
+
+    var html = "";
+    html += '<div class="mkt-summary">';
+    html += '<div class="stat-card"><div class="stat-num">' + rock.actual + '</div><div class="stat-lbl">Marketing line walks of 26</div></div>';
+    html += '<div class="stat-card"><div class="stat-num">' + marketingWalks + '</div><div class="stat-lbl">Deals tagged marketing source</div></div>';
+    html += '<div class="stat-card"><div class="stat-num">56</div><div class="stat-lbl">Team touches / week target</div></div>';
+    html += '<div class="stat-card"><div class="stat-num">4</div><div class="stat-lbl">Team line walks / week</div></div>';
+    html += "</div>";
+    html += '<p class="sec-sub">Amber runs marketing. driven-mkt drafts. Rich approves every post, email, and spend. Team view: no budget or financial figures.</p>';
+
+    html += '<section class="mkt-stage" data-stage="brand"><div class="kpi-sec-hdr"><div class="kpi-sec-name">1. Brand reach by channel</div></div>';
+    html += '<p class="sec-sub">How the brand gets out. LinkedIn first. Paid ads stay off until after $2M revenue.</p>';
+    html += '<div class="mkt-table-wrap"><table class="kpi-table"><thead><tr><th>#</th><th>Channel</th><th>Goal</th><th>Live numbers</th></tr></thead><tbody>';
+    REACH_CHANNELS.forEach(function (channel, index) {
+      html += "<tr><td>" + (index + 1) + "</td><td>" + esc(channel.name) + "</td><td>" + esc(channel.goal) + "</td><td>" + esc(channelLive(channel, latest)) + "</td></tr>";
+    });
+    html += "</tbody></table></div></section>";
+
+    html += '<section class="mkt-stage" data-stage="who"><div class="kpi-sec-hdr"><div class="kpi-sec-name">2. Who we talk to</div></div>';
+    html += '<div class="mkt-card"><div class="mkt-h">Target market</div><p>B2B manufacturing plants within about 150 miles of River Falls. Food companies are in. No retail sellers. Delivery on our own truck within 35 miles; trusted shipping partners farther out.</p></div>';
+    html += '<div class="mkt-card"><div class="mkt-h">Target customer</div><p>A B2B manufacturing plant, $10M–$100M annual revenue, whose product will not ship on a standard 48x40 pallet. Needs packaging materials and packaging systems. Values service and reliability over the lowest price.</p>';
+    html += "<p>Plant types, in order: roll and sheet converters, metal fabrication and machining, industrial machinery, coils and HVAC, plastics extrusion, electrical transformers, drum chemicals.</p>";
+    html += "<p>Buyer: the engineer who owns the spec is the preferred champion. The plant manager, owner, purchasing, or whoever signs must be in the room by the quote stage.</p>";
+    html += "<p>Lead with custom pallets and crates, then film and the rest into the same accounts. The one offer is a free line walk. Lead line: “We're in the people business. Packaging is the tool to get there.”</p></div>";
+    html += '<div class="mkt-h">Leads and line walks by source</div>';
+    html += '<div class="mkt-table-wrap"><table class="kpi-table"><thead><tr><th>Lead source</th><th>Companies</th><th>Deals</th></tr></thead><tbody>';
+    if (!sourceKeys.length) html += '<tr><td colspan="3">Lead sources load after sign-in. None are stored in this page.</td></tr>';
+    sourceKeys.forEach(function (key) {
+      html += "<tr><td>" + esc(key) + "</td><td>" + (sourceCounts[key] || 0) + "</td><td>" + (dealCounts[key] || 0) + "</td></tr>";
+    });
+    html += "</tbody></table></div></section>";
+
+    html += '<section class="mkt-stage" data-stage="touches"><div class="kpi-sec-hdr"><div class="kpi-sec-name">3. Touches vs target</div></div>';
+    html += '<p class="sec-sub">Team funnel: 2,880 touches, 192 line walks, 96 quotes, 24 new customers, 8 new core customers. Rich and Landon each: 28 touches and 2 line walks a week. Marketing rock: 26 marketing-sourced line walks by Mar 31 (8 by Jan 31, 17 by Feb 28).</p>';
+    html += '<div class="mkt-track"><div class="mkt-fill" style="width:' + Math.min(100, Math.round((rock.actual / ROCK_GOAL) * 100)) + '%"></div></div>';
+    html += "<p>" + rock.actual + " marketing line walks of 26. On track means 8 by Jan 31 and 17 by Feb 28.</p>";
+    html += '<div class="mkt-table-wrap"><table class="kpi-table"><thead><tr><th>Week</th><th>Touches</th><th>Target</th><th>Emails</th><th>Visits, meetings, or line walks</th></tr></thead><tbody>';
+    if (!weekKeys.length) html += '<tr><td colspan="5">No CRM touches in the loaded window yet.</td></tr>';
+    weekKeys.forEach(function (week) {
+      var row = weeks[week];
+      html += "<tr><td>" + esc(prettyDate(week)) + "</td><td>" + row.touches + "</td><td>56</td><td>" + row.emails + "</td><td>" + row.walks + "</td></tr>";
+    });
+    html += "</tbody></table></div>";
+    html += '<p class="mkt-hint">Touches here are CRM calls, visits, meetings, huddle touches, and outreach dials. Emails are counted separately. Marketing-sourced walks come from the weekly scorecard and CRM lead source.</p></section>';
+
+    html += '<section class="mkt-stage" data-stage="plan"><div class="kpi-sec-hdr"><div class="kpi-sec-name">4. Marketing plan</div></div>';
+    html += '<div class="mkt-card"><p>LOCKED Dec 28, 2026. One goal: book free line walks with avatar plants. How We Show Up: operations people in a sales world. Friends first, business second. AI-powered, people-led.</p>';
+    html += "<p>Amber runs the playbook. Annie owns order confirmation and the first-order delivery check-in. Nothing posts, sends, or goes live without Rich's OK on that exact draft.</p></div>";
+    html += '<div class="mkt-h">How We Show Up</div><ul class="mkt-list">';
+    [
+      "We reply the same business day.",
+      "We call people back when we say we will.",
+      "We show up on time, ready, and listen more than we talk.",
+      "We send a recap within 24 hours of every visit.",
+      "We say thank you in writing, by hand.",
+      "If something goes wrong, we own it and fix it.",
+      "We treat clients like friends."
+    ].forEach(function (line) { html += "<li>" + esc(line) + "</li>"; });
+    html += "</ul></section>";
+
+    html += '<section class="mkt-stage" data-stage="calendar"><div class="kpi-sec-hdr"><div class="kpi-sec-name">5. Marketing schedule and calendar</div></div>';
+    html += '<div class="mkt-h">Weekly cadence</div><div class="mkt-table-wrap"><table class="kpi-table"><thead><tr><th>When</th><th>What happens</th></tr></thead><tbody>';
+    WEEKLY.forEach(function (row) {
+      html += "<tr><td>" + esc(row.day) + "</td><td>" + esc(row.detail) + "</td></tr>";
+    });
+    html += "</tbody></table></div>";
+    html += '<div class="mkt-h">Q1 2027 dated milestones</div><div class="mkt-table-wrap"><table class="kpi-table"><thead><tr><th>Date</th><th>Milestone</th></tr></thead><tbody>';
+    MILESTONES.forEach(function (row) {
+      html += "<tr><td>" + esc(row.date) + "</td><td>" + esc(row.title) + "</td></tr>";
+    });
+    html += "</tbody></table></div>";
+    html += '<div class="mkt-h">2027 monthly themes</div><div class="mkt-table-wrap"><table class="kpi-table"><thead><tr><th>Month</th><th>Theme</th></tr></thead><tbody>';
+    THEMES.forEach(function (row) {
+      html += "<tr><td>" + esc(row[0]) + "</td><td>" + esc(row[1]) + "</td></tr>";
+    });
+    html += "</tbody></table></div></section>";
+
+    html += '<section class="mkt-stage" data-stage="google"><div class="kpi-sec-hdr"><div class="kpi-sec-name">6. Google rankings</div></div>';
+    var google = model.google || [];
+    html += '<p class="sec-sub">' + (model.googleMissing
+      ? "The rankings table is not readable yet. Positions stay blank. No rank is invented."
+      : google.length
+        ? "Latest organic and Maps position for each category and area."
+        : "No Google checks are saved yet. Positions stay blank until a baseline check is filled in. No rank is invented.") + "</p>";
+    html += '<div class="mkt-table-wrap"><table class="kpi-table"><thead><tr><th>Keyword</th><th>Area</th><th>Organic</th><th>Maps / local</th><th>Checked</th></tr></thead><tbody>';
+    RANK_CATEGORIES.forEach(function (category) {
+      RANK_LOCATIONS.forEach(function (location) {
+        var keyword = category + " " + location;
+        function latestRank(type) {
+          var hits = google.filter(function (row) {
+            return row.keyword === keyword && row.location === location && row.result_type === type;
+          }).sort(function (a, b) { return String(a.checked_at).localeCompare(String(b.checked_at)); });
+          return hits.length ? hits[hits.length - 1] : null;
+        }
+        var organic = latestRank("organic");
+        var local = latestRank("local");
+        var checked = organic || local;
+        html += "<tr><td>" + esc(keyword) + "</td><td>" + esc(location) + "</td><td>" +
+          (organic && organic.position != null ? "#" + organic.position : "—") + "</td><td>" +
+          (local && local.position != null ? "#" + local.position : "—") + "</td><td>" +
+          esc(checked ? prettyDate(String(checked.checked_at).slice(0, 10)) : "Not checked yet") + "</td></tr>";
+      });
+    });
+    html += "</tbody></table></div></section>";
+
+    html += '<section class="mkt-stage" data-stage="ai"><div class="kpi-sec-hdr"><div class="kpi-sec-name">7. AI visibility</div></div>';
+    var engines = model.engines || [];
+    html += '<p class="sec-sub">' + (model.enginesMissing
+      ? "The AI visibility table is not readable yet. Checks stay blank."
+      : engines.length
+        ? "Latest check for each packaging search."
+        : "No engine checks are saved yet. ChatGPT, Claude, Grok, Gemini, Perplexity, and Google AI Overview stay blank until a check is filled in. Dec 14 web-search baseline: 3 of 10.") + "</p>";
+    ENGINE_PROMPTS.forEach(function (prompt) {
+      html += '<div class="mkt-ai-row"><div class="mkt-h">' + esc(prompt) + '</div><div class="mkt-engine-grid">';
+      ENGINES.forEach(function (engine) {
+        var hits = engines.filter(function (row) {
+          return row.prompt === prompt && row.engine === engine.key;
+        }).sort(function (a, b) { return String(a.checked_at).localeCompare(String(b.checked_at)); });
+        var last = hits.length ? hits[hits.length - 1] : null;
+        var tone = !last ? "na" : last.mentioned ? "yes" : "no";
+        var label = !last ? "Not checked yet" : last.mentioned ? ("Named" + (last.position != null ? " · #" + last.position : "")) : "Not named";
+        html += '<div class="mkt-engine"><b>' + esc(engine.label) + '</b><span class="' + tone + '">' + esc(label) + "</span></div>";
+      });
+      html += "</div></div>";
+    });
+    html += "</section>";
+    return html;
+  }
+
+  function rowsOf(result) {
+    if (!result || result.error) return { rows: [], missing: true };
+    return { rows: result.data || [], missing: false };
+  }
+
+  async function load(db) {
+    var out = {
+      today: new Date().toISOString().slice(0, 10),
+      weeks: [], google: [], engines: [], ai: [],
+      activity: [], companies: [], deals: [], tally: [],
+      googleMissing: false, enginesMissing: false, error: ""
+    };
+    if (!db) {
+      out.error = "Sign in to load marketing numbers.";
+      return out;
+    }
+    var results = await Promise.all([
+      db.from("crm_activity").select("kind, at, by_user").gte("at", "2026-10-01"),
+      db.from("crm_companies").select("lead_source"),
+      db.from("crm_deals").select("lead_source, stage"),
+      db.from("driven_outreach_tally").select("day, owner, dials, convos, appts, emails"),
+      db.from("mkt_google_rankings").select("*").order("checked_at", { ascending: true }),
+      db.from("mkt_ai_engine_visibility").select("*").order("checked_at", { ascending: true }),
+      db.from("mkt_weekly_scorecard").select("week_of, walks_linkedin, walks_website, walks_email, walks_google_ai, walks_fb_ig, walks_marketplace, posts_linkedin_company, posts_linkedin_profile, posts_fb_ig, posts_gbp, posts_video, website_sessions, gbp_views").order("week_of", { ascending: true }),
+      db.rpc("l10_marketing_feed")
+    ]);
+    out.activity = rowsOf(results[0]).rows;
+    out.companies = rowsOf(results[1]).rows;
+    out.deals = rowsOf(results[2]).rows;
+    out.tally = rowsOf(results[3]).rows;
+    var google = rowsOf(results[4]);
+    var engines = rowsOf(results[5]);
+    var weeks = rowsOf(results[6]);
+    var feed = results[7] && !results[7].error ? results[7].data : null;
+    out.google = google.missing && feed ? (feed.google || []) : google.rows;
+    out.engines = engines.missing && feed ? (feed.engines || []) : engines.rows;
+    out.weeks = weeks.missing && feed ? (feed.weeks || []) : weeks.rows;
+    out.googleMissing = google.missing && !(feed && feed.google);
+    out.enginesMissing = engines.missing && !(feed && feed.engines);
+    return out;
+  }
+
+  return {
+    ROCK_GOAL: ROCK_GOAL,
+    GATES: GATES,
+    REACH_CHANNELS: REACH_CHANNELS,
+    MILESTONES: MILESTONES,
+    render: render,
+    load: load,
+    rockProgress: rockProgress,
+    isMarketingSource: isMarketingSource,
+    mondayOf: mondayOf
+  };
+});
