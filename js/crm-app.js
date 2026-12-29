@@ -281,7 +281,7 @@
     var c = row.custom || {};
     var d = {
       id: row.id, company_id: row.company_id, ship_to_id: row.ship_to_id, description: row.description || "",
-      stage: row.stage || "working_on_quote", stage_changed_at: day(row.stage_changed_at) || TODAY,
+      stage: row.stage || "working_on_quote", stage_changed_at: day(row.stage_changed_at) || TODAY, created_at: row.created_at || null,
       sales_rep: row.sales_rep || "", price_per_unit: row.price_per_unit, quantity: row.quantity,
       vendor_id: row.vendor_id, vendor_price_per_unit: row.vendor_price_per_unit, vendor_quantity: row.vendor_quantity,
       quote_sent_date: day(row.quote_sent_date), customer_po_number: row.customer_po_number || "", customer_po_url: row.customer_po_url || "",
@@ -405,7 +405,8 @@
     return {
       line_id: l.id, product_id: l.product_id || null, qb_item_id: l.qb_item_id || "", desc: l.description || "", qty: l.quantity, unit: l.unit || "",
       vendor_id: l.vendor_id, cost: l.vendor_price, price: l.sell_price, freight: l.freight, category: l.category || "",
-      invoice_number: l.invoice_number || "", line_date: day(l.line_date), sales_rep: l.sales_rep || ""
+      invoice_number: l.invoice_number || "", line_date: day(l.line_date), sales_rep: l.sales_rep || "",
+      new_product: !!l.new_product, spec: l.spec || ""
     };
   }
   async function loadQuoteTables() {
@@ -423,7 +424,8 @@
       d.quote = {
         id: h.id, db: true, number: h.number, company_id: h.company_id, ship_to_id: h.ship_to_id, contact_id: h.contact_id,
         rep: Q.keepQuoteRep(h.rep, jsonRep), date: day(h.quote_date), valid: h.valid_days || 30, status: h.status || "draft", sent_date: day(h.sent_date),
-        po: h.customer_po || "", freight: h.freight, terms: h.terms || Q.TERMS, lines: lines
+        po: h.customer_po || "", freight: h.freight, terms: h.terms || Q.TERMS, lines: lines,
+        board_stage: h.board_stage || "", created_at: h.created_at || null
       };
     });
   }
@@ -890,7 +892,7 @@
   async function saveQuoteDoc(d) {
     if (quotesApi && d.quote) {
       var q = d.quote;
-      var header = { deal_id: d.id, company_id: q.company_id || null, ship_to_id: q.ship_to_id || null, contact_id: q.contact_id || null, number: q.number || null, quote_date: q.date || null, valid_days: +q.valid || 30, status: q.status || "draft", terms: q.terms || null, sent_date: q.sent_date || null, customer_po: q.po || null, rep: q.rep || null, freight: q.freight == null || q.freight === "" ? null : q.freight, updated_at: new Date().toISOString() };
+      var header = { deal_id: d.id, company_id: q.company_id || null, ship_to_id: q.ship_to_id || null, contact_id: q.contact_id || null, number: q.number || null, quote_date: q.date || null, valid_days: +q.valid || 30, status: q.status || "draft", terms: q.terms || null, sent_date: q.sent_date || null, customer_po: q.po || null, rep: q.rep || null, freight: q.freight == null || q.freight === "" ? null : q.freight, board_stage: q.board_stage || null, updated_at: new Date().toISOString() };
       var saved;
       if (q.id && q.db) saved = await CRMDB.update("crm_quotes", q.id, header, "quote");
       else saved = await CRMDB.insert("crm_quotes", header, "quote");
@@ -910,6 +912,8 @@
           quantity: l.qty == null || l.qty === "" ? null : l.qty, unit: l.unit || null,
           freight: l.freight == null || l.freight === "" ? null : l.freight,
           sell_price: l.price == null || l.price === "" ? null : l.price,
+          new_product: !!(l.new_product || (!l.product_id && String(l.desc || "").trim() && !String(l.qb_item_id || "").trim())),
+          spec: l.spec || null,
           updated_at: new Date().toISOString()
         };
         if (moneyCols.vendor_id != null && moneyCols.vendor_id !== "") row.vendor_id = moneyCols.vendor_id;
@@ -1080,7 +1084,7 @@
     });
   }
 
-  var VIEW_CAT = { today: "sales", training: "train", pipeline: "sales", companies: "sales", vendors: "sales", docs: "admin", tasks: "sales", "sales-marketing": "sales", routes: "ops", calendar: "ops", orders: "ops", reorder: "ops", automations: "admin", sequences: "sales", setup: "admin", calculator: "cs", commissions: "acct", "customer-portal": "cs" };
+  var VIEW_CAT = { today: "sales", training: "train", pipeline: "sales", "quote-board": "sales", companies: "sales", vendors: "sales", docs: "admin", tasks: "sales", "sales-marketing": "sales", routes: "ops", calendar: "ops", orders: "ops", reorder: "ops", automations: "admin", sequences: "sales", setup: "admin", calculator: "cs", commissions: "acct", "customer-portal": "cs" };
 
   function pinChrome() {
     var narrow = window.matchMedia && window.matchMedia("(max-width: 820px)").matches;
@@ -1136,6 +1140,8 @@
     var n = $("#taskCount"); if (n) { n.hidden = !open; n.textContent = open; }
     var todayN = window.CRMToday ? CRMToday.items({ tasks: S.tasks, activity: S.activity, today: TODAY, who: meName() }).length : 0;
     var tn = $("#todayCount"); if (tn) { tn.hidden = !todayN; tn.textContent = todayN; }
+    var quoteN = window.CRMQuoteBoard ? CRMQuoteBoard.cards({ deals: S.deals, companies: S.companies }).length : 0;
+    var qn = $("#quoteBoardCount"); if (qn) { qn.hidden = !quoteN; qn.textContent = quoteN; }
     var pq = pendingQueue().length;
     var sc = $("#seqCount"); if (sc) { sc.hidden = !pq; sc.textContent = pq; }
     var rc = $("#reorderCount");
@@ -1155,7 +1161,7 @@
     if (window.CRMCommissions) CRMCommissions.syncNav();
     var calcCat = S.calcCat || "";
     if (S.view === "calculator" && view && view.dataset.calcTheme === theme && view.dataset.calcCat === calcCat && view.querySelector("iframe.calc-frame")) return;
-    var views = { today: vToday, pipeline: vPipeline, companies: vCompanies, vendors: function () { if (window.CRMVendors) CRMVendors.render(); }, docs: vDocs, tasks: vTasks, "sales-marketing": function () { if (window.CRMSalesMarketing) CRMSalesMarketing.render(CRMDB.db); }, routes: function () { if (window.CRMRoutes) CRMRoutes.show(CRMDB.db, S.companies, S.shipTos); else $("#view").innerHTML = "<p class='banner'>Route planner did not load. Reload the page.</p>"; }, calendar: vCalendar, orders: vOrders, reorder: vReorder, automations: vAutomations, sequences: vSequences, setup: vSetup, calculator: vCalculator, training: vTraining, commissions: function () { if (window.CRMCommissions) CRMCommissions.render(); }, "customer-portal": customerPortalView };
+    var views = { today: vToday, pipeline: vPipeline, "quote-board": vQuoteBoard, companies: vCompanies, vendors: function () { if (window.CRMVendors) CRMVendors.render(); }, docs: vDocs, tasks: vTasks, "sales-marketing": function () { if (window.CRMSalesMarketing) CRMSalesMarketing.render(CRMDB.db); }, routes: function () { if (window.CRMRoutes) CRMRoutes.show(CRMDB.db, S.companies, S.shipTos); else $("#view").innerHTML = "<p class='banner'>Route planner did not load. Reload the page.</p>"; }, calendar: vCalendar, orders: vOrders, reorder: vReorder, automations: vAutomations, sequences: vSequences, setup: vSetup, calculator: vCalculator, training: vTraining, commissions: function () { if (window.CRMCommissions) CRMCommissions.render(); }, "customer-portal": customerPortalView };
     (views[S.view] || vPipeline)();
     if (keepScroll) {
       var y = scrollY;
@@ -2112,6 +2118,34 @@
       return "<tr class='click" + (on ? " on" : "") + "' data-act='q-pick-product' data-id='" + dealId + "' data-i='" + index + "' data-product='" + p.id + "'><td>" + esc(quoteProductSku(p)) + "</td><td>" + esc(String(quoteProductDesc(p)).replace(/\s+/g, " ")) + "</td></tr>";
     }).join("");
   }
+  function vQuoteBoard() {
+    if (!window.CRMQuoteBoard) {
+      $("#view").innerHTML = "<p class='banner'>Quote Board did not load. Reload the page.</p>";
+      return;
+    }
+    CRMQuoteBoard.show({ deals: S.deals, companies: S.companies });
+    document.querySelectorAll("[data-qb-stage]").forEach(function (sel) {
+      sel.addEventListener("change", function () { setQuoteBoardStage(+sel.dataset.qbStage, sel.value); });
+    });
+  }
+  function unlistedLinesHtml(d) {
+    var lines = d.quote && d.quote.lines ? d.quote.lines : [];
+    var rows = lines.map(function (line, i) { return { line: line, i: i }; }).filter(function (row) {
+      return window.CRMQuoteBoard && CRMQuoteBoard.lineUnlisted(row.line);
+    });
+    if (!rows.length) return "";
+    var h = "<div class='qb-unlisted-box'><p class='qb-unlisted'>Not in product list / not in QuickBooks yet</p>";
+    rows.forEach(function (row) {
+      var ready = CRMQuoteBoard.canAddToList(row.line);
+      h += "<div class='cf'><div><b>" + esc(row.line.desc || "New product") + "</b>";
+      h += "<input data-ql='" + row.i + ":spec' value='" + esc(row.line.spec || "") + "' placeholder='Spec' aria-label='New product spec'>";
+      h += ready
+        ? " <button type='button' class='primary' data-act='q-add-product' data-id='" + d.id + "' data-i='" + row.i + "'>Add to product list</button>"
+        : " <span class='log'>Add the vendor, spec, and cost, then add it to the product list.</span>";
+      h += "</div></div>";
+    });
+    return h + "</div>";
+  }
   function quoteCatalogPicker(d, index, line) {
     return "<div class='qpick'><input type='search' data-qpick-q='" + index + "' data-qpick-deal='" + d.id + "' placeholder='SKU or description' aria-label='Search QuickBooks SKU or description' autocomplete='off'>" +
       "<button type='button' class='linkbtn' data-act='q-pick-clear' data-id='" + d.id + "' data-i='" + index + "'>Type a description</button>" +
@@ -2188,7 +2222,8 @@
           return "<tr" + lineRowClass(l) + ">" + colLayout.order.map(function (key) { return quoteCell(key, i, l, catalog, fig); }).join("") + "</tr>";
         }).join("") + "</tbody><tfoot><tr>" + colLayout.order.map(function (key, index) { return quoteFoot(key, index); }).join("") + "</tr></tfoot></table></div>";
     }
-    h += optionalAddonHtml(math, Orders.money) + "<button class='ghost' data-act='q-add-line' data-id='" + d.id + "'>Add line</button> <button class='ghost' data-act='usual-order' data-id='" + d.id + "'>Use usual order</button> <button class='ghost' type='button' data-act='q-reset-cols' data-id='" + d.id + "'>Reset columns</button><p class='log'>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick Included. Required lines and included optional lines make the quote total, margin, and deal value. Print and the PDF list the other optional lines with their prices. There is no customer page for the buyer to tick these; record their choice with Included. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). Move to Lost Sale takes that one line off this quote and creates a lost deal for the same company, rep, and contact. The new deal holds only that line. The lost reason is Removed from this quote number. Both deals get a note. No new pipeline stage is added. The first line still fills the deal's unit price, quantity, and vendor so older screens keep a product on the deal. Vendor cost and margin stay off the customer PDF. The catalog lists QuickBooks SKU and Description. Search matches the SKU, the product or service name, and the description. Click a row to fill this line. Type a description when it is not in the catalog. Tab and Enter stay in this form. The cursor, what you typed, and the scroll position come back after each save.</p></fieldset>";
+    h += unlistedLinesHtml(d);
+    h += optionalAddonHtml(math, Orders.money) + "<button class='ghost' data-act='q-add-line' data-id='" + d.id + "'>Add line</button> <button class='ghost' data-act='q-add-new-product' data-id='" + d.id + "'>Add new product</button> <button class='ghost' data-act='usual-order' data-id='" + d.id + "'>Use usual order</button> <button class='ghost' type='button' data-act='q-reset-cols' data-id='" + d.id + "'>Reset columns</button><p class='log'>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick Included. Required lines and included optional lines make the quote total, margin, and deal value. Print and the PDF list the other optional lines with their prices. There is no customer page for the buyer to tick these; record their choice with Included. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). Move to Lost Sale takes that one line off this quote and creates a lost deal for the same company, rep, and contact. The new deal holds only that line. The lost reason is Removed from this quote number. Both deals get a note. No new pipeline stage is added. The first line still fills the deal's unit price, quantity, and vendor so older screens keep a product on the deal. Vendor cost and margin stay off the customer PDF. The catalog lists QuickBooks SKU and Description. Search matches the SKU, the product or service name, and the description. Click a row to fill this line. Type a description when it is not in the catalog. Tab and Enter stay in this form. The cursor, what you typed, and the scroll position come back after each save.</p></fieldset>";
     h += invoiceBoxesHtml(d);
     h += "<fieldset><legend>Terms on the quote</legend><div class='f'><textarea data-q='terms'>" + esc(q.terms || "") + "</textarea></div></fieldset></div>";
     h += "<div class='dfoot'><button class='primary' data-act='q-save' data-id='" + d.id + "' title='Save this quote, including the field you are still typing in.'>Save</button><button class='ghost' data-act='q-download' data-id='" + d.id + "'>Download PDF</button><button class='ghost' data-act='q-print' data-id='" + d.id + "'>Print</button><button class='ghost' data-open-deal='" + d.id + "'>Open deal</button>" + (canArchive() ? "<button class='danger' data-act='archive-quote' data-id='" + d.id + "'>Archive quote " + esc(q.number || "") + "</button>" : "") + "<button class='danger' data-act='delete-quote' data-id='" + d.id + "' title='Any signed-in teammate can delete a test quote. Confirm first. The deal stays. Shipped, invoiced, paid, and QuickBooks-linked deals keep their quote.'>Delete quote</button></div>";
@@ -2296,7 +2331,10 @@
           if (prod.default_price != null) line.price = prod.default_price;
           if (prod.category) line.category = prod.category;
           if (prod.qbo_item_id) line.qb_item_id = prod.qbo_item_id;
+          line.new_product = false;
         }
+      } else if (key === "product_id") {
+        line.new_product = !!(String(line.desc || "").trim());
       }
       if (key === "desc") {
         var named = (S.qbItems || []).find(function (item) { return item.name === line.desc; });
@@ -2305,6 +2343,9 @@
           line.product_id = null;
           if (line.price == null && named.unit_price != null) line.price = named.unit_price;
           if (line.cost == null && named.purchase_cost != null) line.cost = named.purchase_cost;
+          line.new_product = false;
+        } else if (!line.product_id && String(line.desc || "").trim()) {
+          line.new_product = true;
         }
       }
       if (key !== "vendor_id" && !line.vendor_id && d.vendor_id) line.vendor_id = d.vendor_id;
@@ -2603,6 +2644,8 @@
     if (act === "usual-order") { useUsual(+id); return; }
     if (act === "import-products") { importProducts(); return; }
     if (act === "q-add-line") { addQuoteLine(+id); return; }
+    if (act === "q-add-new-product") { addNewProductLine(+id); return; }
+    if (act === "q-add-product") { addLineToProductList(+id, +a.dataset.i); return; }
     if (act === "q-reset-cols") {
       if (window.CRMQuoteCols) CRMQuoteCols.clear(localStorage, S.meId);
       if (dealById(+id)) openQuote(+id);
@@ -3198,9 +3241,63 @@
     var d = dealById(dealId); if (!d) return;
     if (!d.quote) d.quote = blankQuote(d);
     var prev = clone(d.quote);
-    d.quote.lines.push({ desc: "", qty: null, unit: "each", vendor_id: d.vendor_id || null, cost: null, price: null, freight: null, category: "", invoice_number: "", line_date: TODAY, product_id: null, qb_item_id: "", sales_rep: d.quote.rep || d.sales_rep || "" });
+    d.quote.lines.push({ desc: "", qty: null, unit: "each", vendor_id: d.vendor_id || null, cost: null, price: null, freight: null, category: "", invoice_number: "", line_date: TODAY, product_id: null, qb_item_id: "", sales_rep: d.quote.rep || d.sales_rep || "", new_product: false, spec: "" });
     var ok = await applyQuoteChange(d, prev, { part: "line", index: 0, key: "add" });
     if (ok) paintLines(d);
+  }
+  async function addNewProductLine(dealId) {
+    var d = dealById(dealId); if (!d) return;
+    if (!d.quote) d.quote = blankQuote(d);
+    var prev = clone(d.quote);
+    d.quote.lines.push({ desc: "", qty: null, unit: "each", vendor_id: d.vendor_id || null, cost: null, price: null, freight: null, category: "", invoice_number: "", line_date: TODAY, product_id: null, qb_item_id: "", sales_rep: d.quote.rep || d.sales_rep || "", new_product: true, spec: "" });
+    var ok = await applyQuoteChange(d, prev, { part: "line", index: 0, key: "add" });
+    if (ok) {
+      paintLines(d);
+      openQuote(d.id);
+    }
+  }
+  async function setQuoteBoardStage(dealId, stage) {
+    var d = dealById(dealId);
+    if (!d) return;
+    if (!d.quote) d.quote = blankQuote(d);
+    d.quote.board_stage = stage;
+    if (stage === "sent" && d.stage !== "quote_sent") {
+      await moveDeal(d.id, "quote_sent");
+      if (d.stage !== "quote_sent") return;
+    } else if ((stage === "requested" || stage === "working" || stage === "vendor_price") && d.stage === "quote_sent") {
+      await moveDeal(d.id, "working_on_quote");
+      if (d.stage !== "working_on_quote") return;
+    }
+    var ok = await saveQuoteDoc(d);
+    if (!ok) { toast("Quote Board stage was not saved.", "bad"); return; }
+    render();
+  }
+  async function addLineToProductList(dealId, index) {
+    var d = dealById(dealId);
+    if (!d || !d.quote || !d.quote.lines[index]) return;
+    var line = d.quote.lines[index];
+    if (!window.CRMQuoteBoard || !CRMQuoteBoard.canAddToList(line)) {
+      toast("Add the vendor, spec, and cost before adding this to the product list.");
+      return;
+    }
+    var saved = await CRMDB.insert("crm_products", {
+      name: String(line.desc).trim(),
+      description: String(line.spec || line.desc).trim(),
+      unit: line.unit || "each",
+      category: line.category || null,
+      default_price: line.price == null || line.price === "" ? null : line.price,
+      active: true
+    }, "product");
+    if (!saved) { toast("Could not add that product to the list.", "bad"); return; }
+    S.products.push(saved);
+    var prev = clone(d.quote);
+    line.product_id = saved.id;
+    line.new_product = false;
+    var ok = await applyQuoteChange(d, prev, { part: "line", index: index, key: "product_id" });
+    if (!ok) return;
+    toast("Added to the product list. QuickBooks was not changed.");
+    render();
+    openQuote(d.id);
   }
   async function delQuoteLine(dealId, index) {
     var d = dealById(dealId); if (!d || !d.quote) return;
