@@ -59,7 +59,7 @@
     return months[+match[2] - 1] + " " + (+match[3]) + ", " + match[1];
   }
   function tabsFor(email) {
-    return FINANCE_EMAILS[String(email || "").toLowerCase()] ? ["Sales", "Ops", "Finance"] : ["Sales", "Ops"];
+    return FINANCE_EMAILS[String(email || "").toLowerCase()] ? ["Sales", "Ops", "Marketing", "Finance"] : ["Sales", "Ops", "Marketing"];
   }
   function currentValue(data, key) {
     var series = root.L10Charts.weekSeries(data, key);
@@ -73,8 +73,9 @@
     html += '<header class="print-head"><div><h1>Driven Solutions scorecard</h1><p>Week of ' + pretty(date) + "</p></div>";
     html += '<button type="button" class="print-btn" onclick="window.printScorecard ? printScorecard() : window.print()">Print</button></header>';
     tabsFor(email).forEach(function (tab) {
+      if (tab === "Marketing") return;
       html += '<h2>' + tab + " graphs</h2><div class=\"print-graphs\">";
-      KPIS[tab].forEach(function (kpi, idx) {
+      (KPIS[tab] || []).forEach(function (kpi, idx) {
         var trend = root.L10Charts.weekSeries(data, kpi.key);
         var status = statusOf(trend[3], kpi);
         html += '<div class="print-card ' + status + '"><div class="print-card-title">' + kpi.label + '</div><div class="print-chart"><canvas id="print-' + tab + "-" + idx + '" aria-label="' + kpi.label + '"></canvas></div></div>';
@@ -83,7 +84,7 @@
     });
     html += "<h2>Scorecard data</h2><table class=\"print-table\"><thead><tr><th>Metric</th><th>Target</th><th>This week</th><th>Status</th></tr></thead><tbody>";
     tabsFor(email).forEach(function (tab) {
-      KPIS[tab].forEach(function (kpi) {
+      (KPIS[tab] || []).forEach(function (kpi) {
         var value = currentValue(data, kpi.key);
         var status = statusOf(value, kpi);
         var label = status === "g" ? "On track" : status === "a" ? "Watch" : status === "r" ? "Off track" : "No data yet";
@@ -92,6 +93,7 @@
       });
     });
     html += "</tbody></table>";
+    if (root.L10ScorecardMarketing) html += root.L10ScorecardMarketing.summaryHtml(data.marketingScorecard || root.L10ScorecardMarketing.build({}));
     var owners = data.owner_metrics || {};
     var reviews = owners.reviews || {};
     html += "<h2>Owner rows</h2><table class=\"print-table\"><thead><tr><th>Owner</th><th>Metric</th><th>This week</th><th>Target</th></tr></thead><tbody>";
@@ -105,7 +107,7 @@
     var rootEl = document.getElementById("print-root");
     rootEl.innerHTML = html;
     tabsFor(email).forEach(function (tab) {
-      KPIS[tab].forEach(function (kpi, idx) {
+      (KPIS[tab] || []).forEach(function (kpi, idx) {
         var canvas = document.getElementById("print-" + tab + "-" + idx);
         if (!canvas || typeof Chart === "undefined") return;
         var trend = root.L10Charts.weekSeries(data, kpi.key);
@@ -139,6 +141,7 @@
       var feed = await root.L10OpsMetrics.load(db);
       if (feed) data = root.L10OpsMetrics.apply(data, root.L10OpsMetrics.build(feed, data.slot_weeks || {}));
     }
+    if (root.L10ScorecardMarketing) data.marketingScorecard = await root.L10ScorecardMarketing.load(db);
     return data;
   }
 
