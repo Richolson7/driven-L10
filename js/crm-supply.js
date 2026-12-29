@@ -32,12 +32,6 @@
     })[0];
     return hit ? String(hit.bill_number).trim() : "";
   }
-  function invoiceNumber(dealId) {
-    var hit = S.payments.filter(function (p) {
-      return String(p.deal_id) === String(dealId) && p.invoice_number && String(p.invoice_number).trim();
-    })[0];
-    return hit ? String(hit.invoice_number).trim() : "";
-  }
 
   async function load() {
     if (!window.CRMDB) return;
@@ -197,7 +191,6 @@
     markPaidInFull: markPaidInFull,
     payFor: payFor,
     billNumber: billNumber,
-    invoiceNumber: invoiceNumber,
     handle: async function (a) {
       if (a.dataset.act === "sup-resolve") { resolve(a.dataset.id); return; }
       if (a.dataset.act === "sup-resolve-ok") { await resolveOk(a.dataset.id); return; }

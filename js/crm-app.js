@@ -65,7 +65,7 @@
     { k: "vendor_id", l: "Vendor", t: "vendor", g: "Vendor" },
     { k: "freight", l: "Freight", t: "number", g: "Vendor" },
     { k: "customer_po_number", l: "Customer PO #", t: "text", g: "Order" },
-    { k: "vendor_po_number", l: "Vendor Invoice", t: "text", g: "Order" },
+    { k: "vendor_po_number", l: "Vendor PO #", t: "text", g: "Order" },
     { k: "bill_url", l: "Bill link", t: "text", g: "Order" },
     { k: "customer_po_url", l: "Customer PO link", t: "text", g: "Order" },
     { k: "driven_po_url", l: "Driven PO #", t: "text", g: "Order" },
@@ -729,7 +729,6 @@
     S.stages.slice(0, to + 1).forEach(function (s) {
       stageRequired(s).forEach(function (k) {
         var filled = LINE_KEYS[k] ? lineCovers(d, k) : !empty(d[k]);
-        if (k === "vendor_po_number") filled = !empty(d.vendor_invoice) || !empty(d.vendor_po_number);
         if (!filled && need.indexOf(k) < 0) need.push(k);
       });
     });
@@ -1431,8 +1430,7 @@
     if (d.stage === "quote_sent" && d.quote_sent_date) due = "Quoted " + between(d.quote_sent_date, TODAY) + "d ago";
     var host = countedOnHost(d) ? dealById(d.on_quote) : null;
     if (host) due = "On quote " + ((host.quote && host.quote.number) || "combined");
-    var inv = drivenInvoiceNumber(d);
-    return "<button class='card" + (isWon(d) ? " won" : "") + "' draggable='true' data-id='" + d.id + "' data-open-deal='" + d.id + "'><div class='co'>" + esc(c.name || "No company") + "</div><div class='desc' title='" + esc(Q.quickBooksDescription(d, S.products) || dealTitle(d)) + "'>" + esc(dealTitle(d)) + "</div>" + (inv ? "<div class='inv'>Invoice " + esc(inv) + "</div>" : "") + "<div class='row'><span class='money'>" + (val(d) ? money(val(d)) : "Needs pricing") + "</span><span class='" + mgClass(m) + "'>" + (m == null ? "" : pct(m) + " margin") + "</span></div><div class='foot'><span>" + esc(d.sales_rep || "No rep") + "</span><span class='" + (due ? "due" : "") + "'>" + (due || (age + "d in stage")) + "</span></div></button>";
+    return "<button class='card" + (isWon(d) ? " won" : "") + "' draggable='true' data-id='" + d.id + "' data-open-deal='" + d.id + "'><div class='co'>" + esc(c.name || "No company") + "</div><div class='desc' title='" + esc(Q.quickBooksDescription(d, S.products) || dealTitle(d)) + "'>" + esc(dealTitle(d)) + "</div><div class='row'><span class='money'>" + (val(d) ? money(val(d)) : "Needs pricing") + "</span><span class='" + mgClass(m) + "'>" + (m == null ? "" : pct(m) + " margin") + "</span></div><div class='foot'><span>" + esc(d.sales_rep || "No rep") + "</span><span class='" + (due ? "due" : "") + "'>" + (due || (age + "d in stage")) + "</span></div></button>";
   }
   function wireDrag() {
     var dragId = null;
@@ -1456,15 +1454,15 @@
     var h = "<div class='dhead'><div style='flex:1'><div class='sub'>" + esc(c.name || "No company") + "</div><h2>" + esc(dealTitle(d)) + "</h2><div class='sub'>" + (d.status === "lost" ? "<span class='chip lost'>Lost</span> " : isWon(d) ? "<span class='chip active'>Closed won " + esc(shortDate(d.won_at)) + "</span> " : "") + "In " + esc(stageName(d.stage)) + " for " + between(d.stage_changed_at || TODAY, TODAY) + " days</div></div><button class='ghost' data-act='close'>Close</button></div><div class='dbody'>";
     h += "<div class='path'>" + S.stages.map(function (s, i) { return "<button data-act='move' data-id='" + d.id + "' data-to='" + s.key + "' class='" + (i < si ? "done" : i === si ? "cur" : "") + "'>" + esc(s.name) + "</button>"; }).join("") + "</div>";
     h += "<div class='kv'><div><b>" + (val(d) ? money(val(d)) : "—") + "</b><span>Sale</span></div><div><b>" + (cost(d) ? money(cost(d)) : "—") + "</b><span>Cost with freight</span></div><div><b class='" + mgClass(m) + "'>" + (m == null ? "—" : pct(m)) + "</b><span>Margin</span></div></div>";
-    h += invoiceBoxesHtml(d);
     h += productLinesHtml(d);
     if (window.CRMSupply) h += CRMSupply.dealBlock(d);
+    h += invoiceBoxesHtml(d);
     var dq = qOf(d);
     h += dq
       ? "<div class='qbox'><div><b>Quote " + esc(dq.number) + "</b> · " + esc(dq.status || "") + " · " + linesOf(d).length + " line" + (linesOf(d).length > 1 ? "s" : "") + " · " + money(val(d)) + "<div class='log'>This quote uses the deal's customer, product, quantity, and price. Edit either one and the other updates. The value is the line totals.</div></div><span style='display:flex;gap:8px'><button class='ghost' data-act='q-print' data-id='" + d.id + "'>Print</button><button class='ghost' data-act='q-download' data-id='" + d.id + "'>Download customer quote</button><button class='ghost' data-act='open-quote' data-id='" + d.id + "'>Open quote</button></span></div>"
       : "<div class='qbox'><div>No quote document yet. Build quote copies this deal's customer, product, quantity, and price, and keeps them linked. The customer PDF leaves out cost and margin.</div><span style='display:flex;gap:8px'><button class='ghost' data-act='q-download' data-id='" + d.id + "'>Download customer quote</button><button class='primary' data-act='new-quote' data-deal='" + d.id + "' title='Create the quote from this deal and keep the shared fields linked.'>Build quote</button></span></div>";
     ["Quote", "Vendor", "Order", "Billing", "Notes"].forEach(function (g) {
-      h += "<fieldset><legend>" + g + "</legend><div class='fields'>" + DEAL_FIELDS.filter(function (f) { return f.g === g && f.k !== "vendor_po_number"; }).map(function (f) {
+      h += "<fieldset><legend>" + g + "</legend><div class='fields'>" + DEAL_FIELDS.filter(function (f) { return f.g === g; }).map(function (f) {
         var shown = f.k === "description" ? Q.briefFieldValue(d, S.products) : d[f.k];
         return "<div class='f" + (f.wide ? " wide" : "") + (nextMiss.indexOf(f.k) >= 0 ? " missing" : "") + "'><label>" + esc(f.l) + (nextMiss.indexOf(f.k) >= 0 ? " <span class='req'>needed next</span>" : "") + "</label>" + inputFor(f, shown, d, "data-k") + "</div>";
       }).join("") + "</div>";
@@ -1495,22 +1493,12 @@
     if (!/^https?:\/\//i.test(href)) return "";
     return " <a href='" + esc(href) + "' target='_blank' rel='noopener'>Open</a>";
   }
-  function drivenInvoiceNumber(d) {
-    var typed = d && d.driven_invoice != null ? String(d.driven_invoice).trim() : "";
-    if (typed) return typed;
-    var lines = linesOf(d);
-    for (var i = 0; i < lines.length; i++) {
-      var lineNo = lines[i] && lines[i].invoice_number != null ? String(lines[i].invoice_number).trim() : "";
-      if (lineNo) return lineNo;
-    }
-    if (window.CRMSupply && CRMSupply.invoiceNumber) {
-      var linked = CRMSupply.invoiceNumber(d && d.id);
-      if (linked) return String(linked).trim();
-    }
-    return "";
-  }
   function invoiceBoxesHtml(d) {
-    var drivenNo = drivenInvoiceNumber(d);
+    var drivenNo = d.driven_invoice || "";
+    if (!drivenNo) {
+      var lineInv = linesOf(d).map(function (l) { return l.invoice_number; }).filter(Boolean)[0];
+      drivenNo = lineInv || "";
+    }
     var vendorNo = d.vendor_invoice || d.vendor_po_number || "";
     var vendorUrl = d.vendor_invoice_url || d.bill_url || "";
     var h = "<fieldset><legend>Driven Invoice</legend><div class='fields'>";
@@ -1534,7 +1522,6 @@
     if (key === "vendor_invoice_url") patch.bill_url = value || null;
     var ok = await saveDealColumns(d, patch, key.indexOf("driven") === 0 ? "Driven invoice" : "vendor invoice");
     if (!ok) return;
-    render();
     if ($("#drawer").dataset.deal === String(d.id)) openDeal(d.id);
     else if ($("#drawer").dataset.quote === String(d.id)) openQuote(d.id);
   }
@@ -2116,7 +2103,6 @@
       "<div class='f'><label>Valid for (days)</label><input type='number' data-q='valid' value='" + esc(q.valid || 30) + "'></div>" +
       "<div class='f'><label>Freight</label><input type='number' step='any' data-q='freight' value='" + esc(q.freight == null ? "" : q.freight) + "'></div>" +
       "<div class='f'><label>Customer PO #</label><input data-q='po' value='" + esc(q.po || "") + "'></div></div></fieldset>";
-    h += invoiceBoxesHtml(d);
     h += "<fieldset><legend>Line items</legend>";
     if (S.productsNote) h += "<p class='log'>" + esc(S.productsNote) + "</p>";
     var math = dealMath(d);
@@ -2164,6 +2150,7 @@
         }).join("") + "</tbody><tfoot><tr>" + colLayout.order.map(function (key, index) { return quoteFoot(key, index); }).join("") + "</tr></tfoot></table></div>";
     }
     h += optionalAddonHtml(math, Orders.money) + "<button class='ghost' data-act='q-add-line' data-id='" + d.id + "'>Add line</button> <button class='ghost' data-act='usual-order' data-id='" + d.id + "'>Use usual order</button> <button class='ghost' type='button' data-act='q-reset-cols' data-id='" + d.id + "'>Reset columns</button><p class='log'>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick Included. Required lines and included optional lines make the quote total, margin, and deal value. Print and the PDF list the other optional lines with their prices. There is no customer page for the buyer to tick these; record their choice with Included. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). Move to Lost Sale takes that one line off this quote and creates a lost deal for the same company, rep, and contact. The new deal holds only that line. The lost reason is Removed from this quote number. Both deals get a note. No new pipeline stage is added. The first line still fills the deal's unit price, quantity, and vendor so older screens keep a product on the deal. Vendor cost and margin stay off the customer PDF. The catalog lists QuickBooks SKU and Description. Search matches the SKU, the product or service name, and the description. Click a row to fill this line. Type a description when it is not in the catalog. Tab and Enter stay in this form. The cursor, what you typed, and the scroll position come back after each save.</p></fieldset>";
+    h += invoiceBoxesHtml(d);
     h += "<fieldset><legend>Terms on the quote</legend><div class='f'><textarea data-q='terms'>" + esc(q.terms || "") + "</textarea></div></fieldset></div>";
     h += "<div class='dfoot'><button class='primary' data-act='q-download' data-id='" + d.id + "'>Download PDF</button><button class='ghost' data-act='q-print' data-id='" + d.id + "'>Print</button><button class='ghost' data-open-deal='" + d.id + "'>Open deal</button>" + (canArchive() ? "<button class='danger' data-act='archive-quote' data-id='" + d.id + "'>Archive quote " + esc(q.number || "") + "</button>" : "") + "<button class='danger' data-act='delete-quote' data-id='" + d.id + "' title='Any signed-in teammate can delete a test quote. Confirm first. The deal stays. Shipped, invoiced, paid, and QuickBooks-linked deals keep their quote.'>Delete quote</button></div>";
     openDrawer(h, true, { quoteWide: true });
@@ -2237,7 +2224,6 @@
     openModal("<h2>Before it moves to " + esc(stageName(toKey)) + "</h2><p>These fields have to be filled first.</p><div class='fields' id='gate'>" + miss.map(function (k) {
       var f = DEAL_FIELDS.find(function (x) { return x.k === k; }) || { k: k, l: k, t: "text" };
       var v = empty(d[k]) && pre[k] ? pre[k] : d[k];
-      if (k === "vendor_po_number") v = d.vendor_invoice || d.vendor_po_number || "";
       return "<div class='f'><label>" + esc(f.l || k) + "</label>" + inputFor(f, v, d, "data-g") + "</div>";
     }).join("") + "</div><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='primary' data-act='gate-save' data-id='" + d.id + "' data-to='" + toKey + "'>Save and move</button></div>");
   }
@@ -2587,10 +2573,6 @@
       var v = readInput(el, f ? f.t : "text");
       d[f.k] = v;
       patch[f.k] = DATE_KEYS[f.k] ? (v || null) : v;
-      if (f.k === "vendor_po_number") {
-        d.vendor_invoice = v || "";
-        patch.custom = dealBag(d);
-      }
     });
     var miss = missingFor(d, toKey);
     if (miss.length) { toast("Still missing: " + miss.map(FL).join(", ")); openGate(d, toKey, miss); return; }
