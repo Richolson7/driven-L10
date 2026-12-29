@@ -4,10 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Driven Solutions — Weekly Scorecard Submission</title>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/driven-shell.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--dk:#060808;--s2:#121818;--br:rgba(255,255,255,0.09);--tx:#E8EDE8;--td:#8FA8A0;--g:#39FF14;--gd:#2ECC0E;--gbg:#0A1A08;}
+:root{--dk:#070708;--s2:#1E1E22;--br:#3A3A40;--tx:#F4F4F2;--td:#C6C6CA;--g:#87FC60;--gd:#87FC60;--gbg:#14210F;}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--dk);color:var(--tx);font-family:'Barlow',sans-serif;min-height:100vh;display:flex;justify-content:center;padding:30px 16px}
 #shell[hidden],#authGate[hidden]{display:none!important}
@@ -20,7 +21,7 @@ body{background:var(--dk);color:var(--tx);font-family:'Barlow',sans-serif;min-he
 .gate-msg{min-height:1.3em;margin-top:8px}
 .gate-msg.bad{color:#FF4444}
 .card{width:100%;max-width:520px}
-h1{font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--g);letter-spacing:2px}
+h1{font-family:'Barlow Condensed',sans-serif;font-size:2rem;color:var(--g);letter-spacing:2px}
 .sub{color:var(--td);font-size:13px;margin:6px 0 26px}
 .section-hdr{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--g);margin:24px 0 10px;border-bottom:1px solid var(--br);padding-bottom:6px}
 .field{margin-bottom:16px}
@@ -60,6 +61,7 @@ button:disabled{opacity:.5}
   </form>
 </div>
 <div class="card" id="shell" hidden>
+  <nav class="driven-nav" id="driven-nav" aria-label="Driven"></nav>
   <h1>DRIVEN SOLUTIONS</h1>
   <div class="sub">Weekly Scorecard — pick your role to see your fields</div>
 
@@ -217,5 +219,6 @@ if (!db || !window.CRMAuth || !window.StaffGate){
   });
 }
 </script>
+<script src="js/driven-nav.js"></script>
 </body>
 </html>

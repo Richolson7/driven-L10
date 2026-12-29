@@ -80,7 +80,8 @@ assert.ok(hub.indexOf("scorecardReady") >= 0);
 
 var training = fs.readFileSync(path.join(root, "js", "crm-app.js"), "utf8");
 assert.ok(training.indexOf("Scorecard graphs") >= 0);
-assert.ok(training.indexOf("four-week graph under the numbers") >= 0);
+assert.ok(training.indexOf("four-week graph above the numbers") >= 0);
+assert.ok(hub.indexOf('id="scorecard-charts-Sales"') < hub.indexOf('id="kpi-Sales"'));
 assert.ok(training.indexOf("Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh") >= 0);
 assert.ok(hub.indexOf("l10_scorecard_weeks") >= 0);
 assert.ok(hub.indexOf("scorecardWeeksOnly") >= 0);

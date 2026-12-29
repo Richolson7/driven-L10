@@ -11,16 +11,17 @@
 <title>Driven Solutions — L10 Hub</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-l10-180.png">
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/driven-shell.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
 :root{
-  --dk:#060808;--s:#0C1010;--s2:#121818;--s3:#1A2020;
-  --br:rgba(255,255,255,0.07);--tx:#E8EDE8;--td:#8FA8A0;--tm:#4A5E58;
-  --red:#FF4444;--rbg:#2A0808;--rbr:#993333;
-  --amb:#FFB800;--abg:#1A1200;--abr:#886600;
-  --g:#39FF14;--gd:#2ECC0E;--gbg:#0A1A08;
+  --dk:#070708;--s:#141416;--s2:#1E1E22;--s3:#1E1E22;
+  --br:#3A3A40;--tx:#F4F4F2;--td:#C6C6CA;--tm:#8E8E96;
+  --red:#FF7466;--rbg:#2A0808;--rbr:#993333;
+  --amb:#FFB547;--abg:#1A1200;--abr:#886600;
+  --g:#87FC60;--gd:#87FC60;--gbg:#14210F;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--dk);color:var(--tx);font-family:'Barlow',sans-serif;font-size:13px;min-height:100vh}
@@ -29,9 +30,9 @@ body{background:var(--dk);color:var(--tx);font-family:'Barlow',sans-serif;font-s
 ::-webkit-scrollbar-thumb{background:var(--s3);border-radius:2px}
 select,input{color-scheme:dark}
 
-.header{border-bottom:3px solid var(--g);padding:18px 36px 14px;background:linear-gradient(135deg,#040804 0%,#0A140A 60%,#060C06 100%)}
+.header{border-bottom:1px solid var(--br);padding:18px 36px 14px;background:var(--s)}
 .h-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.h-title{font-family:'Bebas Neue',sans-serif;font-size:2.2rem;letter-spacing:3px;color:var(--g);line-height:1}
+.h-title{font-family:'Barlow Condensed',sans-serif;font-size:2.2rem;letter-spacing:1px;color:var(--g);line-height:1;font-weight:700}
 .h-sub{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:600;color:var(--td);letter-spacing:3px;text-transform:uppercase;margin-top:3px}
 .badge{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:11px;letter-spacing:2px;padding:3px 10px;border-radius:2px;text-transform:uppercase;background:var(--g);color:#040804}
 
@@ -53,7 +54,7 @@ select,input{color-scheme:dark}
 .tbtn.green{border-color:var(--gd);color:var(--g);background:var(--gbg)}
 
 .content{padding:22px 36px 48px;max-width:1600px}
-.sec-title{font-family:'Bebas Neue',sans-serif;font-size:1.4rem;letter-spacing:2px;color:var(--g);margin:22px 0 5px}
+.sec-title{font-family:'Barlow Condensed',sans-serif;font-size:1.4rem;letter-spacing:2px;color:var(--g);margin:22px 0 5px}
 .sec-title:first-child{margin-top:0}
 .sec-sub{font-size:12px;color:var(--td);margin-bottom:16px;line-height:1.6}
 
@@ -77,7 +78,7 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--br);border-radius:4px;overflow:hidden;margin-bottom:16px}
 .stat-card{padding:18px;text-align:center;border-right:1px solid var(--br);background:var(--s2)}
 .stat-card:last-child{border-right:none}
-.stat-num{font-family:'Bebas Neue',sans-serif;font-size:2.2rem;line-height:1;color:var(--tx)}
+.stat-num{font-family:'Barlow Condensed',sans-serif;font-size:2.2rem;line-height:1;color:var(--tx)}
 .stat-num.red{color:var(--red)}.stat-num.amb{color:var(--amb)}
 .stat-lbl{font-size:10px;color:var(--td);letter-spacing:1.5px;text-transform:uppercase;margin-top:4px}
 .overdue-banner{background:var(--rbg);border:1px solid var(--rbr);border-radius:4px;padding:10px 16px;font-size:12px;color:var(--red);margin-bottom:16px}
@@ -153,7 +154,7 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 .agenda-item{display:flex;align-items:center;gap:10px;padding:10px 16px;cursor:pointer;border-left:3px solid transparent;color:var(--tm)}
 .agenda-item:hover{color:var(--td)}
 .agenda-item.active{border-left-color:var(--g);background:rgba(57,255,20,.05);color:var(--tx)}
-.agenda-item .anum{width:20px;height:20px;border-radius:50%;background:var(--s3);color:var(--tm);font-family:'Bebas Neue',sans-serif;font-size:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.agenda-item .anum{width:20px;height:20px;border-radius:50%;background:var(--s3);color:var(--tm);font-family:'Barlow Condensed',sans-serif;font-size:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .agenda-item.active .anum{background:var(--g);color:#040804}
 .agenda-item .atext{line-height:1.3}
 .agenda-item .atitle{font-size:12px;font-weight:600}
@@ -164,7 +165,7 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 .astat-row.warn b{color:var(--red)}
 .save-meeting-btn{margin:14px 16px 0;padding:10px;border:none;border-radius:3px;background:var(--g);color:#040804;font-weight:800;font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;cursor:pointer;text-transform:uppercase;font-size:12px}
 .meeting-main{padding:26px 30px;overflow-y:auto}
-.step-title{font-family:'Bebas Neue',sans-serif;font-size:1.6rem;color:var(--g);letter-spacing:1px}
+.step-title{font-family:'Barlow Condensed',sans-serif;font-size:1.6rem;color:var(--g);letter-spacing:1px}
 .step-sub{font-size:12px;color:var(--td);margin:6px 0 20px}
 .segue-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .segue-card{background:var(--s2);border:1px solid var(--br);border-radius:4px;padding:14px}
@@ -175,7 +176,7 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 .add-participant{display:flex;gap:8px;margin-top:14px}
 .note-area{width:100%;min-height:90px;background:var(--s2);border:1px solid var(--br);border-radius:4px;color:var(--tx);font-family:'Barlow',sans-serif;font-size:13px;padding:10px;resize:vertical}
 .note-area:focus{outline:none;border-color:var(--g)}
-.rate-inp{width:60px;background:var(--s2);border:1px solid var(--br);border-radius:3px;color:var(--g);font-family:'Bebas Neue',sans-serif;font-size:20px;text-align:center;padding:4px}
+.rate-inp{width:60px;background:var(--s2);border:1px solid var(--br);border-radius:3px;color:var(--g);font-family:'Barlow Condensed',sans-serif;font-size:20px;text-align:center;padding:4px}
 
 .kpi-section{margin-bottom:18px}
 .kpi-sec-hdr{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--s2);border:1px solid var(--br);border-radius:4px 4px 0 0;border-bottom:2px solid var(--g)}
@@ -198,9 +199,41 @@ a.tab.tab-link:hover .tab-sub{color:var(--td)}
 
 .chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
 .chart-card{background:var(--s2);border:1px solid var(--br);border-radius:4px;padding:14px}
+.chart-card.on{border-color:#87FC60}
+.chart-card.watch{border-color:#FFB547}
+.chart-card.off{border-color:#FF7466}
 .chart-title{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--td);margin-bottom:10px}
 .chart-note{font-family:'Barlow',sans-serif;font-size:10px;font-weight:500;letter-spacing:.2px;color:var(--td);margin:-6px 0 8px}
 .chart-wrap{position:relative;height:190px}
+#panel-marketing{--crm-sales:#87FC60;--crm-ops:#6CC4FF;--crm-acct:#C9A6FF;--crm-train:#FF7A90;--crm-admin:#5EEAD4}
+.mkt-stage{margin:0 0 18px;border-top:3px solid var(--stage,var(--g))}
+.mkt-stage[data-stage="brand"]{--stage:var(--crm-train)}
+.mkt-stage[data-stage="who"]{--stage:var(--crm-sales)}
+.mkt-stage[data-stage="touches"]{--stage:var(--crm-ops)}
+.mkt-stage[data-stage="plan"]{--stage:var(--crm-acct)}
+.mkt-stage[data-stage="calendar"]{--stage:var(--crm-admin)}
+.mkt-stage[data-stage="google"]{--stage:var(--crm-admin)}
+.mkt-stage[data-stage="ai"]{--stage:var(--crm-train)}
+.mkt-stage .kpi-sec-hdr{border-bottom-color:var(--stage)}
+.mkt-stage .kpi-sec-name{color:var(--stage)}
+.mkt-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.mkt-card{background:var(--s2);border:1px solid var(--br);border-radius:4px;padding:14px;margin:0 0 12px}
+.mkt-h{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--tx);margin:14px 0 8px}
+.mkt-hint{font-size:12px;color:var(--td);line-height:1.45}
+.mkt-list{margin:0 0 12px 18px;color:var(--tx);line-height:1.5}
+.mkt-track{position:relative;height:14px;background:var(--s3);border-radius:99px;margin:8px 0 12px}
+.mkt-fill{position:absolute;left:0;top:0;bottom:0;background:var(--g);border-radius:99px}
+.mkt-ai-row{background:var(--s);border:1px solid var(--br);border-radius:4px;padding:12px;margin:0 0 8px}
+.mkt-engine-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.mkt-engine{background:var(--s);border:1px solid var(--br);border-radius:4px;padding:10px}
+.mkt-engine b{display:block;font-family:'Barlow Condensed',sans-serif;letter-spacing:.4px;text-transform:uppercase;font-size:12px;color:var(--td)}
+.mkt-engine .yes{color:var(--g)}
+.mkt-engine .no{color:var(--amb)}
+.mkt-engine .na{color:var(--tm)}
+.mkt-table-wrap{max-width:100%;overflow-x:auto}
+.tracker-checks{margin:0 0 22px;padding:14px;border:1px solid var(--br);border-radius:6px;background:var(--s2)}
+.rating-grid{display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:center;margin:10px 0}
+@media (max-width:720px){.mkt-summary,.mkt-engine-grid{grid-template-columns:1fr 1fr}}
 .kpi-section{overflow-x:auto;-webkit-overflow-scrolling:touch}
 #scorecard-lock{margin:0 0 14px}
 #scorecard-lock .sec-sub{margin-bottom:10px}
@@ -278,7 +311,7 @@ body:not(.l10-in) > :not(#authGate):not(script){display:none!important}
 #authGate{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--dk)}
 #authGate[hidden],body.l10-in #authGate{display:none!important}
 .gate-card{width:min(440px,100%);background:var(--s2);border:1px solid var(--br);border-radius:12px;padding:28px 24px}
-.gate-card h1{font-family:'Bebas Neue',sans-serif;font-size:2.4rem;letter-spacing:2px;color:var(--g);font-weight:400;margin:0 0 8px}
+.gate-card h1{font-family:'Barlow Condensed',sans-serif;font-size:2.4rem;letter-spacing:2px;color:var(--g);font-weight:400;margin:0 0 8px}
 .gate-card p{color:var(--td);margin:0 0 16px}
 .gate-card label{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .gate-card input{width:100%;background:var(--s);border:1px solid var(--br);border-radius:6px;padding:12px;margin-bottom:12px;color:var(--tx);font:16px Barlow,sans-serif}
@@ -334,15 +367,6 @@ body:not(.l10-in) > :not(#authGate):not(script){display:none!important}
 </div>
 
 <div class="links-bar">
-  <a class="link-chip" href="vendors.html">
-    <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z" fill="none" stroke="#39FF14" stroke-width="2"/><path d="M3 7l9 4 9-4M12 11v10" fill="none" stroke="#39FF14" stroke-width="2"/></svg>
-    Vendors</a>
-  <a class="link-chip" href="crm.html">
-    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="#39FF14" stroke-width="2"/><path d="M7 9h10M7 13h10M7 17h6" stroke="#39FF14" stroke-width="2"/></svg>
-    CRM</a>
-  <a class="link-chip" href="huddle.html">
-    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="#39FF14" stroke-width="2"/><path d="M7 15l3-4 3 2 4-5" fill="none" stroke="#39FF14" stroke-width="2"/></svg>
-    Morning Huddle</a>
   <a class="link-chip" href="https://qbo.intuit.com/app/homepage?locale=en-us&iux_intuit_tid=1-6ab16d79-2fb7c1c56c393d3146974fb0" target="_blank" rel="noopener">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#2CA01C"/><path d="M7 12a5 5 0 0 1 5-5h1v3h-1a2 2 0 1 0 0 4h1v3h-1a5 5 0 0 1-5-5z" fill="#fff"/><path d="M17 12a5 5 0 0 1-5 5h-1v-3h1a2 2 0 1 0 0-4h-1V7h1a5 5 0 0 1 5 5z" fill="#fff"/></svg>
     QuickBooks ↗</a>
@@ -369,20 +393,12 @@ body:not(.l10-in) > :not(#authGate):not(script){display:none!important}
     ChatGPT ↗</a>
 </div>
 
-<div class="nav-chrome">
-  <div class="nav-actions">
-    <button type="button" class="tbtn green" id="nav-home" onclick="goHome()">Home</button>
+<div class="driven-top">
+  <div class="driven-brand"><strong>Driven Solutions</strong><span class="tab-badge" id="task-badge">0</span></div>
+  <nav class="driven-nav" id="driven-nav" aria-label="Driven"></nav>
+  <div class="nav-actions" style="padding:0 18px 8px">
     <button type="button" class="tbtn" id="nav-back" onclick="goBack()" hidden>← Back</button>
-  </div>
-  <div class="tabs">
-    <div class="tab active" data-panel="tasks" onclick="showPanel('tasks',this)"><span class="tab-icon">🗒️</span>Task Tracker<span class="tab-badge" id="task-badge">0</span></div>
-    <div class="tab" data-panel="meeting" onclick="showPanel('meeting',this)"><span class="tab-icon">⚡</span>L10 Meeting</div>
-    <div class="tab" data-panel="marketing" onclick="showPanel('marketing',this)"><span class="tab-icon">📣</span>Marketing</div>
-    <div class="tab" data-panel="sales" onclick="showPanel('sales',this)"><span class="tab-icon">💵</span>Sales</div>
-    <div class="tab" data-panel="service" onclick="showPanel('service',this)"><span class="tab-icon">🎧</span>Customer Service</div>
-    <a class="tab tab-link" href="vendors.html"><span class="tab-icon" aria-hidden="true">🏭</span><span class="tab-stack"><span>Vendors</span><span class="tab-sub">Vendor portal</span></span></a>
-    <div class="tab" data-panel="ops" onclick="showPanel('ops',this)"><span class="tab-icon">⚙️</span>Ops</div>
-    <div class="tab" data-panel="l10" onclick="showPanel('l10',this)"><span class="tab-icon">📊</span>Scorecard</div>
+    <button type="button" class="tbtn" onclick="showPanel('l10')">Scorecard</button>
   </div>
 </div>
 
@@ -392,6 +408,7 @@ body:not(.l10-in) > :not(#authGate):not(script){display:none!important}
   <input type="file" id="global-file-input" style="display:none" onchange="handleAttachFile(event)">
 
   <div class="panel active" id="panel-tasks">
+    <div class="tracker-checks" id="tracker-checks"></div>
     <div class="owner-filter-bar">
       <label for="owner-filter-sel">Owner
         <select class="tsel" id="owner-filter-sel" onchange="setOwnerFilter(this.value)"></select>
@@ -455,26 +472,21 @@ body:not(.l10-in) > :not(#authGate):not(script){display:none!important}
   <!-- ═══ MARKETING ═══ -->
   <div class="panel" id="panel-marketing">
     <div class="sec-title">📣 Marketing</div>
-    <div class="sec-sub">Marketing tracking for Driven — tell me what metrics/content you want tracked here and I'll build it out.</div>
-    <div style="color:var(--td);font-size:12px;padding:20px;border:1px dashed var(--br);border-radius:4px;text-align:center">No marketing KPIs set up yet.</div>
+    <div class="sec-sub">Team marketing view. Same sections and numbers as the Command Center, without budget or financial detail. Amber runs marketing. driven-mkt drafts. Rich approves.</div>
+    <div id="marketing-root"><div class="sec-sub">Sign in to load marketing numbers.</div></div>
   </div>
 
   <!-- ═══ SALES ═══ -->
   <div class="panel" id="panel-sales">
     <div class="sec-title">💵 Sales</div>
-    <div class="sec-sub">Four-week trend for each Sales metric, with the target as a purple dashed line. Edit values on the Scorecard tab.</div>
+    <div class="sec-sub">Four-week trend for each Sales metric, with the target as a purple dashed line. <button type="button" class="tbtn" onclick="showPanel('l10')">Open scorecard data</button></div>
     <div class="chart-grid" id="sales-chart-grid"></div>
-  </div>
-
-  <!-- ═══ CUSTOMER SERVICE ═══ -->
-  <div class="panel" id="panel-service">
-    <div class="sec-title">🎧 Customer Service</div>
   </div>
 
   <!-- ═══ OPS ═══ -->
   <div class="panel" id="panel-ops">
     <div class="sec-title">⚙️ Ops</div>
-    <div class="sec-sub">Four-week trend for each Ops metric, with the target as a purple dashed line. Edit values on the Scorecard tab.</div>
+    <div class="sec-sub">Four-week trend for each Ops metric, with the target as a purple dashed line. <button type="button" class="tbtn" onclick="showPanel('l10')">Open scorecard data</button></div>
     <div class="chart-grid" id="ops-chart-grid"></div>
   </div>
 
@@ -484,7 +496,7 @@ body:not(.l10-in) > :not(#authGate):not(script){display:none!important}
       <div class="sec-title" style="margin:0">📋 Sales</div>
       <button class="tbtn green" onclick="printScorecardOnly()">🖨️ Print Scorecard Only</button>
     </div>
-    <p class="sec-sub" id="scorecard-guide">Each graph sits with its numbers and shows the last four saved weeks. The solid line is the weekly number. The purple dashed line is the target. A week that was never entered is left blank, not drawn as zero. Sign in the same way you open the CRM if the weeks do not load. Use Google if that is how you sign in. The team graphs are sales, wins, ops, and A/R days. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</p>
+    <p class="sec-sub" id="scorecard-guide">Graphs come first. Each graph shows the last four saved weeks. The solid line is the weekly number. The purple dashed line is the target. Green is on track, amber is watch, red is off track. A week that was never entered is left blank, not drawn as zero. The detailed numbers sit below the graphs. Sign in the same way you open the CRM if the weeks do not load. Use Google if that is how you sign in. The team graphs are sales, wins, ops, and A/R days. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</p>
     <div class="chart-card" id="scorecard-lock" hidden>
       <div class="chart-title" id="scorecard-lock-title">Sign in to load the scorecard</div>
       <p class="sec-sub" id="scorecard-lock-lead">Use the same sign-in as the CRM. Choose Google if that is how you open the CRM. A password only works if you already created one. The team sees the weekly scorecard graphs. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</p>
@@ -497,11 +509,24 @@ body:not(.l10-in) > :not(#authGate):not(script){display:none!important}
       <button class="tbtn" id="scorecard-signout" type="button" hidden>Sign out</button>
       <p class="sec-sub" id="scorecard-auth-msg" role="status"></p>
     </div>
-    <div id="kpi-Sales"></div>
+    <div class="sec-title">💵 Sales graphs</div>
     <div class="chart-grid" id="scorecard-charts-Sales" aria-label="Sales trends"></div>
-    <div class="sec-title">⚙️ Ops</div>
-    <div id="kpi-Ops"></div>
+    <div class="sec-title">⚙️ Ops graphs</div>
     <div class="chart-grid" id="scorecard-charts-Ops" aria-label="Ops trends"></div>
+    <div id="scorecard-finance-graphs" hidden>
+      <div class="sec-title">💵 Finance graphs</div>
+      <p class="sec-sub">Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</p>
+      <div class="chart-grid" id="scorecard-charts-Finance" aria-label="Finance trends"></div>
+    </div>
+    <div class="sec-title">Scorecard data</div>
+    <p class="sec-sub">Weekly numbers for the graphs above.</p>
+    <div id="kpi-Sales"></div>
+    <div id="kpi-Ops"></div>
+    <div id="scorecard-finance" hidden>
+      <div class="sec-title">💵 Finance</div>
+      <p class="sec-sub">Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</p>
+      <div id="kpi-Finance"></div>
+    </div>
   </div>
 
 </div>
@@ -511,6 +536,8 @@ body:not(.l10-in) > :not(#authGate):not(script){display:none!important}
 <script src="js/staff-gate.js"></script>
 <script src="js/l10-charts.js"></script>
 <script src="js/l10-task-owners.js"></script>
+<script src="js/l10-marketing.js"></script>
+<script src="js/driven-nav.js"></script>
 <script>
 const db = window.CRMDB && CRMDB.db;
 const DB_ROW = 'driven_cmd';
@@ -536,20 +563,38 @@ const KPIS = {
     { key: 'fulfillment_time', label: 'Order Fulfillment (days)', target: 2, floor: 5, reverse: true },
     { key: 'vendor_performance', label: 'Vendor Performance %', target: 95, floor: 75 },
     { key: 'on_time_delivery', label: 'On Time Delivery %', target: 95, floor: 85 },
-    { key: 'ar_days', label: 'A/R Days', target: null, floor: null, reverse: true }
+    { key: 'ar_days', label: 'A/R Days', target: 28, floor: 35, reverse: true }
+  ],
+  Finance: [
+    { key: 'cash_on_hand', label: 'Cash on hand ($)', target: 150000, floor: 50000 },
+    { key: 'net_profit', label: 'Net profit ($)', target: 15000, floor: 5000 },
+    { key: 'gross_margin', label: 'Gross margin %', target: 30, floor: 15 },
+    { key: 'labor_pct_sales', label: 'Labor % of sales', target: 10, floor: 20, reverse: true }
   ]
 };
 
-// Weekly Level 10 agenda (Monday), matching the Path tab and Brain section 21.
+// Weekly Level 10 agenda (Monday). Josh's handoff and tool checks live on the Task Tracker.
 const AGENDA = [
-  {key:'red', label:'Red items', min:5},
-  {key:'wins', label:'Wins & Gung Ho', min:5},
-  {key:'scorecard', label:'Scorecard review', min:10},
-  {key:'rocks', label:'Rock check', min:5},
-  {key:'feedback', label:'Customer feedback', min:5},
-  {key:'handoff', label:'Handoff check', min:5},
-  {key:'tools', label:'Tool check', min:5},
-  {key:'ids', label:'IDS', min:50},
+  {key:'wins', label:'Wins', min:5},
+  {key:'feedback', label:'Customer Feedback', min:5},
+  {key:'scorecard', label:'Scorecard', min:10},
+  {key:'rocks', label:'Rocks & Sprints', min:10},
+  {key:'headlines', label:'Headlines', min:5},
+  {key:'todos', label:'To-Dos', min:5},
+  {key:'ids', label:'IDS', min:45},
+  {key:'conclude', label:'Conclude: Recap & Rate the Meeting', min:5},
+];
+const PRIVATE_FINANCE_EMAILS = {
+  'rich@drivensol.com': true,
+  'drdanyoung79@gmail.com': true,
+  'josh@drivensol.com': true
+};
+const TOOL_CHECKS = [
+  { tool: 'Task Tracker', owner: 'Josh' },
+  { tool: 'Scorecard and huddle board', owner: 'Annie' },
+  { tool: 'Path tab', owner: 'Rich' },
+  { tool: 'Brain', owner: 'Amber' },
+  { tool: 'CRM', owner: 'Amber' }
 ];
 const DEFAULT_PARTICIPANTS = ['President','Ops Manager','Sales Lead','Customer Service','Admin','Warehouse Lead 1','Warehouse Lead 2'];
 const SEED_TASKS = [];
@@ -558,8 +603,9 @@ const MISFILED_TASK_TEXTS = ['Level 10 notes and Rocks updated','What to do with
 let data = {};
 let tasks = [];
 let rocks = [];
+let teamGoals = [];
 let issues = [];
-let notes = { segueByPerson:{}, headlines:'', cascade:'', rating:'' };
+let notes = { segueByPerson:{}, headlines:'', employeeHeadlines:'', cascade:'', rating:'', ratingsByPerson:{}, toolChecks:{} };
 let participants = DEFAULT_PARTICIPANTS.slice();
 let meetingHistory = [];
 let chartInstances = {};
@@ -599,8 +645,14 @@ function showPanel(id, el, opts){
   if (id === 'meeting'){
     try { renderAgendaSidebar(); renderStepMain(); } catch(e){ console.error(e); }
   }
-  if (id === 'l10' || id === 'sales' || id === 'ops'){
+  if (id === 'l10' || id === 'sales' || id === 'ops' || id === 'meeting'){
     requestAnimationFrame(()=>{ Object.values(chartInstances).forEach(c=>{ try { c.resize(); } catch(err){} }); });
+  }
+  if (id === 'marketing'){
+    try { renderMarketing(); } catch(e){ console.error('renderMarketing', e); }
+  }
+  if (id === 'tasks'){
+    try { renderTrackerChecks(); } catch(e){ console.error('renderTrackerChecks', e); }
   }
   if (!opts.keepScroll) window.scrollTo(0, 0);
   if (!opts.fromHistory){
@@ -612,6 +664,7 @@ function showPanel(id, el, opts){
     }
   }
   updateNavButtons();
+  if (window.DrivenNav) DrivenNav.render();
 }
 
 function goHome(){
@@ -726,7 +779,7 @@ async function loadData(){
     const row = res.error ? null : res.data;
     if (!row){
       issues = [];
-      notes = { segueByPerson:{}, headlines:'', cascade:'', rating:'' };
+      notes = { segueByPerson:{}, headlines:'', employeeHeadlines:'', cascade:'', rating:'', ratingsByPerson:{}, toolChecks:{} };
       meetingHistory = [];
       scorecardReady = false;
       const weeks = await loadScorecardWeeks();
@@ -744,8 +797,10 @@ async function loadData(){
       scorecardWeeksOnly = false;
       data = row.week_data || {};
       issues = row.issues || [];
-      notes = row.meeting_notes || { segueByPerson:{}, headlines:'', cascade:'', rating:'' };
+      notes = row.meeting_notes || { segueByPerson:{}, headlines:'', employeeHeadlines:'', cascade:'', rating:'', ratingsByPerson:{}, toolChecks:{} };
       if (!notes.segueByPerson) notes.segueByPerson = {};
+      if (!notes.ratingsByPerson) notes.ratingsByPerson = {};
+      if (!notes.toolChecks) notes.toolChecks = {};
       participants = row.participants || DEFAULT_PARTICIPANTS.slice();
       meetingHistory = row.meeting_history || [];
       loadOk = true;
@@ -766,7 +821,7 @@ async function loadData(){
     scorecardMsg('The scorecard did not load. Sign in and try again. Nothing was overwritten.');
   }
 
-  await Promise.all([loadRocks(), loadTasks(), loadSprints()]);
+  await Promise.all([loadRocks(), loadTasks(), loadSprints(), loadTeamGoals()]);
 
   if (loadOk){
     let patched = false;
@@ -807,6 +862,9 @@ function startLive(){
     data = payload.new.week_data || {};
     issues = payload.new.issues || [];
     notes = payload.new.meeting_notes || notes;
+    if (!notes.segueByPerson) notes.segueByPerson = {};
+    if (!notes.ratingsByPerson) notes.ratingsByPerson = {};
+    if (!notes.toolChecks) notes.toolChecks = {};
     participants = payload.new.participants || participants;
     meetingHistory = payload.new.meeting_history || [];
     renderAll();
@@ -1217,6 +1275,7 @@ function renderTasks(){
 
   const openList = document.getElementById('step-todos-list');
   if (openList) openList.innerHTML = todosListInner();
+  try { renderTrackerChecks(); } catch(e){}
   const todoSub = document.getElementById('todo-step-sub');
   if (todoSub) todoSub.textContent = todoStepSub();
 }
@@ -1305,9 +1364,37 @@ function rockRowHtml(r){
     <button class="trow-del" onclick="deleteRock(${r.id})">✕</button>
   </div>`;
 }
+function isQ1Rock(r){
+  const due = r && r.due ? String(r.due) : '';
+  return due >= '2027-01-01' && due <= '2027-03-31';
+}
+function q1Rocks(){ return rocks.filter(isQ1Rock); }
 function renderRocks(){
-  const html = rocks.length ? rocks.map(rockRowHtml).join('') : '<div style="color:var(--td);font-size:12px;padding:8px 0">No rocks set for this quarter yet.</div>';
+  const list = q1Rocks();
+  const html = list.length ? list.map(rockRowHtml).join('') : '<div style="color:var(--td);font-size:12px;padding:8px 0">No Q1 2027 rocks are loaded yet.</div>';
   const el = document.getElementById('step-rocks-list'); if (el) el.innerHTML = html;
+  const goalsEl = document.getElementById('step-goals-list');
+  if (goalsEl) goalsEl.innerHTML = teamGoalsHtml();
+}
+async function loadTeamGoals(){
+  try {
+    const {data, error} = await db.from('team_goals').select('id, member_id, title, measure, target_date, status, archived, cycle_start').eq('archived', false).order('id', {ascending:true});
+    if (error) throw error;
+    teamGoals = data || [];
+  } catch(e){ teamGoals = []; }
+}
+function teamGoalOnTrack(goal){
+  const status = String(goal.status || '');
+  return status !== 'off_track' && status !== 'blocked';
+}
+function teamGoalsHtml(){
+  const q1 = teamGoals.filter(g => String(g.cycle_start || '') >= '2027-01-01' || String(g.target_date || '') >= '2027-01-01');
+  if (!q1.length) return '<div style="color:var(--td);font-size:12px;padding:8px 0">Team goals load for the signed-in person. The Q1 2027 rocks above are the team list.</div>';
+  return q1.map(g => `<div class="rock-row" style="grid-template-columns:1fr 110px auto;align-items:start">
+    <div><div class="trow-title">${escapeAttr(g.title)}</div><div style="font-size:11px;color:var(--td)">${escapeAttr(g.measure||'')}</div></div>
+    <div style="font-size:11px;color:var(--td)">${escapeAttr(g.target_date||'—')}</div>
+    <span class="track-chip ${teamGoalOnTrack(g)?'on':'off'}">${teamGoalOnTrack(g)?'On Track':'Off Track'}</span>
+  </div>`).join('');
 }
 
 // ══════════════════════════════════════════════════════════
@@ -1394,8 +1481,17 @@ function sprintRowHtml(s){
     <button class="trow-del" onclick="deleteSprint(${s.id})">✕</button>
   </div>`;
 }
+function isActiveSprint(s){
+  if (!s) return false;
+  if (!s.due) return true;
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - 30);
+  return String(s.due) >= cutoff.toISOString().slice(0, 10);
+}
+function activeSprints(){ return sprints.filter(isActiveSprint); }
 function renderSprints(){
-  const html = sprints.length ? sprints.map(sprintRowHtml).join('') : '<div style="color:var(--td);font-size:12px;padding:8px 0">No sprints running right now.</div>';
+  const list = activeSprints();
+  const html = list.length ? list.map(sprintRowHtml).join('') : '<div style="color:var(--td);font-size:12px;padding:8px 0">No active sprints or 30-day sprint items right now.</div>';
   const el = document.getElementById('step-sprints-list'); if (el) el.innerHTML = html;
 }
 
@@ -1559,14 +1655,21 @@ function sparkline(key, kpi){
     : status==='g' ? '#5CB800' : status==='a' ? '#FFB800' : current != null ? '#FF4444' : '#4A5E58';
   return L10Charts.sparkline(trend, kpi, color);
 }
-function renderKPITable(tab){
-  const kpis = KPIS[tab];
+function seesPrivateFinance(){
+  return !!PRIVATE_FINANCE_EMAILS[String(admittedEmail || '').trim().toLowerCase()];
+}
+function scorecardTabs(){
+  return seesPrivateFinance() ? ['Sales','Ops','Finance'] : ['Sales','Ops'];
+}
+function renderKPITable(tab, targetIds, readOnly){
+  const kpis = KPIS[tab] || [];
   let rows = kpis.map(k=>{
     const w1=getW(k.key,'w1'), w2=getW(k.key,'w2'), w3=getW(k.key,'w3'), w4=getW(k.key,'w4');
     const status = k.target == null ? (w4 ? 'logged' : 'n') : (w4 ? getStatus(w4,k) : 'n');
     const chip = status==='g'?'<span class="status-chip st-g">On Target</span>':status==='a'?'<span class="status-chip st-a">Watch</span>':status==='r'?'<span class="status-chip st-r">Below Floor</span>':status==='logged'?'<span class="status-chip st-n">Logged</span>':'<span class="status-chip st-n">No Data</span>';
-    const edit = scorecardWeeksOnly ? ' readonly tabindex="-1"' : '';
-    const changed = scorecardWeeksOnly ? '' : ` onchange="setW('${k.key}','$1',this.value);debouncedSave();renderAll()"`;
+    const locked = scorecardWeeksOnly || readOnly;
+    const edit = locked ? ' readonly tabindex="-1"' : '';
+    const changed = locked ? '' : ` onchange="setW('${k.key}','$1',this.value);debouncedSave();renderAll()"`;
     return `<tr>
       <td class="kpi-name" data-label="Metric">${k.label}</td>
       <td class="kpi-floor" data-label="Floor">${k.floor == null ? '—' : k.floor.toLocaleString()}</td>
@@ -1582,7 +1685,7 @@ function renderKPITable(tab){
   const html = `<div class="kpi-section"><div class="kpi-sec-hdr"><div class="kpi-sec-name">${tab}</div></div>
     <table class="kpi-table"><thead><tr><th>Metric</th><th>Floor</th><th>Target</th><th>W1</th><th>W2</th><th>W3</th><th>W4 (Current)</th><th>Trend</th><th>Status</th></tr></thead>
     <tbody>${rows}</tbody></table></div>`;
-  const targets = [document.getElementById('kpi-'+tab), document.getElementById('kpi-'+tab+'-standalone')].filter(Boolean);
+  const targets = (targetIds || ['kpi-'+tab, 'kpi-'+tab+'-standalone']).map(id=>document.getElementById(id)).filter(Boolean);
   targets.forEach(el=>el.innerHTML = html);
 }
 function renderChartsInto(containerId, tabs){
@@ -1595,8 +1698,11 @@ function renderChartsInto(containerId, tabs){
       const id = `chart-${containerId}-${tab}-${idx}-${kpi.key}`;
       const trend = L10Charts.weekSeries(data, kpi.key);
       const known = trend.some(v => v != null);
+      const current = trend[3];
+      const status = current == null ? 'n' : (kpi.target == null ? 'logged' : getStatus(current, kpi));
+      const tone = status==='g' ? 'on' : status==='a' ? 'watch' : status==='r' ? 'off' : 'na';
       const note = known ? '' : `<div class="chart-note">${(scorecardReady || scorecardWeeksOnly) ? 'No weeks saved yet' : 'Sign in to load saved weeks'}</div>`;
-      html += `<div class="chart-card"><div class="chart-title">${kpi.label}</div>${note}<div class="chart-wrap"><canvas id="${id}" aria-label="${kpi.label} over the last four weeks"></canvas></div></div>`;
+      html += `<div class="chart-card ${tone}"><div class="chart-title">${kpi.label}</div>${note}<div class="chart-wrap"><canvas id="${id}" aria-label="${kpi.label} over the last four weeks"></canvas></div></div>`;
     });
   });
   grid.innerHTML = html;
@@ -1606,7 +1712,10 @@ function renderChartsInto(containerId, tabs){
       const ctx = document.getElementById(id);
       if (!ctx || typeof Chart === 'undefined') return;
       const trend = L10Charts.weekSeries(data, kpi.key);
-      const built = L10Charts.lineDatasets(trend, kpi, '#39FF14');
+      const current = trend[3];
+      const status = current == null ? 'n' : (kpi.target == null ? 'logged' : getStatus(current, kpi));
+      const ink = status==='g' ? '#87FC60' : status==='a' ? '#FFB547' : status==='r' ? '#FF7466' : '#87FC60';
+      const built = L10Charts.lineDatasets(trend, kpi, ink);
       chartInstances[id] = new Chart(ctx, {
         type:'line',
         data:{ labels, datasets: built.datasets },
@@ -1626,13 +1735,28 @@ function renderCharts(){
   chartInstances = {};
   renderChartsInto('scorecard-charts-Sales', ['Sales']);
   renderChartsInto('scorecard-charts-Ops', ['Ops']);
+  const financeBox = document.getElementById('scorecard-finance');
+  const financeGraphs = document.getElementById('scorecard-finance-graphs');
+  if (financeBox) financeBox.hidden = !seesPrivateFinance();
+  if (financeGraphs) financeGraphs.hidden = !seesPrivateFinance();
+  if (seesPrivateFinance()){
+    renderKPITable('Finance');
+    renderChartsInto('scorecard-charts-Finance', ['Finance']);
+  }
   renderChartsInto('sales-chart-grid', ['Sales']);
   renderChartsInto('ops-chart-grid', ['Ops']);
+  if (AGENDA[stepIdx] && AGENDA[stepIdx].key === 'scorecard') renderMeetingScorecard();
+}
+function renderMeetingScorecard(){
+  scorecardTabs().forEach(tab=>{
+    renderKPITable(tab, ['meeting-kpi-'+tab], true);
+    renderChartsInto('meeting-charts-'+tab, [tab]);
+  });
 }
 async function shiftWeeks(){
   if (!scorecardReady || scorecardWeeksOnly){ toast('These weeks are read-only here. Nothing was changed.'); return; }
   const allKeys = new Set();
-  ['Sales','Ops'].forEach(tab => KPIS[tab].forEach(k=>allKeys.add(k.key)));
+  scorecardTabs().forEach(tab => KPIS[tab].forEach(k=>allKeys.add(k.key)));
   allKeys.forEach(key=>{
     data[`${key}_w1`] = getW(key,'w2');
     data[`${key}_w2`] = getW(key,'w3');
@@ -1651,7 +1775,8 @@ function fmtClock(sec){ sec = Math.max(0,Math.round(sec)); const m=Math.floor(se
 function renderAgendaSidebar(){
   const kpiTotal = KPIS.Sales.length + KPIS.Ops.length;
   const kpiGreen = [...KPIS.Sales,...KPIS.Ops].filter(k=>{ const v=getW(k.key,'w4'); return v && getStatus(v,k)==='g'; }).length;
-  const rocksOn = rocks.filter(r=>r.onTrack).length;
+  const quarterRocks = q1Rocks();
+  const rocksOn = quarterRocks.filter(r=>r.onTrack).length;
   const openIssues = issues.filter(i=>i.status!=='solved').length;
   const openTodos = tasks.filter(t=>!t.done).length;
 
@@ -1662,7 +1787,7 @@ function renderAgendaSidebar(){
     </div>`).join('');
 
   html += `<div class="agenda-stats">
-    <div class="astat-row"><span>Rocks OT</span><b>${rocksOn}/${rocks.length}</b></div>
+    <div class="astat-row"><span>Rocks OT</span><b>${rocksOn}/${quarterRocks.length}</b></div>
     <div class="astat-row ${openIssues?'warn':''}"><span>Open issues</span><b>${openIssues}</b></div>
     <div class="astat-row"><span>Open to-dos</span><b>${openTodos}</b></div>
     <div class="astat-row"><span>KPIs green</span><b>${kpiGreen}/${kpiTotal}</b></div>
@@ -1718,25 +1843,50 @@ function removeParticipant(name){
 }
 function saveAgendaNote(key, val){ notes[key] = val; debouncedSave(); }
 function saveHeadlines(){ notes.headlines = document.getElementById('note-headlines').value; debouncedSave(); }
+function saveEmployeeHeadlines(){ notes.employeeHeadlines = document.getElementById('note-employee-headlines').value; debouncedSave(); }
 function saveCascade(skipRead){ if(!skipRead) notes.cascade = document.getElementById('note-cascade').value; debouncedSave(); }
-function saveRating(){ notes.rating = document.getElementById('note-rating').value; debouncedSave(); }
+function saveRating(){ notes.rating = document.getElementById('note-rating') ? document.getElementById('note-rating').value : notes.rating; debouncedSave(); }
+function savePersonRating(person, val){
+  if (!notes.ratingsByPerson) notes.ratingsByPerson = {};
+  const n = parseInt(val, 10);
+  if (!n) delete notes.ratingsByPerson[person];
+  else notes.ratingsByPerson[person] = Math.max(1, Math.min(10, n));
+  notes.rating = meetingAverage(notes.ratingsByPerson);
+  debouncedSave();
+  const avg = document.getElementById('meeting-avg');
+  if (avg) avg.textContent = notes.rating ? notes.rating.toFixed(1) : '—';
+}
+function meetingAverage(map){
+  const vals = Object.values(map || {}).map(Number).filter(n => n >= 1 && n <= 10);
+  if (!vals.length) return '';
+  return Math.round((vals.reduce((a,b)=>a+b,0) / vals.length) * 10) / 10;
+}
+function ratingTrendHtml(){
+  const rows = (meetingHistory || []).map(s => {
+    const avg = s.notes && (s.notes.rating || meetingAverage(s.notes.ratingsByPerson));
+    return avg ? `${s.date}: ${avg}` : '';
+  }).filter(Boolean);
+  if (!rows.length) return '<div style="color:var(--td);font-size:12px">No saved meeting ratings yet.</div>';
+  return `<div style="font-size:12px;color:var(--td)">Rating trend: ${rows.slice(-8).join(' · ')}</div>`;
+}
+function newTodosToday(){
+  const today = todayStr();
+  return tasks.filter(t => (t.created_at || '').split('T')[0] === today);
+}
+function recapTodosHtml(){
+  const rows = newTodosToday();
+  if (!rows.length) return '<div style="color:var(--td);font-size:13px">No new to-dos added today yet.</div>';
+  return rows.map(t => `<div class="trow"><div class="trow-body"><div class="trow-title">${escapeAttr(t.text)}</div><div class="chip-row"><span class="chip">${escapeAttr(t.owner||'Unassigned')}</span>${t.due?`<span class="chip">due ${escapeAttr(t.due)}</span>`:''}</div></div></div>`).join('');
+}
 
 function renderStepMain(){
   const step = AGENDA[stepIdx];
   const main = document.getElementById('meeting-main');
 
-  if (step.key === 'red'){
+  if (step.key === 'wins' || step.key === 'segue'){
     main.innerHTML = `
-      <div class="step-title">RED ITEMS</div>
-      <div class="step-sub">Josh is the tool and handoff enforcer. Every Monday before the L10 he reviews the tool health report and the handoff tracker. He opens the L10 by calling out every red item by name, and he gets a fix-with-a-date or a drop decision from its owner before the meeting ends. Amber fixes the broken tools and systems Josh flags, by the date agreed. Anything red two meetings in a row goes to Rich.</div>
-      <textarea class="note-area" id="note-red" placeholder="Red items called out, and the fix-with-a-date or drop decision..." onchange="saveAgendaNote('red', this.value)">${notes.red||''}</textarea>
-      <button class="mic-btn" style="margin-top:8px" onclick="startVoiceInto('note-red', this)">🎤 Dictate</button>`;
-  }
-
-  else if (step.key === 'wins' || step.key === 'segue'){
-    main.innerHTML = `
-      <div class="step-title">WINS AND GUNG HO SHOUT-OUTS</div>
-      <div class="step-sub">Wins from the week, and Gung Ho shout-outs for the team.</div>
+      <div class="step-title">WINS</div>
+      <div class="step-sub">Wins from the week.</div>
       <div class="segue-grid" id="segue-grid"></div>
       <div class="add-participant">
         <input class="tinp" id="new-participant" placeholder="Add participant..." style="flex:1">
@@ -1746,33 +1896,44 @@ function renderStepMain(){
       <div class="segue-card">
         <h4>${p}<button onclick="removeParticipant('${p}')">✕</button></h4>
         <div style="display:flex;gap:6px;align-items:flex-start">
-          <textarea id="segue-ta-${i}" placeholder="Win or shout-out..." onchange="saveSegue('${p}', this.value)">${notes.segueByPerson[p]||''}</textarea>
+          <textarea id="segue-ta-${i}" placeholder="Win from the week..." onchange="saveSegue('${p}', this.value)">${notes.segueByPerson[p]||''}</textarea>
           <button class="mic-btn" onclick="startVoiceIntoSegue('segue-ta-${i}', '${p}', this)">🎤</button>
         </div>
       </div>`).join('');
   }
 
-  else if (step.key === 'scorecard'){
-    const allKpis = [...KPIS.Sales, ...KPIS.Ops];
-    const reds = allKpis.filter(k => getW(k.key,'w4') && getStatus(getW(k.key,'w4'),k)==='r');
-    const ambers = allKpis.filter(k => getW(k.key,'w4') && getStatus(getW(k.key,'w4'),k)==='a');
+  else if (step.key === 'feedback'){
     main.innerHTML = `
-      <div class="step-title">SCORECARD REVIEW</div>
-      <div class="step-sub">Huddle numbers, plus quote speed, plus reviews and referrals (target: 10 reviews or referrals a quarter). Full detail and the four-week graphs live on the Scorecard tab. The purple dashed line is the target. Quick status here:</div>
-      <div style="display:flex;gap:16px;font-family:'Barlow Condensed',sans-serif;font-weight:700;margin-bottom:16px">
-        <span style="color:#5CB800">${allKpis.length-reds.length-ambers.length} On Target</span>
-        <span style="color:var(--amb)">${ambers.length} Watch</span>
-        <span style="color:var(--red)">${reds.length} Below Floor</span>
-      </div>
-      ${reds.length ? `<div class="group-hdr">Below Floor</div>` + reds.map(k=>`<div class="trow"><div class="trow-body"><div class="trow-title">${k.label}</div><div class="chip-row"><span class="chip prio-high">${getW(k.key,'w4').toLocaleString()} vs floor ${k.floor.toLocaleString()}</span></div></div></div>`).join('') : ''}
-      ${ambers.length ? `<div class="group-hdr">Watch</div>` + ambers.map(k=>`<div class="trow ok"><div class="trow-body"><div class="trow-title">${k.label}</div><div class="chip-row"><span class="chip prio-medium">${getW(k.key,'w4').toLocaleString()} / target ${k.target.toLocaleString()}</span></div></div></div>`).join('') : ''}
-      ${!reds.length && !ambers.length ? '<div style="color:var(--g);font-size:13px">✅ All tracked KPIs are on target or above floor.</div>' : ''}`;
+      <div class="step-title">CUSTOMER FEEDBACK</div>
+      <div class="step-sub">Customer headlines and feedback, from Annie.</div>
+      <textarea class="note-area" id="note-headlines" onchange="saveHeadlines()">${notes.headlines||''}</textarea>
+      <button class="mic-btn" style="margin-top:8px" onclick="startVoiceInto('note-headlines', this)">🎤 Dictate</button>`;
+  }
+
+  else if (step.key === 'scorecard'){
+    const finance = seesPrivateFinance() ? `
+      <div class="sec-title">💵 Finance</div>
+      <p class="step-sub">Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</p>
+      <div id="meeting-kpi-Finance"></div>` : '';
+    main.innerHTML = `
+      <div class="step-title">SCORECARD</div>
+      <div class="step-sub">Same scorecard as the Scorecard tab. Graphs first, with the target line and on-track color. The detailed numbers sit below. Team graphs are sales, wins, ops, and A/R days. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</div>
+      <div class="sec-title">💵 Sales graphs</div>
+      <div class="chart-grid" id="meeting-charts-Sales" aria-label="Sales trends"></div>
+      <div class="sec-title">⚙️ Ops graphs</div>
+      <div class="chart-grid" id="meeting-charts-Ops" aria-label="Ops trends"></div>
+      ${seesPrivateFinance() ? `<div class="sec-title">💵 Finance graphs</div><p class="step-sub">Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.</p><div class="chart-grid" id="meeting-charts-Finance" aria-label="Finance trends"></div>` : ''}
+      <div class="sec-title">Scorecard data</div>
+      <div id="meeting-kpi-Sales"></div>
+      <div id="meeting-kpi-Ops"></div>
+      ${finance}`;
+    renderMeetingScorecard();
   }
 
   else if (step.key === 'rocks'){
     main.innerHTML = `
-      <div class="step-title">ROCK CHECK</div>
-      <div class="step-sub">Mark each rock on track or off track. The 3–7 priorities for this quarter — no in-between.</div>
+      <div class="step-title">ROCKS & SPRINTS</div>
+      <div class="step-sub">Q1 2027 rocks, on track or off track. Team goals sit under the rocks. Active sprints and 30-day sprint items follow.</div>
       <div class="add-row">
         <input class="tinp" id="new-rock-text" placeholder="Rock / goal...">
         <button class="mic-btn" onclick="startVoiceInto('new-rock-text', this)">🎤</button>
@@ -1781,9 +1942,11 @@ function renderStepMain(){
         <button class="tbtn green" onclick="addRock()">+ Add Rock</button>
       </div>
       <div id="step-rocks-list"></div>
+      <div class="sec-title" style="margin-top:28px">TEAM GOALS</div>
+      <div id="step-goals-list"></div>
 
-      <div class="sec-title" style="margin-top:28px">🏃 SPRINTS</div>
-      <div class="step-sub">Shorter-cycle priorities under the Rocks — same rules, tighter clock.</div>
+      <div class="sec-title" style="margin-top:28px">SPRINTS</div>
+      <div class="step-sub">Active sprints and 30-day sprint items.</div>
       <div class="add-row">
         <input class="tinp" id="new-sprint-text" placeholder="Sprint / goal...">
         <button class="mic-btn" onclick="startVoiceInto('new-sprint-text', this)">🎤</button>
@@ -1796,12 +1959,12 @@ function renderStepMain(){
     renderSprints();
   }
 
-  else if (step.key === 'feedback' || step.key === 'headlines'){
+  else if (step.key === 'headlines'){
     main.innerHTML = `
-      <div class="step-title">CUSTOMER FEEDBACK HEADLINES</div>
-      <div class="step-sub">Customer feedback headlines, from Annie.</div>
-      <textarea class="note-area" id="note-headlines" onchange="saveHeadlines()">${notes.headlines||''}</textarea>
-      <button class="mic-btn" style="margin-top:8px" onclick="startVoiceInto('note-headlines', this)">🎤 Dictate</button>`;
+      <div class="step-title">HEADLINES</div>
+      <div class="step-sub">Employee headlines for the team.</div>
+      <textarea class="note-area" id="note-employee-headlines" onchange="saveEmployeeHeadlines()">${notes.employeeHeadlines||''}</textarea>
+      <button class="mic-btn" style="margin-top:8px" onclick="startVoiceInto('note-employee-headlines', this)">🎤 Dictate</button>`;
   }
 
   else if (step.key === 'todos'){
@@ -1832,28 +1995,10 @@ function renderStepMain(){
     fillOwnerFilters();
   }
 
-  else if (step.key === 'handoff'){
-    const handoffs = tasks.filter(t => /\[handoff\]/i.test(t.text||'') || /handoff/i.test(t.category||''));
-    main.innerHTML = `
-      <div class="step-title">HANDOFF CHECK</div>
-      <div class="step-sub">Go through each [Handoff] item in the Task Tracker and update its status (Working, Needs attention, or Not yet verified) and last-checked date. Josh calls out every red item by name and gets a fix-with-a-date or a drop decision before the meeting ends.</div>
-      ${handoffs.length ? handoffs.map(t=>`<div class="trow${t.done?' ok':''}"><div class="trow-body"><div class="trow-title">${escapeAttr(t.text)}</div><div class="chip-row"><span class="chip">${escapeAttr(t.owner||'Unassigned')}</span>${t.due?`<span class="chip">due ${escapeAttr(t.due)}</span>`:''}<span class="chip">${t.done?'Done':'Open'}</span></div></div></div>`).join('') : '<div style="color:var(--td);font-size:13px">No [Handoff] items are in the Task Tracker right now.</div>'}
-      <textarea class="note-area" id="note-handoff" style="margin-top:14px" placeholder="Status and last-checked date for each handoff..." onchange="saveAgendaNote('handoff', this.value)">${notes.handoff||''}</textarea>
-      <button class="mic-btn" style="margin-top:8px" onclick="startVoiceInto('note-handoff', this)">🎤 Dictate</button>`;
-  }
-
-  else if (step.key === 'tools'){
-    main.innerHTML = `
-      <div class="step-title">TOOL CHECK</div>
-      <div class="step-sub">Standing check, led by Josh as enforcer. The owner of each tool says yes or no on whether it was used this week. Task Tracker: Josh. Scorecard and huddle board: Annie. Path tab: Rich. Brain: Amber. CRM: Amber. Josh calls out any tool that wasn't used. Amber fixes broken tools and systems Josh flags, by the date agreed. Anything unused two weeks running is fixed or retired by decision. Anything red two meetings in a row goes to Rich.</div>
-      <textarea class="note-area" id="note-tools" placeholder="Yes or no for each tool, and any tool Josh called out..." onchange="saveAgendaNote('tools', this.value)">${notes.tools||''}</textarea>
-      <button class="mic-btn" style="margin-top:8px" onclick="startVoiceInto('note-tools', this)">🎤 Dictate</button>`;
-  }
-
   else if (step.key === 'ids'){
     main.innerHTML = `
-      <div class="step-title">IDS — IDENTIFY, DISCUSS, SOLVE — 55 min</div>
-      <div class="step-sub">Click a status chip to cycle it: Identified → Discussing → Solved. Create to-do from finding adds that issue and its notes to the To-Do list and the Task Tracker.</div>
+      <div class="step-title">IDS — IDENTIFY, DISCUSS, SOLVE</div>
+      <div class="step-sub">Click a status chip to cycle it: Identified → Discussing → Solved. Failed handoff or tool checks from the Task Tracker land here. Create to-do from finding adds that issue and its notes to the To-Do list and the Task Tracker.</div>
       <div class="add-row">
         <input class="tinp" id="new-issue-text" placeholder="Issue...">
         <button class="mic-btn" onclick="startVoiceInto('new-issue-text', this)">🎤</button>
@@ -1866,35 +2011,95 @@ function renderStepMain(){
 
   else if (step.key === 'conclude'){
     if (!notes.cascade){ notes.cascade = generateCascadeDraft(); saveCascade(true); }
+    if (!notes.ratingsByPerson) notes.ratingsByPerson = {};
+    const avg = meetingAverage(notes.ratingsByPerson) || notes.rating || '';
     main.innerHTML = `
-      <div class="step-title">CONCLUDE — 5 min</div>
-      <div class="step-sub">Recap new to-dos, cascading message, rate the meeting.</div>
+      <div class="step-title">CONCLUDE: RECAP & RATE THE MEETING</div>
+      <div class="step-sub">Recap new to-dos and who owns them, the cascading message, and each attendee rates the meeting 1-10.</div>
+      <div class="sec-title">New to-dos</div>
+      <div id="conclude-todos">${recapTodosHtml()}</div>
+      <div class="sec-title" style="margin-top:20px">Cascading message</div>
       <textarea class="note-area" id="note-cascade" placeholder="Cascading message for the team..." onchange="saveCascade()">${notes.cascade||''}</textarea>
       <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
         <button class="mic-btn" onclick="startVoiceInto('note-cascade', this)">🎤 Dictate</button>
         <button class="tbtn" onclick="regenerateCascade()">🔄 Regenerate from meeting</button>
       </div>
-      <div style="margin-top:10px;display:flex;align-items:center;gap:10px">
-        <span style="font-size:11px;color:var(--td);text-transform:uppercase;letter-spacing:1px">Meeting Rating (1-10):</span>
-        <input class="rate-inp" id="note-rating" type="number" min="1" max="10" value="${notes.rating||''}" onchange="saveRating()">
-      </div>
+      <div class="sec-title" style="margin-top:20px">Rate the meeting</div>
+      <div class="step-sub">Each attendee rates 1-10. Average: <b id="meeting-avg">${avg || '—'}</b></div>
+      ${participants.map(p=>`<div class="rating-grid"><span>${escapeAttr(p)}</span><input class="rate-inp" type="number" min="1" max="10" value="${notes.ratingsByPerson[p]||''}" onchange="savePersonRating('${p.replace(/'/g, "\\'")}', this.value)"></div>`).join('')}
+      ${ratingTrendHtml()}
       <div class="sec-title" style="margin-top:28px">📚 Past Meetings</div>
       <div id="meeting-history"></div>`;
     renderMeetingHistory();
   }
 }
 
+function handoffTasks(){
+  return tasks.filter(t => /\[handoff\]/i.test(t.text||'') || /handoff/i.test(t.category||'') || /^handoff from rich:/i.test(t.text||''));
+}
+function saveToolCheck(tool, val){
+  if (!notes.toolChecks) notes.toolChecks = {};
+  notes.toolChecks[tool] = val;
+  debouncedSave();
+}
+function raiseCheckIssue(text, owner){
+  const issueText = String(text || '').trim();
+  if (!issueText) return;
+  if (issues.find(i => i.text === issueText && i.status !== 'solved')){ toast('That issue is already on the IDS list'); return; }
+  issues.push({ id: Date.now(), text: issueText, owner: owner || 'Josh', status:'identified', notes:'Raised from the Task Tracker handoff/tool check.' });
+  saveAllData();
+  toast('Added to IDS');
+}
+function renderTrackerChecks(){
+  const el = document.getElementById('tracker-checks');
+  if (!el) return;
+  const handoffs = handoffTasks();
+  const checks = notes.toolChecks || {};
+  el.innerHTML = `
+    <div class="sec-title" style="margin:0 0 6px">Handoffs & Tools (Josh)</div>
+    <div class="step-sub">Josh's weekly handoff check and tool check live here, not on the L10 agenda. A failed check can raise an IDS issue for the meeting.</div>
+    <div class="group-hdr">HANDOFF CHECK</div>
+    ${handoffs.length ? handoffs.map(t=>`<div class="trow${t.done?' ok':''}"><div class="trow-body"><div class="trow-title">${escapeAttr(t.text)}</div><div class="chip-row"><span class="chip">${escapeAttr(t.owner||'Unassigned')}</span>${t.due?`<span class="chip">due ${escapeAttr(t.due)}</span>`:''}<span class="chip">${t.done?'Done':'Open'}</span></div></div><button class="tbtn" onclick="raiseCheckIssue(${JSON.stringify('Handoff failed: '+(t.text||''))}, ${JSON.stringify(t.owner||'Josh')})">Raise IDS issue</button></div>`).join('') : '<div style="color:var(--td);font-size:13px">No handoff items are in the Task Tracker right now.</div>'}
+    <textarea class="note-area" id="note-handoff" style="margin-top:14px" placeholder="Status and last-checked date for each handoff..." onchange="saveAgendaNote('handoff', this.value)">${notes.handoff||''}</textarea>
+    <div class="group-hdr" style="margin-top:18px">TOOL CHECK</div>
+    <div class="step-sub">Standing check, led by Josh. The owner of each tool says yes or no on whether it was used this week.</div>
+    ${TOOL_CHECKS.map(row=>`<div class="rating-grid"><span>${escapeAttr(row.tool)} · ${escapeAttr(row.owner)}</span><select class="tsel" onchange="saveToolCheck('${row.tool}', this.value)"><option value="">—</option><option value="yes"${checks[row.tool]==='yes'?' selected':''}>Yes</option><option value="no"${checks[row.tool]==='no'?' selected':''}>No</option></select></div>`).join('')}
+    <textarea class="note-area" id="note-tools" placeholder="Any tool Josh called out..." onchange="saveAgendaNote('tools', this.value)">${notes.tools||''}</textarea>
+    <button class="tbtn" style="margin-top:8px" onclick="raiseFailedToolChecks()">Raise IDS issues for tools marked No</button>`;
+}
+function raiseFailedToolChecks(){
+  const checks = notes.toolChecks || {};
+  let n = 0;
+  TOOL_CHECKS.forEach(row=>{
+    if (checks[row.tool] === 'no'){
+      raiseCheckIssue('Tool check failed: ' + row.tool + ' (' + row.owner + ')', row.owner);
+      n++;
+    }
+  });
+  if (!n) toast('No tools are marked No');
+}
+async function renderMarketing(){
+  const root = document.getElementById('marketing-root');
+  if (!root || !window.L10Marketing) return;
+  root.innerHTML = '<div class="sec-sub">Loading marketing numbers…</div>';
+  const model = await L10Marketing.load(db);
+  if (model.error){ root.innerHTML = `<div class="sec-sub">${escapeAttr(model.error)}</div>`; return; }
+  root.innerHTML = L10Marketing.render(model);
+}
+
 // ── CASCADE AUTO-DRAFT ──
 function generateCascadeDraft(){
   const lines = [];
-  if (rocks.length){
-    const offTrack = rocks.filter(r=>!r.onTrack);
-    lines.push(`Rocks: ${rocks.length-offTrack.length}/${rocks.length} on track.`);
+  const quarterRocks = q1Rocks();
+  if (quarterRocks.length){
+    const offTrack = quarterRocks.filter(r=>!r.onTrack);
+    lines.push(`Rocks: ${quarterRocks.length-offTrack.length}/${quarterRocks.length} on track.`);
     offTrack.forEach(r=> lines.push(`  ⚠ OFF TRACK: "${r.text}" (${r.owner||'unassigned'}) — needs attention.`));
   }
-  if (sprints.length){
-    const offTrack = sprints.filter(s=>!s.onTrack);
-    lines.push(`Sprints: ${sprints.length-offTrack.length}/${sprints.length} on track.`);
+  const liveSprints = activeSprints();
+  if (liveSprints.length){
+    const offTrack = liveSprints.filter(s=>!s.onTrack);
+    lines.push(`Sprints: ${liveSprints.length-offTrack.length}/${liveSprints.length} on track.`);
     offTrack.forEach(s=> lines.push(`  ⚠ OFF TRACK: "${s.text}" (${s.owner||'unassigned'}) — needs attention.`));
   }
   const solved = issues.filter(i=>i.status==='solved');
@@ -1935,19 +2140,25 @@ function buildAgendaText(snapshot){
   const s = snapshot || { date: new Date().toISOString().split('T')[0], notes, rocks, issues, tasks };
   let out = '';
   out += `DRIVEN SOLUTIONS — L10 MEETING\n${s.date}\n${'='.repeat(40)}\n\n`;
-  out += `1. RED ITEMS\nJosh opens the L10 by calling out every red item by name and gets a fix-with-a-date or a drop decision from its owner before the meeting ends.\n${(s.notes.red||'—')}\n\n`;
-  out += `2. WINS AND GUNG HO SHOUT-OUTS\n`;
+  out += `1. WINS\n`;
   const sb = s.notes.segueByPerson || {};
   out += Object.keys(sb).length ? Object.entries(sb).map(([p,v])=>`  ${p}: ${v||'—'}`).join('\n')+'\n\n' : '  (none)\n\n';
+  out += `2. CUSTOMER FEEDBACK\n${(s.notes.headlines||'—')}\n\n`;
   const allKpis = [...KPIS.Sales, ...KPIS.Ops];
-  const reds = allKpis.filter(k => getW(k.key,'w4') && getStatus(getW(k.key,'w4'),k)==='r').length;
-  const ambers = allKpis.filter(k => getW(k.key,'w4') && getStatus(getW(k.key,'w4'),k)==='a').length;
-  out += `3. SCORECARD REVIEW — huddle numbers, plus quote speed, plus reviews and referrals (target: 10 reviews or referrals a quarter)\n${allKpis.length-reds-ambers} On Target, ${ambers} Watch, ${reds} Below Floor\n\n`;
-  out += `4. ROCK CHECK\n` + (s.rocks.length ? s.rocks.map(r=>`  [${r.onTrack?'ON TRACK':'OFF TRACK'}] ${r.text} (${r.owner||'—'}${r.due?', due '+r.due:''})`).join('\n')+'\n\n' : '  (none)\n\n');
-  out += `5. CUSTOMER FEEDBACK HEADLINES (Annie)\n${(s.notes.headlines||'—')}\n\n`;
-  out += `6. HANDOFF CHECK\nGo through each [Handoff] item in the Task Tracker and update its status and last-checked date.\n${(s.notes.handoff||'—')}\n\n`;
-  out += `7. TOOL CHECK — led by Josh as enforcer\nTask Tracker: Josh. Scorecard and huddle board: Annie. Path tab: Rich. Brain: Amber. CRM: Amber.\n${(s.notes.tools||'—')}\n\n`;
-  out += `8. IDS — ISSUES\n` + (s.issues.length ? s.issues.map(i=>`  [${i.status.toUpperCase()}] ${i.text} (${i.owner||'—'})`).join('\n')+'\n\n' : '  (none)\n\n');
+  out += `3. SCORECARD\nSame KPIs and graphs as the Scorecard tab.\n`;
+  allKpis.forEach(k=>{
+    const series = (window.L10Charts ? L10Charts.weekSeries(data, k.key) : []);
+    const current = series[3];
+    out += `  ${k.label}: ${current == null ? '—' : current}\n`;
+  });
+  out += `\n4. ROCKS & SPRINTS\n` + ((s.rocks||[]).filter(isQ1Rock).length ? (s.rocks||[]).filter(isQ1Rock).map(r=>`  [${r.onTrack?'ON TRACK':'OFF TRACK'}] ${r.text} (${r.owner||'—'}${r.due?', due '+r.due:''})`).join('\n')+'\n\n' : '  (none)\n\n');
+  out += `5. HEADLINES\n${(s.notes.employeeHeadlines||'—')}\n\n`;
+  out += `6. TO-DOS\n` + ((s.tasks||[]).filter(t=>!t.done).length ? (s.tasks||[]).filter(t=>!t.done).map(t=>`  ${t.text} (${t.owner||'—'})`).join('\n')+'\n\n' : '  (none)\n\n');
+  out += `7. IDS — ISSUES\n` + (s.issues.length ? s.issues.map(i=>`  [${i.status.toUpperCase()}] ${i.text} (${i.owner||'—'})`).join('\n')+'\n\n' : '  (none)\n\n');
+  const ratings = s.notes.ratingsByPerson || {};
+  out += `8. CONCLUDE: RECAP & RATE THE MEETING\nAverage: ${s.notes.rating||'—'}\n`;
+  out += Object.keys(ratings).length ? Object.entries(ratings).map(([p,v])=>`  ${p}: ${v}`).join('\n')+'\n' : '';
+  out += `Cascade:\n${(s.notes.cascade||'—')}\n\n`;
   return out;
 }
 function downloadText(filename, text){
@@ -1960,7 +2171,7 @@ function saveMeeting(){
   const date = new Date().toISOString().split('T')[0];
   const snapshot = {
     date,
-    notes: { segueByPerson: JSON.parse(JSON.stringify(notes.segueByPerson||{})), headlines: notes.headlines, cascade: notes.cascade, rating: notes.rating },
+    notes: { segueByPerson: JSON.parse(JSON.stringify(notes.segueByPerson||{})), headlines: notes.headlines, employeeHeadlines: notes.employeeHeadlines, cascade: notes.cascade, rating: notes.rating || meetingAverage(notes.ratingsByPerson), ratingsByPerson: JSON.parse(JSON.stringify(notes.ratingsByPerson||{})) },
     rocks: JSON.parse(JSON.stringify(rocks)), sprints: JSON.parse(JSON.stringify(sprints)), issues: JSON.parse(JSON.stringify(issues)), tasks: JSON.parse(JSON.stringify(tasks)),
   };
   meetingHistory.push(snapshot);
@@ -1976,7 +2187,7 @@ function renderMeetingHistory(){
     const idx = meetingHistory.length - 1 - revIdx;
     return `<div class="rock-row" style="grid-template-columns:1fr 100px auto">
       <div class="trow-title">${s.date}</div>
-      <div style="font-size:11px;color:var(--td)">Rating: ${s.notes.rating||'—'}/10</div>
+      <div style="font-size:11px;color:var(--td)">Rating: ${s.notes.rating||meetingAverage(s.notes.ratingsByPerson)||'—'}/10</div>
       <button class="tbtn" onclick="exportPastMeeting(${idx})">📄 Export</button>
     </div>`;
   }).join('');
@@ -1994,6 +2205,8 @@ function renderAll(){
   try { renderKPITable('Ops'); } catch(e){ console.error('renderKPITable Ops', e); }
   try { renderCharts(); } catch(e){ console.error('renderCharts', e); }
   try { renderTasks(); } catch(e){ console.error('renderTasks', e); }
+  try { renderTrackerChecks(); } catch(e){ console.error('renderTrackerChecks', e); }
+  if (currentPanel === 'marketing'){ try { renderMarketing(); } catch(e){ console.error('renderMarketing', e); } }
   try { renderAgendaSidebar(); } catch(e){ console.error('renderAgendaSidebar', e); document.getElementById('agenda-sidebar').innerHTML = `<div style="color:var(--red);font-size:11px;padding:16px">Sidebar error: ${e.message}</div>`; }
   try { renderStepMain(); } catch(e){ console.error('renderStepMain', e); document.getElementById('meeting-main').innerHTML = `<div style="color:var(--red);font-size:12px">Meeting step error: ${e.message}<br>Open the browser console (F12) and send me what it says.</div>`; }
 }
@@ -2039,7 +2252,7 @@ function bindScorecardAuth(){
     scorecardWeeksOnly = false;
     data = {};
     issues = [];
-    notes = { segueByPerson:{}, headlines:'', cascade:'', rating:'' };
+    notes = { segueByPerson:{}, headlines:'', employeeHeadlines:'', cascade:'', rating:'', ratingsByPerson:{}, toolChecks:{} };
     meetingHistory = [];
     await db.auth.signOut();
     setSync('error');
