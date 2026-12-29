@@ -1080,7 +1080,7 @@
     });
   }
 
-  var VIEW_CAT = { today: "sales", training: "train", pipeline: "sales", companies: "sales", vendors: "sales", docs: "admin", tasks: "sales", "sales-marketing": "sales", calendar: "ops", orders: "ops", reorder: "ops", automations: "admin", sequences: "sales", setup: "admin", calculator: "cs", commissions: "acct", "customer-portal": "cs" };
+  var VIEW_CAT = { today: "sales", training: "train", pipeline: "sales", companies: "sales", vendors: "sales", docs: "admin", tasks: "sales", "sales-marketing": "sales", routes: "ops", calendar: "ops", orders: "ops", reorder: "ops", automations: "admin", sequences: "sales", setup: "admin", calculator: "cs", commissions: "acct", "customer-portal": "cs" };
 
   function pinChrome() {
     var narrow = window.matchMedia && window.matchMedia("(max-width: 820px)").matches;
@@ -1155,7 +1155,7 @@
     if (window.CRMCommissions) CRMCommissions.syncNav();
     var calcCat = S.calcCat || "";
     if (S.view === "calculator" && view && view.dataset.calcTheme === theme && view.dataset.calcCat === calcCat && view.querySelector("iframe.calc-frame")) return;
-    var views = { today: vToday, pipeline: vPipeline, companies: vCompanies, vendors: function () { if (window.CRMVendors) CRMVendors.render(); }, docs: vDocs, tasks: vTasks, "sales-marketing": function () { if (window.CRMSalesMarketing) CRMSalesMarketing.render(CRMDB.db); }, calendar: vCalendar, orders: vOrders, reorder: vReorder, automations: vAutomations, sequences: vSequences, setup: vSetup, calculator: vCalculator, training: vTraining, commissions: function () { if (window.CRMCommissions) CRMCommissions.render(); }, "customer-portal": customerPortalView };
+    var views = { today: vToday, pipeline: vPipeline, companies: vCompanies, vendors: function () { if (window.CRMVendors) CRMVendors.render(); }, docs: vDocs, tasks: vTasks, "sales-marketing": function () { if (window.CRMSalesMarketing) CRMSalesMarketing.render(CRMDB.db); }, routes: function () { if (window.CRMRoutes) CRMRoutes.show(CRMDB.db, S.companies, S.shipTos); else $("#view").innerHTML = "<p class='banner'>Route planner did not load. Reload the page.</p>"; }, calendar: vCalendar, orders: vOrders, reorder: vReorder, automations: vAutomations, sequences: vSequences, setup: vSetup, calculator: vCalculator, training: vTraining, commissions: function () { if (window.CRMCommissions) CRMCommissions.render(); }, "customer-portal": customerPortalView };
     (views[S.view] || vPipeline)();
     if (keepScroll) {
       var y = scrollY;
@@ -1196,6 +1196,7 @@
     h += "<li><b>Work your Follow-ups.</b> Overdue first, then Today. Tick each one when it is done.</li>";
     h += "<li><b>Search Companies first.</b> One record per company and contact. No duplicates.</li>";
     h += "<li><b>Log it the same day.</b> Use Log call, Log email, or Log touch the moment you finish. That is what counts as a daily touch. The CRM does not read your inbox.</li>";
+    h += "<li><b>Send feedback.</b> The Send feedback button is at the top right. Use it any time something is broken, confusing, slow, or missing. One sentence is enough. Add a screenshot if it helps.</li>";
     h += "<li><b>Move deals on the Pipeline.</b> Drag the card, or use the stage bar in the deal. Fill what the next stage asks for.</li>";
     h += "<li><b>Customer PO?</b> Move the deal to Customer PO the same day. The order lands in Open orders.</li>";
     h += "</ol></div></div></div>";
@@ -1316,6 +1317,7 @@
     { title: "Follow-ups", body: "Your to-do list. Work Overdue first, then Today.", sel: ".tab[data-view='tasks']" },
     { title: "Log it the same day", body: "Log call, Log email, and Log touch save your work under your name for the huddle.", sel: "[data-act='quick-log'][data-kind='call']" },
     { title: "Tools up top", body: "The packaging calculator is one click away. Route planner is the tab next to Sales and Marketing.", sel: "#calcBtn" },
+    { title: "Send feedback", body: "The Send feedback button is at the top right. Use it any time something is broken, confusing, slow, or missing. One sentence is enough. Add a screenshot if it helps.", sel: "[data-act='feedback']" },
     { title: "Orders", body: "When a deal reaches Customer PO it lands in Open orders. Delivery dates live on the Order calendar.", sel: ".tab[data-view='orders']" },
     { title: "Scorecard graphs", body: "On the Level 10 hub, open Scorecard. Every Sales and Ops metric has a four-week graph above the numbers, including A/R days. The purple dashed line is the target. Sign in the same way you open the CRM. Use Google if that is how you sign in. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh." },
     { title: "Training", body: "The intro and these steps live here, including Scorecard graphs. Replay this tour any time with Take the tour.", sel: ".tab[data-view='training']" }

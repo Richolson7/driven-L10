@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Driven CRM">
 <title>Driven CRM</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="manifest" href="crm-manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-crm-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -105,6 +106,17 @@ main[data-cat="admin"] .sect h2{color:var(--admin)}
 .calc-banner{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 10px;color:var(--cs);font-family:"Barlow Condensed","Arial Narrow",Barlow,sans-serif;font-size:26px;font-weight:600}
 .calc-banner-sub{color:var(--muted);font-family:Barlow,sans-serif;font-size:14px;font-weight:500}
 .calc-frame{display:block;width:100%;height:calc(100dvh - 188px);min-height:680px;border:1px solid var(--line);border-top:4px solid var(--cs);border-radius:10px;background:#070708}
+.route-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,.8fr);gap:16px;align-items:start}
+.route-map{height:520px;border:1px solid var(--line);border-radius:8px;background:#d9d9d9}
+.route-stops{margin:0;padding-left:1.2rem}
+.route-stops li{margin:0 0 10px}
+.route-truck{color:var(--accent);font-weight:700}
+.route-carrier{color:var(--warn);font-weight:700}
+@media (max-width:800px){.route-layout{grid-template-columns:1fr}.route-map{height:320px}}
+@media print{
+  .driven-site-header,.tabs,.top-actions,#teamMessages,.bar,#routeSaved{display:none!important}
+  .route-map{height:360px}
+}
 .primary{background:var(--fill);color:var(--fill-ink);border:0;border-radius:6px;padding:7px 14px;font-weight:700}
 .danger{background:none;border:1px solid var(--bad);color:var(--bad);border-radius:6px;padding:6px 12px}
 
@@ -588,7 +600,7 @@ html.crm-has-session #shell[hidden]{display:block !important}
         <button class="tab" data-view="commissions" data-cat="acct" id="commissionsTab" hidden>Client Reps</button>
         <button class="tab" data-view="training" data-cat="train">Training</button>
         <button class="tab" data-view="sales-marketing" data-cat="sales">Sales &amp; Marketing</button>
-        <a class="tab" id="routeBtn" href="https://claude.ai/artifact/5bWT2aSPJt5P2oMy1WJZZG" target="_blank" rel="noopener">Route planner</a>
+        <button class="tab" type="button" data-view="routes" data-cat="ops" id="routeBtn">Route planner</button>
       </div>
       <button class="tab tab-more" type="button" data-act="more-tabs" aria-expanded="false">More</button>
     </nav>
@@ -669,6 +681,8 @@ html.crm-has-session #shell[hidden]{display:block !important}
 <script src="js/l10-charts.js"></script>
 <script src="js/l10-marketing.js"></script>
 <script src="js/crm-sales-marketing.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/crm-routes.js"></script>
 <script src="js/crm-app.js"></script>
 <script>
 if ("serviceWorker" in navigator) {
