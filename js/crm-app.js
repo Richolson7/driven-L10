@@ -1227,7 +1227,7 @@
     h += "<li><b>Save.</b> The vendor is added and selected on the line you started from. A vendor with the same name is selected instead of adding a second record. A customer with that name is refused.</li>";
     h += "</ol></div></div>";
     h += "<div class='sect' id='training-tab-enter' style='margin-top:28px'><h2>Tab and Enter in forms</h2><p class='lead'>The cursor stays in the field you are editing.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
-    h += "<li><b>Save does not kick you out.</b> Deal, quote, and company fields save when you leave them. The panel rebuilds, then the cursor, what you typed, the selection, and the scroll position come back.</li>";
+    h += "<li><b>Save does not kick you out.</b> On a quote, click Save at the bottom of the panel. Deal, quote, and company fields also save when you leave them. The panel rebuilds, then the cursor, what you typed, the selection, and the scroll position come back.</li>";
     h += "<li><b>Tab stays inside.</b> Tab and Shift+Tab move through the open panel or dialog and wrap at the ends. They do not land on the page behind it.</li>";
     h += "<li><b>New deal starts on Find customer.</b> That search box is focused when New deal opens. New Customer opens a popup and leaves the description and sales rep as you typed them.</li>";
     h += "</ol><p style='margin:8px 0 0'><a class='ghost' href='docs/tab-and-enter-in-forms.md' style='text-decoration:none'>Open the guide</a></p></div></div>";
@@ -2160,7 +2160,7 @@
     h += optionalAddonHtml(math, Orders.money) + "<button class='ghost' data-act='q-add-line' data-id='" + d.id + "'>Add line</button> <button class='ghost' data-act='usual-order' data-id='" + d.id + "'>Use usual order</button> <button class='ghost' type='button' data-act='q-reset-cols' data-id='" + d.id + "'>Reset columns</button><p class='log'>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick Included. Required lines and included optional lines make the quote total, margin, and deal value. Print and the PDF list the other optional lines with their prices. There is no customer page for the buyer to tick these; record their choice with Included. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). Move to Lost Sale takes that one line off this quote and creates a lost deal for the same company, rep, and contact. The new deal holds only that line. The lost reason is Removed from this quote number. Both deals get a note. No new pipeline stage is added. The first line still fills the deal's unit price, quantity, and vendor so older screens keep a product on the deal. Vendor cost and margin stay off the customer PDF. The catalog lists QuickBooks SKU and Description. Search matches the SKU, the product or service name, and the description. Click a row to fill this line. Type a description when it is not in the catalog. Tab and Enter stay in this form. The cursor, what you typed, and the scroll position come back after each save.</p></fieldset>";
     h += invoiceBoxesHtml(d);
     h += "<fieldset><legend>Terms on the quote</legend><div class='f'><textarea data-q='terms'>" + esc(q.terms || "") + "</textarea></div></fieldset></div>";
-    h += "<div class='dfoot'><button class='primary' data-act='q-download' data-id='" + d.id + "'>Download PDF</button><button class='ghost' data-act='q-print' data-id='" + d.id + "'>Print</button><button class='ghost' data-open-deal='" + d.id + "'>Open deal</button>" + (canArchive() ? "<button class='danger' data-act='archive-quote' data-id='" + d.id + "'>Archive quote " + esc(q.number || "") + "</button>" : "") + "<button class='danger' data-act='delete-quote' data-id='" + d.id + "' title='Any signed-in teammate can delete a test quote. Confirm first. The deal stays. Shipped, invoiced, paid, and QuickBooks-linked deals keep their quote.'>Delete quote</button></div>";
+    h += "<div class='dfoot'><button class='primary' data-act='q-save' data-id='" + d.id + "' title='Save this quote, including the field you are still typing in.'>Save</button><button class='ghost' data-act='q-download' data-id='" + d.id + "'>Download PDF</button><button class='ghost' data-act='q-print' data-id='" + d.id + "'>Print</button><button class='ghost' data-open-deal='" + d.id + "'>Open deal</button>" + (canArchive() ? "<button class='danger' data-act='archive-quote' data-id='" + d.id + "'>Archive quote " + esc(q.number || "") + "</button>" : "") + "<button class='danger' data-act='delete-quote' data-id='" + d.id + "' title='Any signed-in teammate can delete a test quote. Confirm first. The deal stays. Shipped, invoiced, paid, and QuickBooks-linked deals keep their quote.'>Delete quote</button></div>";
     openDrawer(h, true, { quoteWide: true });
     $("#drawer").dataset.quote = d.id;
     $("#drawer").dataset.deal = "";
@@ -2236,16 +2236,14 @@
     }).join("") + "</div><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='primary' data-act='gate-save' data-id='" + d.id + "' data-to='" + toKey + "'>Save and move</button></div>");
   }
 
-  async function onQuoteField(d, change) {
-    var prev = clone(d.quote);
-    var prevOrders = clone(d.order_lines || []);
+  function applyQuoteEdit(d, change) {
     var buyerChoice = false;
     if (change.part === "line") {
       var bits = change.raw.split(":");
       var idx = +bits[0];
       var key = bits[1];
       var line = d.quote.lines[idx];
-      if (!line) return;
+      if (!line) return null;
       if (key === "optional") {
         line.optional = change.value === "1" || change.value === true;
         line.included = line.optional ? false : true;
@@ -2299,6 +2297,78 @@
       }
       change = { part: "head", key: k, value: d.quote[k] };
     }
+    return { change: change, buyerChoice: buyerChoice };
+  }
+  function readQuoteEditor(d) {
+    var dr = $("#drawer");
+    if (!dr || dr.dataset.quote !== String(d.id) || !d.quote) return false;
+    var heads = dr.querySelectorAll("[data-q]");
+    for (var h = 0; h < heads.length; h++) {
+      applyQuoteEdit(d, { part: "head", key: heads[h].dataset.q, value: controlValue(heads[h]) });
+    }
+    var lines = dr.querySelectorAll("[data-ql]");
+    for (var i = 0; i < lines.length; i++) {
+      applyQuoteEdit(d, { part: "line", raw: lines[i].dataset.ql, value: controlValue(lines[i]) });
+    }
+    var invoices = dr.querySelectorAll("[data-inv]");
+    for (var n = 0; n < invoices.length; n++) {
+      var key = invoices[n].dataset.inv;
+      var value = String(invoices[n].value || "").trim();
+      d[key] = value;
+      if (key === "vendor_invoice_url") d.bill_url = value;
+    }
+    return true;
+  }
+  function quoteDealPatch(d) {
+    var patch = Object.assign({}, Q.headerBackfill(d.quote, d));
+    patch.company_id = d.quote.company_id || null;
+    patch.ship_to_id = d.quote.ship_to_id || null;
+    patch.sales_rep = d.quote.rep || "";
+    patch.quote_sent_date = d.quote.sent_date || null;
+    patch.freight = d.quote.freight == null || d.quote.freight === "" ? null : d.quote.freight;
+    patch.customer_po_number = d.quote.po || "";
+    var line = d.quote.lines && d.quote.lines[0];
+    if (line) {
+      if (line.price != null && line.price !== "") patch.price_per_unit = line.price;
+      if (line.qty != null && line.qty !== "") {
+        patch.quantity = line.qty;
+        patch.vendor_quantity = line.qty;
+      }
+      if (line.vendor_id != null && line.vendor_id !== "") patch.vendor_id = line.vendor_id;
+      if (line.cost != null && line.cost !== "") patch.vendor_price_per_unit = line.cost;
+    }
+    patch.custom = dealBag(d);
+    if (d.vendor_invoice_url) patch.bill_url = d.vendor_invoice_url;
+    return patch;
+  }
+  var quoteSaveBusy = false;
+  async function saveOpenQuote(id) {
+    var d = dealById(id);
+    if (!d || quoteSaveBusy) return;
+    if (!d.quote) d.quote = blankQuote(d);
+    var prev = clone(d.quote);
+    var prevOrders = clone(d.order_lines || []);
+    if (!readQuoteEditor(d)) return;
+    quoteSaveBusy = true;
+    var ok = await saveDealColumns(d, quoteDealPatch(d), "quote");
+    if (ok) ok = await saveQuoteDoc(d);
+    quoteSaveBusy = false;
+    if (!ok) {
+      d.quote = prev;
+      d.order_lines = prevOrders;
+      return;
+    }
+    toast("Quote saved.");
+    render();
+    paintLines(d);
+  }
+  async function onQuoteField(d, change) {
+    var prev = clone(d.quote);
+    var prevOrders = clone(d.order_lines || []);
+    var applied = applyQuoteEdit(d, change);
+    if (!applied) return;
+    change = applied.change;
+    var buyerChoice = applied.buyerChoice;
     var ok = await applyQuoteChange(d, prev, change);
     if (!ok) d.order_lines = prevOrders;
     if (ok && buyerChoice) await addActivity({ deal_id: d.id, company_id: d.company_id, kind: "note", note: optionChoiceNote(d), by: meName() });
@@ -2355,6 +2425,13 @@
     return blankQuote(d);
   }
 
+  document.addEventListener("pointerdown", function (e) {
+    var save = e.target.closest("[data-act='q-save']");
+    if (!save) return;
+    /* Keep the field focused so the value being typed is still there when Save reads it. */
+    e.preventDefault();
+    saveOpenQuote(+save.dataset.id);
+  });
   document.addEventListener("click", function (e) {
     var a = e.target.closest("[data-act]");
     var od = e.target.closest("[data-open-deal]");
@@ -2454,6 +2531,7 @@
       return;
     }
     if (act === "open-quote") { openQuote(+id); return; }
+    if (act === "q-save") { saveOpenQuote(+id); return; }
     if (act === "q-print") { var pd = dealById(+id); if (pd) printQuote(quoteForPdf(pd)); return; }
     if (act === "q-download") { var dd = dealById(+id); if (dd) downloadQuote(quoteForPdf(dd)); return; }
     if (act === "packet-dl") { downloadPacket(a.dataset.kind, a.dataset.path ? [{ kind: a.dataset.kind, name: a.dataset.name || "", path: a.dataset.path }] : (a.dataset.name ? [a.dataset.name] : [])); return; }
