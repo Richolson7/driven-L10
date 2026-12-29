@@ -10,10 +10,11 @@ assert.deepStrictEqual(labels, [
   "Morning Huddle",
   "CRM",
   "Vendor Portal",
-  "Ops",
   "Scorecard",
   "Print"
 ]);
+assert.ok(nav.indexOf('label: "Ops"') < 0);
+assert.ok(nav.indexOf('href: "index.html#ops"') < 0);
 assert.ok(nav.indexOf("driven-site-header") >= 0);
 assert.ok(nav.indexOf("assets/logo-navbar-neon-39ff14.png") >= 0);
 

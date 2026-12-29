@@ -651,6 +651,7 @@ function updateNavButtons(){
 
 function showPanel(id, el, opts){
   opts = opts || {};
+  if (id === 'ops') id = 'l10';
   if (!document.getElementById('panel-'+id)) id = HOME_PANEL;
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   const tab = (el && el.classList && el.classList.contains('tab')) ? el : document.querySelector('.tab[data-panel="'+id+'"]');
@@ -708,7 +709,7 @@ function initHubNav(){
   const oauth = authCallbackPending();
   const start = (!oauth && params.get('scorecard') === '1')
     ? 'l10'
-    : ((hash === 'sales' || hash === 'marketing') ? hash : ((/^[a-z0-9_-]+$/i.test(hash) && document.getElementById('panel-'+hash)) ? hash : HOME_PANEL));
+    : ((hash === 'sales' || hash === 'marketing') ? hash : (hash === 'ops' ? 'l10' : ((/^[a-z0-9_-]+$/i.test(hash) && document.getElementById('panel-'+hash)) ? hash : HOME_PANEL)));
   if (!oauth && params.get('scorecard') === '1'){
     params.delete('scorecard');
     history.replaceState({panel:'l10', hub:true, seq:0}, '', location.pathname + (params.toString() ? '?'+params.toString() : '') + '#l10');
