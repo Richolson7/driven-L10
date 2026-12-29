@@ -1,4 +1,4 @@
-/* Shared top nav for every Driven staff page. */
+/* Shared top header for every Driven staff page. */
 (function (root) {
   var ITEMS = [
     { id: "tasks", label: "Task Tracker", href: "index.html#tasks", panel: "tasks" },
@@ -10,6 +10,7 @@
     { id: "scorecard", label: "Scorecard", href: "index.html#l10", panel: "l10" },
     { id: "print", label: "Print", href: "print-scorecard.html" }
   ];
+  var LOGO = "assets/logo-navbar-neon-39ff14.png";
 
   function pageName() {
     var path = (location.pathname || "").split("/").pop() || "index.html";
@@ -37,11 +38,44 @@
     }).join("");
   }
 
+  function headerHtml() {
+    return '<a class="driven-logo" href="index.html" aria-label="Driven Solutions home">' +
+      '<img src="' + LOGO + '" alt="Driven Solutions" width="92" height="69">' +
+      "</a>" +
+      '<nav class="driven-nav" id="driven-nav" aria-label="Driven"></nav>';
+  }
+
+  function measure() {
+    var header = document.getElementById("driven-site-header");
+    if (!header) return;
+    var height = Math.ceil(header.getBoundingClientRect().height);
+    if (height > 0) document.documentElement.style.setProperty("--driven-header-h", height + "px");
+  }
+
+  function ensureHeader() {
+    var header = document.getElementById("driven-site-header");
+    if (!header) {
+      header = document.createElement("header");
+      header.className = "driven-site-header";
+      header.id = "driven-site-header";
+      document.body.insertBefore(header, document.body.firstChild);
+    } else if (header.parentNode === document.body && document.body.firstChild !== header) {
+      document.body.insertBefore(header, document.body.firstChild);
+    }
+    if (!header.querySelector(".driven-logo") || !header.querySelector("#driven-nav")) {
+      header.innerHTML = headerHtml();
+    }
+    Array.prototype.forEach.call(document.querySelectorAll(".driven-nav"), function (mount) {
+      if (!header.contains(mount)) mount.remove();
+    });
+    return header;
+  }
+
   function render() {
-    var mounts = document.querySelectorAll(".driven-nav");
-    if (!mounts.length) return;
-    var html = linkHtml(currentId());
-    mounts.forEach(function (mount) { mount.innerHTML = html; });
+    var header = ensureHeader();
+    var mount = header.querySelector("#driven-nav");
+    if (mount) mount.innerHTML = linkHtml(currentId());
+    measure();
   }
 
   function onClick(event) {
@@ -61,9 +95,17 @@
     render();
     document.addEventListener("click", onClick);
     root.addEventListener("hashchange", render);
+    root.addEventListener("resize", measure);
   }
 
-  root.DrivenNav = { items: ITEMS, render: render, currentId: currentId, linkHtml: linkHtml };
+  root.DrivenNav = {
+    items: ITEMS,
+    logo: LOGO,
+    render: render,
+    currentId: currentId,
+    linkHtml: linkHtml,
+    headerHtml: headerHtml
+  };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })(typeof window !== "undefined" ? window : this);

@@ -8,14 +8,34 @@
   --g:var(--accent);--gd:var(--accent);--gbg:#14210F;
   --red:var(--bad);--amb:var(--warn);
 }
-html,body{background:var(--bg);color:var(--text);font-family:Barlow,"Segoe UI",sans-serif}
-.driven-top{position:sticky;top:0;z-index:50;background:var(--panel);border-bottom:1px solid var(--line)}
+html,body{background:var(--bg);color:var(--text);font-family:Montserrat,Barlow,"Segoe UI",sans-serif}
+:root{--driven-header-h:68px;--brand-neon:#39FF14;--brand-ink:#1A1A1A}
+.driven-site-header,.driven-site-header *{box-sizing:border-box}
+.driven-site-header{
+  position:sticky;top:0;z-index:80;
+  display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;
+  min-height:68px;padding:8px 16px;padding-top:calc(8px + env(safe-area-inset-top,0px));
+  background:var(--brand-ink);border-bottom:2px solid var(--brand-neon);
+  font-family:Montserrat,Barlow,sans-serif;line-height:1;
+}
+.driven-logo{display:flex;align-items:center;flex:0 0 auto;text-decoration:none}
+.driven-logo img{display:block;height:52px;width:auto}
+.driven-top{background:var(--panel);border-bottom:1px solid var(--line)}
 .driven-brand{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px 4px}
-.driven-brand strong{font-family:"Barlow Condensed",sans-serif;font-size:22px;letter-spacing:.04em;color:var(--accent);font-weight:700}
-.driven-nav{display:flex;flex-wrap:wrap;gap:2px;overflow:visible;padding:0 12px 6px}
-.driven-nav a,.driven-nav button{appearance:none;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font:600 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;padding:10px 12px;white-space:nowrap;cursor:pointer}
-.driven-nav a:hover,.driven-nav button:hover{color:var(--text)}
-.driven-nav [aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent)}
+.driven-brand strong{font-family:"Barlow Condensed",sans-serif;font-size:22px;letter-spacing:.04em;color:var(--brand-neon);font-weight:800}
+.driven-nav{display:flex;flex-wrap:wrap;align-items:center;gap:2px;overflow:visible;padding:0;flex:1 1 auto}
+.driven-nav a,.driven-nav button{appearance:none;background:none;border:0;border-bottom:3px solid transparent;color:#D9D9D9;font:700 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;padding:12px 10px;white-space:nowrap;cursor:pointer}
+.driven-nav a:hover,.driven-nav button:hover{color:#FFFFFF}
+.driven-nav [aria-current="page"]{color:var(--brand-neon);border-bottom-color:var(--brand-neon)}
+@media (max-width:820px){
+  .driven-site-header{align-items:flex-start}
+  .driven-logo img{height:44px}
+  .driven-nav{flex-basis:100%}
+  .driven-nav a{padding:10px 8px;font-size:13px}
+}
+@media print{
+  .driven-site-header{display:none!important}
+}
 .h-title,.sec-title,.step-title,.gate-card h1,h1{font-family:"Barlow Condensed",sans-serif}
 .mkt-stage{margin:0 0 18px;border-top:3px solid var(--stage,var(--accent))}
 .mkt-stage[data-stage="brand"]{--stage:var(--train)}

@@ -6,7 +6,7 @@
 <title>Driven Vendor Portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700;800&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/driven-shell.css">
 <style>
 
@@ -36,7 +36,7 @@ button{cursor:pointer}
 a{color:var(--accent)}
 
 /* top bar */
-.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:10px 18px;flex-wrap:wrap}
+.top{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--driven-header-h,68px));z-index:20;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:10px 18px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px}
 .mark{width:30px;height:30px;border-radius:6px;background:var(--raise);display:grid;place-items:center}
 .mark svg{width:18px;height:18px}
@@ -359,6 +359,10 @@ button.tab{background:none;cursor:pointer;font:inherit}
 <script src="js/crm-session-boot.js"></script>
 </head>
 <body>
+<header class="driven-site-header" id="driven-site-header">
+  <a class="driven-logo" href="index.html" aria-label="Driven Solutions home"><img src="assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions" width="92" height="69"></a>
+  <nav class="driven-nav" id="driven-nav" aria-label="Driven"></nav>
+</header>
 <div id="authGate">
   <form class="gate-card" id="gateForm">
     <h1>Vendor portal</h1>
@@ -376,16 +380,6 @@ button.tab{background:none;cursor:pointer;font:inherit}
     <button class="ghost" type="button" id="gateMode">First time? Create your password</button>
     <button class="linkbtn" type="button" id="gateForgot">Forgot password</button>
     <p id="gateMsg" class="gate-msg" role="status"></p>
-    <nav class="driven-nav" id="driven-nav-gate" aria-label="Driven">
-      <a href="index.html#tasks" data-nav="tasks">Task Tracker</a>
-      <a href="index.html#meeting" data-nav="meeting">Level 10</a>
-      <a href="huddle.html" data-nav="huddle">Morning Huddle</a>
-      <a href="crm.html?view=sales-marketing" data-nav="crm">CRM</a>
-      <a href="vendors.html" data-nav="vendors" aria-current="page">Vendor Portal</a>
-      <a href="index.html#ops" data-nav="ops">Ops</a>
-      <a href="index.html#l10" data-nav="scorecard">Scorecard</a>
-      <a href="print-scorecard.html" data-nav="print">Print</a>
-    </nav>
   </form>
 </div>
 <div id="shell" hidden>
@@ -394,16 +388,6 @@ button.tab{background:none;cursor:pointer;font:inherit}
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/><path d="M3 7l9 4 9-4M12 11v10" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/></svg></div>
     <h1>Vendor Portal</h1>
   </div>
-  <nav class="driven-nav" id="driven-nav" aria-label="Driven">
-    <a href="index.html#tasks" data-nav="tasks">Task Tracker</a>
-    <a href="index.html#meeting" data-nav="meeting">Level 10</a>
-    <a href="huddle.html" data-nav="huddle">Morning Huddle</a>
-    <a href="crm.html?view=sales-marketing" data-nav="crm">CRM</a>
-    <a href="vendors.html" data-nav="vendors" aria-current="page">Vendor Portal</a>
-    <a href="index.html#ops" data-nav="ops">Ops</a>
-    <a href="index.html#l10" data-nav="scorecard">Scorecard</a>
-    <a href="print-scorecard.html" data-nav="print">Print</a>
-  </nav>
   <div class="spacer"></div>
   <button class="cat-ctl train" type="button" id="tourBtn">Take the tour</button>
   <span class="log" id="whoLabel">Signed in</span>
