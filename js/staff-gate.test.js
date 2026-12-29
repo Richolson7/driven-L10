@@ -46,7 +46,7 @@ var vendors = fs.readFileSync(path.join(__dirname, "vendors-shell.js"), "utf8");
 assert.ok(vendors.indexOf("StaffGate.match") >= 0);
 
 var sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-assert.ok(sw.indexOf("driven-shell-v15") >= 0);
+assert.ok(sw.indexOf("driven-shell-v16") >= 0);
 assert.ok(sw.indexOf("isShell") >= 0);
 assert.ok(sw.indexOf("application/json") >= 0);
 

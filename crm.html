@@ -106,6 +106,23 @@ main[data-cat="admin"] .sect h2{color:var(--admin)}
 .calc-banner{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 10px;color:var(--cs);font-family:"Barlow Condensed","Arial Narrow",Barlow,sans-serif;font-size:26px;font-weight:600}
 .calc-banner-sub{color:var(--muted);font-family:Barlow,sans-serif;font-size:14px;font-weight:500}
 .calc-frame{display:block;width:100%;height:calc(100dvh - 188px);min-height:680px;border:1px solid var(--line);border-top:4px solid var(--cs);border-radius:10px;background:#070708}
+.qb-board{display:grid;grid-template-columns:repeat(5,minmax(180px,1fr));gap:12px;align-items:start}
+.qb-col{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:180px}
+.qb-col h3{margin:0 0 8px;font-size:16px}
+.qb-card{border:1px solid var(--line);border-radius:8px;padding:8px;margin:0 0 8px;background:#101014}
+.qb-card p{margin:4px 0}
+.qb-open{background:none;border:0;color:inherit;padding:0;text-align:left;cursor:pointer}
+.qb-h4{border-color:#d6a100}
+.qb-d1{border-color:#e07a1f}
+.qb-d2{border-color:#d64545}
+.qb-flag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;font-weight:700}
+.qb-flag.qb-h4{background:#d6a100;color:#1a1400}
+.qb-flag.qb-d1{background:#e07a1f;color:#1a0c00}
+.qb-flag.qb-d2{background:#d64545;color:#fff}
+.qb-unlisted{color:var(--warn);font-weight:600}
+.qb-line-flag{display:block;margin-top:4px;color:var(--warn);font-weight:600}
+@media (max-width:1100px){.qb-board{grid-template-columns:1fr 1fr}}
+@media (max-width:700px){.qb-board{grid-template-columns:1fr}}
 .route-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,.8fr);gap:16px;align-items:start}
 .route-map{height:520px;border:1px solid var(--line);border-radius:8px;background:#d9d9d9}
 .route-stops{margin:0;padding-left:1.2rem}
@@ -586,6 +603,7 @@ html.crm-has-session #shell[hidden]{display:block !important}
     <nav class="tabs" id="sectionTabs" aria-label="Sections">
       <button class="tab tab-pin" data-view="today" data-cat="sales">Today<span class="n" id="todayCount" hidden></span></button>
       <button class="tab tab-pin" data-view="pipeline" data-cat="sales">Pipeline<span class="n" id="msgCount" hidden></span></button>
+      <button class="tab tab-pin" data-view="quote-board" data-cat="sales">Quote Board<span class="n" id="quoteBoardCount" hidden></span></button>
       <button class="tab tab-pin" data-view="companies" data-cat="sales">Companies</button>
       <button class="tab tab-pin" data-view="tasks" data-cat="sales">Follow-ups<span class="n" id="taskCount" hidden></span></button>
       <div class="tab-rest">
@@ -681,6 +699,7 @@ html.crm-has-session #shell[hidden]{display:block !important}
 <script src="js/l10-charts.js"></script>
 <script src="js/l10-marketing.js"></script>
 <script src="js/crm-sales-marketing.js"></script>
+<script src="js/crm-quote-board.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="js/crm-routes.js"></script>
 <script src="js/crm-app.js"></script>
