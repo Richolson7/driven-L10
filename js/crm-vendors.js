@@ -409,7 +409,7 @@
     if (!view) return;
     styles();
     var h = "<div class='sect'><div class='bar'><h2>Vendors</h2><div class='spacer'></div>" +
-      "<button class='ghost' data-vm='calc'>Calculators</button><button class='primary' data-vm='new-vendor'>Add vendor</button></div>";
+      "<button class='ghost' data-vm='calc'>Packaging calculator</button><button class='primary' data-vm='new-vendor'>Add vendor</button></div>";
     if (window.CRMSupply) h += CRMSupply.banner();
     if (V.note) h += "<p class='banner'>" + esc(V.note) + "</p>";
     if (!V.ready) { view.innerHTML = h + "</div>"; return; }

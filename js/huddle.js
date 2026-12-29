@@ -227,7 +227,7 @@
     var cls = sameName(row.name, "Team") ? " class='team'" : "";
     return "<tr" + cls + "><th>" + esc(row.name) + "</th>" + cells + "</tr>";
   }
-  function renderBoard(result, goals, notes, taskSummary, taskNote, patrick, scorecard) {
+  function renderBoard(result, goals, notes, taskSummary, taskNote, patrick, scorecard, followups, today) {
     var head = DISPLAY_METRICS.map(function (metric) {
       return "<th>" + esc(METRIC_LABEL[metric]) + "<small>Yesterday</small></th><th>" + esc(METRIC_LABEL[metric]) + "<small>Week</small></th>";
     }).join("");
@@ -256,6 +256,7 @@
     sales += "<button type='submit'>Save goals</button></form></details>";
     var html = Card.sectionHtml(scorecard || { snapshot: null, huddleDay: result.today, note: "", showPrivateFinance: seesPrivateFinance(me), live: true });
     html = html.replace("<div id='huddleSalesSlot'></div>", sales);
+    html += Tasks.followupHtml(followups || [], today || "");
     html += Tasks.sectionHtml(taskSummary, taskNote, {
       interactive: true,
       owner: Tasks.rosterName(me && me.name)
@@ -439,6 +440,7 @@
       CRMDB.db.from("crm_stages").select("key,position,active").eq("active", true).order("position"),
       CRMDB.db.from("driven_outreach_tally").select("day,owner,dials,emails").gte("day", since.toISOString().slice(0, 10)).limit(500),
       CRMDB.db.from("driven_tasks").select("id,text,owner,due,done").limit(2000),
+      CRMDB.db.from("crm_tasks").select("id,title,assignee,due,done").eq("done", false).limit(2000),
       CRMDB.db.from("dashboard_data").select("truck_checks").eq("id", "driven_cmd").maybeSingle(),
       CRMDB.db.from("vmi_shipments").select("ship_date").gte("ship_date", patrickWeekStart).lte("ship_date", today).limit(2000)
     ]);
@@ -456,8 +458,10 @@
     if (results[4].error) notes.push("The outreach tally did not load.");
     else if (!tally.length) notes.push("driven_outreach_tally has no rows in this window, so dials and emails there are not added.");
     else notes.push("Outreach tally dials are added to calls, and its emails are added to emails and touches.");
-    var truckChecks = results[6].error ? [] : ((results[6].data && results[6].data.truck_checks) || []);
-    var shipments = results[7].error ? [] : (results[7].data || []);
+    var followups = results[6].error ? [] : (results[6].data || []);
+    var truckChecks = results[7].error ? [] : ((results[7].data && results[7].data.truck_checks) || []);
+    var shipments = results[8].error ? [] : (results[8].data || []);
+    if (results[6].error) notes.push("CRM follow-ups did not load. " + CRMDB.explain(results[6].error));
     var wonKeys = stages.filter(function (s) {
       var cut = stages.find(function (x) { return x.key === "customer_po"; });
       return cut && s.position >= cut.position;
@@ -491,7 +495,7 @@
       shipments: shipments
     });
     var scorecard = await resolveScorecard(result, deals, wonKeys);
-    renderBoard(result, goalsRes.data || [], notes, taskSummary, taskNote, patrick, scorecard);
+    renderBoard(result, goalsRes.data || [], notes, taskSummary, taskNote, patrick, scorecard, followups, today);
     armCapture();
     setStatus("Signed in as " + me.name + " · " + email);
   }

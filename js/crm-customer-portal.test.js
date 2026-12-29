@@ -14,6 +14,18 @@ assert.ok(src.indexOf("vmi_set_temporary_password") >= 0);
 assert.ok(src.indexOf("vmi_set_portal_access") >= 0);
 assert.ok(src.indexOf("vmi_invite_portal_user") >= 0);
 assert.ok(src.indexOf("vmi_grant_portal_contact") >= 0);
+var crmHtml = fs.readFileSync(path.join(__dirname, "..", "crm.html"), "utf8");
+var reorderAt = crmHtml.indexOf('data-view="reorder"');
+var portalAt = crmHtml.indexOf('id="customerPortalTab"');
+var marketingAt = crmHtml.indexOf('data-view="sales-marketing"');
+var trainingAt = crmHtml.indexOf('data-view="training"');
+assert.ok(reorderAt >= 0 && portalAt > reorderAt, "Customer Portal should sit right after Reorder report");
+assert.ok(crmHtml.indexOf('data-view="automations"') > portalAt, "Customer Portal should stay immediately after Reorder report");
+assert.ok(marketingAt > trainingAt, "Sales and Marketing should sit after Training");
+assert.ok(crmHtml.indexOf('id="routeBtn"') > marketingAt, "Route planner should sit next to Sales and Marketing");
+assert.ok(crmHtml.indexOf('data-view="calculator"') < 0, "Calculators tab should be removed");
+assert.ok(crmHtml.indexOf('id="calcBtn"') >= 0, "Packaging calculator button should stay");
+assert.ok(src.indexOf("data-view='reorder'") >= 0);
 
 assert.strictEqual(Portal.allowPreview("localhost", "?portalPreview=1"), true);
 assert.strictEqual(Portal.allowPreview("127.0.0.1", "?view=pipeline&portalPreview=1"), true);

@@ -202,4 +202,15 @@ assert.ok(nastyHtml.indexOf("data-task-id='5'") > 0);
 assert.strictEqual(Tasks.sectionHtml(null, "", { interactive: true, owner: "Amber" }).indexOf("task-grid"), -1);
 assert.ok(Tasks.sectionHtml(null, "", { interactive: true, owner: "Amber" }).indexOf("id='huddleTaskForm'") > 0);
 
+var followHtml = Tasks.followupHtml([
+  { id: 1, title: "Call Acme", assignee: "Annie", due: "2026-11-01", done: false },
+  { id: 2, title: "Email today", assignee: "Annie", due: "2026-11-04", done: false },
+  { id: 3, title: "Done already", assignee: "Annie", due: "2026-11-01", done: true }
+], "2026-11-04");
+assert.ok(followHtml.indexOf("Follow-ups due today / overdue: 1 / ") >= 0);
+assert.ok(followHtml.indexOf("overdue-count bad") >= 0);
+assert.ok(followHtml.indexOf("Call Acme") >= 0);
+assert.ok(followHtml.indexOf("Email today") < 0);
+assert.ok(followHtml.indexOf("Done already") < 0);
+
 console.log("huddle-tasks tests passed");

@@ -184,6 +184,33 @@
     });
   }
 
+  function followupHtml(rows, today) {
+    var people = PEOPLE;
+    var html = "<section class='tasks' id='huddleFollowups' aria-label='Follow-ups'>";
+    html += "<h2>Follow-ups</h2>";
+    html += "<p class='fine'>Due today and overdue CRM follow-ups. Overdue is in red. Only overdue follow-ups are listed.</p>";
+    html += "<div class='task-grid'>";
+    people.forEach(function (name) {
+      var mine = (rows || []).filter(function (row) {
+        return row && !row.done && String(row.assignee || "") === name;
+      });
+      var dueToday = mine.filter(function (row) { return String(row.due || "").slice(0, 10) === today; });
+      var overdue = mine.filter(function (row) { return String(row.due || "").slice(0, 10) && String(row.due).slice(0, 10) < today; });
+      html += "<article class='task-card'><h3>" + esc(name) + "</h3>";
+      html += "<p class='task-summary'>Follow-ups due today / overdue: " + dueToday.length + " / <span class='overdue-count" + (overdue.length ? " bad" : "") + "'>" + overdue.length + "</span></p>";
+      if (overdue.length) {
+        html += "<ul class='task-list overdue-list'>";
+        overdue.forEach(function (row) {
+          html += "<li>" + esc(row.title || "(no title)") + " <span class='when'>" + esc(String(row.due || "").slice(0, 10)) + "</span></li>";
+        });
+        html += "</ul>";
+      }
+      html += "</article>";
+    });
+    html += "</div></section>";
+    return html;
+  }
+
   function sectionHtml(summary, note, options) {
     var interactive = !!(options && options.interactive);
     var ownerName = options && options.owner ? String(options.owner) : "";
@@ -237,6 +264,7 @@
     rosterName: rosterName,
     newTaskRow: newTaskRow,
     summarize: summarize,
-    sectionHtml: sectionHtml
+    sectionHtml: sectionHtml,
+    followupHtml: followupHtml
   };
 });

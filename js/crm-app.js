@@ -114,7 +114,7 @@
   var orderF = { q: "", customer: "", rep: "", category: "", vendor: "", scope: "open", sort: "lineDate", dir: 1 };
   var coQ = "";
   var coFilter = "all";
-  var taskWho = "";
+  var taskWho = null;
   var todayQ = "";
   var todayWho = null;
   var todayBusy = false;
@@ -596,11 +596,39 @@
     var saved = await CRMDB.update("crm_companies", c.id, row, "company");
     return !!saved;
   }
+  function touchLabel(kind, note) {
+    if (kind === "email") return "email";
+    if (kind === "call") return "call";
+    if (kind === "meeting") return "meeting";
+    if (kind === "quote") return "quote sent";
+    if ((kind === "move" || kind === "stage") && /quote sent/i.test(String(note || ""))) return "quote sent";
+    return "";
+  }
+  async function closeCheckinsAfterTouch(activity) {
+    var label = touchLabel(activity && activity.kind, activity && activity.note);
+    if (!label) return;
+    var companyId = activity.company_id || ((dealById(activity.deal_id) || {}).company_id) || null;
+    if (!companyId) return;
+    var when = day(activity.at) || TODAY;
+    var open = S.tasks.filter(function (task) {
+      if (task.done || !task.rule_id) return false;
+      var rule = S.rules.find(function (item) { return item.id === task.rule_id; });
+      if (!rule || !(String(rule.trigger || "").indexOf("checkin_") === 0 || rule.trigger === "no_contact")) return false;
+      var taskCompany = task.company_id || ((dealById(task.deal_id) || {}).company_id) || null;
+      return taskCompany === companyId;
+    });
+    for (var i = 0; i < open.length; i++) {
+      var note = "Closed automatically: " + label + " on " + when;
+      var saved = await CRMDB.update("crm_tasks", open[i].id, { done: true, closed_at: new Date().toISOString(), closed_note: note }, "follow-up");
+      if (saved) open[i].done = true;
+    }
+  }
   async function addActivity(row) {
     var saved = await CRMDB.insert("crm_activity", { deal_id: row.deal_id || null, company_id: row.company_id || null, kind: row.kind || "note", note: row.note || "", by_user: row.by || meName(), at: new Date().toISOString() }, row.kind === "draft" ? "draft" : "note");
     if (!saved) return null;
     var a = mapActivity(saved);
     S.activity.unshift(a);
+    await closeCheckinsAfterTouch(a);
     return a;
   }
   async function addTask(row) {
@@ -1287,7 +1315,7 @@
     { title: "Vendors", body: "Opens the vendor portal, with its own intro and training.", sel: "#driven-nav a[data-nav='vendors']" },
     { title: "Follow-ups", body: "Your to-do list. Work Overdue first, then Today.", sel: ".tab[data-view='tasks']" },
     { title: "Log it the same day", body: "Log call, Log email, and Log touch save your work under your name for the huddle.", sel: "[data-act='quick-log'][data-kind='call']" },
-    { title: "Tools up top", body: "The route planner and the packaging calculator are one click away.", sel: "#calcBtn" },
+    { title: "Tools up top", body: "The packaging calculator is one click away. Route planner is the tab next to Sales and Marketing.", sel: "#calcBtn" },
     { title: "Orders", body: "When a deal reaches Customer PO it lands in Open orders. Delivery dates live on the Order calendar.", sel: ".tab[data-view='orders']" },
     { title: "Scorecard graphs", body: "On the Level 10 hub, open Scorecard. Every Sales and Ops metric has a four-week graph above the numbers, including A/R days. The purple dashed line is the target. Sign in the same way you open the CRM. Use Google if that is how you sign in. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh." },
     { title: "Training", body: "The intro and these steps live here, including Scorecard graphs. Replay this tour any time with Take the tour.", sel: ".tab[data-view='training']" }
@@ -1339,7 +1367,7 @@
     var wonDeals = S.deals.filter(function (d) { return d.won_at && match(d) && !countedOnHost(d); });
     var wv = wonDeals.reduce(function (a, d) { return a + val(d); }, 0), wc = wonDeals.reduce(function (a, d) { return a + cost(d); }, 0);
     var quotesOut = open.filter(function (d) { return d.stage === "quote_sent"; }).length;
-    var h = introBlock("home") + "<div class='bar'><input type='search' id='q' placeholder='Company or deal' value='" + esc(F.q) + "'><select id='repf'><option value=''>All reps</option>" + salesRepNames().map(function (r) { return "<option" + (F.rep === r ? " selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select>";
+    var h = "<p class='log'><button class='linkbtn' type='button' data-act='go-view' data-view='training'>How to use the pipeline</button></p><div class='bar'><input type='search' id='q' placeholder='Company or deal' value='" + esc(F.q) + "'><select id='repf'><option value=''>All reps</option>" + salesRepNames().map(function (r) { return "<option" + (F.rep === r ? " selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select>";
     h += "<select id='stagef'><option value=''>All stages</option>" + S.stages.map(function (s) { return "<option value='" + esc(s.key) + "'" + (F.stage === s.key ? " selected" : "") + ">" + esc(s.name) + "</option>"; }).join("") + "</select>";
     h += "<label class='date'>Ship from <input type='date' id='shipFrom' value='" + esc(F.shipFrom) + "'></label><label class='date'>Ship to <input type='date' id='shipTo' value='" + esc(F.shipTo) + "'></label>";
     h += "<label class='switch'><input type='checkbox' id='showLost'" + (F.showLost ? " checked" : "") + "> Show lost</label>";
@@ -1810,9 +1838,10 @@
   }
 
   function vTasks() {
+    if (taskWho == null) taskWho = meName();
     var mine = S.tasks.filter(function (t) { return !taskWho || t.assignee === taskWho; });
     var groups = [["Overdue", function (t) { return !t.done && t.due < TODAY; }], ["Today", function (t) { return !t.done && t.due === TODAY; }], ["Coming up", function (t) { return !t.done && t.due > TODAY; }], ["Done", function (t) { return t.done; }]];
-    var h = "<div class='bar'><select id='pf'><option value=''>Everyone</option>" + teamByName().map(function (p) { return "<option" + (taskWho === p.name ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select><span class='log'>Auto items are follow-ups or drafts. Nothing is emailed or texted.</span></div><div class='grid2'><div>";
+    var h = "<div class='bar'><button type='button' class='" + (taskWho === meName() ? "primary" : "ghost") + "' data-act='my-followups'>My follow-ups</button><select id='pf'><option value=''>Everyone</option>" + teamByName().map(function (p) { return "<option" + (taskWho === p.name ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select><span class='log'>Auto items are follow-ups or drafts. Nothing is emailed or texted.</span></div><div class='grid2'><div>";
     groups.forEach(function (g) {
       var ts = mine.filter(g[1]).sort(function (a, b) { return a.due < b.due ? -1 : 1; });
       if (g[0] === "Done" && !ts.length) return;
@@ -2588,6 +2617,7 @@
     if (act === "delete-quote") { askDeleteQuote(+id); return; }
     if (act === "delete-quote-ok") { deleteQuoteOnly(+id); return; }
     if (act === "toggle-task") { toggleTask(+id, a.checked); return; }
+    if (act === "my-followups") { taskWho = meName(); vTasks(); return; }
     if (act === "tools") {
       var toolsOn = document.body.classList.toggle("tools-open");
       a.setAttribute("aria-expanded", toolsOn ? "true" : "false");
