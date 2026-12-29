@@ -11,8 +11,20 @@ assert.deepStrictEqual(labels, [
   "CRM",
   "Vendor Portal",
   "Scorecard",
-  "Print"
+  "Print",
+  "Command Center"
 ]);
+assert.ok(nav.indexOf("https://richolson7.github.io/commandcentralDSTB/") >= 0);
+var Nav = require("./driven-nav.js");
+assert.strictEqual(Nav.canSeeCommandCenter("rich@drivensol.com"), true);
+assert.strictEqual(Nav.canSeeCommandCenter("drdanyoung79@gmail.com"), true);
+assert.strictEqual(Nav.canSeeCommandCenter("josh@drivensol.com"), true);
+assert.strictEqual(Nav.canSeeCommandCenter("Rich@DrivenSol.com"), true);
+assert.strictEqual(Nav.canSeeCommandCenter("amber@drivensol.com"), false);
+assert.strictEqual(Nav.canSeeCommandCenter("orders@drivensol.com"), false);
+assert.strictEqual(Nav.canSeeCommandCenter("landon@drivensol.com"), false);
+assert.strictEqual(Nav.canSeeCommandCenter(""), false);
+assert.ok(Nav.linkHtml("print").indexOf("Command Center") < 0);
 assert.ok(nav.indexOf('label: "Ops"') < 0);
 assert.ok(nav.indexOf('href: "index.html#ops"') < 0);
 assert.ok(nav.indexOf("driven-site-header") >= 0);
