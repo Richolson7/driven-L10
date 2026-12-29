@@ -3,14 +3,14 @@ var Tasks = require("./huddle-tasks.js");
 
 var TODAY = "2026-10-29";
 
-assert.deepStrictEqual(Tasks.splitOwners("Patrick, Annie, Landon"), ["Patrick", "Annie", "Landon"]);
+assert.deepStrictEqual(Tasks.splitOwners("Annie, Landon"), ["Annie", "Landon"]);
 assert.deepStrictEqual(Tasks.splitOwners("Rich + Annie"), ["Rich", "Annie"]);
 assert.deepStrictEqual(Tasks.splitOwners("  rich   +   annie "), ["rich", "annie"]);
 assert.deepStrictEqual(Tasks.splitOwners("Rich and Annie"), ["Rich", "Annie"]);
 assert.deepStrictEqual(Tasks.splitOwners("Brady/Rich/Jessica"), ["Brady", "Rich", "Jessica"]);
-assert.deepStrictEqual(Tasks.peopleInOwner("Patrick, Annie, Landon"), ["Patrick", "Annie", "Landon"]);
+assert.deepStrictEqual(Tasks.peopleInOwner("Annie, Landon"), ["Annie", "Landon"]);
 assert.deepStrictEqual(Tasks.peopleInOwner("Rich + Annie"), ["Annie", "Rich"]);
-assert.deepStrictEqual(Tasks.peopleInOwner("RICH, ANNIE, LANDON, PATRICK, AMBER"), ["Patrick", "Annie", "Rich", "Landon", "Amber"]);
+assert.deepStrictEqual(Tasks.peopleInOwner("RICH, ANNIE, LANDON, AMBER"), ["Annie", "Rich", "Landon", "Amber"]);
 assert.deepStrictEqual(Tasks.peopleInOwner("Annie, Annie"), ["Annie"]);
 assert.deepStrictEqual(Tasks.peopleInOwner("Rich Olson"), ["Rich"]);
 assert.deepStrictEqual(Tasks.peopleInOwner("Customer Service"), []);
@@ -39,19 +39,6 @@ assert.deepStrictEqual(summary.map(function (row) { return row.name; }), Tasks.P
 function person(name) {
   return summary.find(function (row) { return row.name === name; });
 }
-
-var patrick = person("Patrick");
-assert.strictEqual(patrick.counts.open, 4);
-assert.strictEqual(patrick.counts.overdue, 3);
-assert.strictEqual(patrick.counts.dueToday, 0);
-assert.strictEqual(patrick.counts.comingDue, 1);
-assert.strictEqual(patrick.counts.done, 1);
-assert.deepStrictEqual(patrick.callouts.map(function (item) { return item.text; }), [
-  "Older Patrick item",
-  "Shared quote follow-up",
-  "Call the yard"
-]);
-assert.ok(patrick.callouts.every(function (item) { return item.kind === "overdue"; }));
 
 var annie = person("Annie");
 assert.strictEqual(annie.counts.open, 3);
@@ -95,19 +82,24 @@ summary.forEach(function (row) {
 var html = Tasks.sectionHtml(summary, "Tasks did not load. <script>");
 assert.ok(html.indexOf("<h2>What we need to do</h2>") > 0);
 assert.ok(html.indexOf("<h2>Tasks</h2>") < 0);
-assert.ok(html.indexOf("<h3>Patrick</h3>") < html.indexOf("<h3>Annie</h3>"));
 assert.ok(html.indexOf("<h3>Annie</h3>") < html.indexOf("<h3>Rich</h3>"));
 assert.ok(html.indexOf("<h3>Rich</h3>") < html.indexOf("<h3>Landon</h3>"));
 assert.ok(html.indexOf("<h3>Landon</h3>") < html.indexOf("<h3>Amber</h3>"));
+assert.ok(html.indexOf("open ·") > 0);
+assert.ok(html.indexOf("overdue") > 0);
+assert.ok(html.indexOf(" done") > 0);
 assert.ok(html.indexOf("Shared quote follow-up") > 0);
 assert.ok(html.indexOf("Review the price sheet") > 0);
-assert.ok(html.indexOf("Nothing overdue or due today.") > 0);
+assert.ok(html.indexOf("Show all") > 0);
+assert.ok(html.indexOf("<details class='task-all'>") > 0);
+assert.strictEqual(html.indexOf("<details class='task-all' open"), -1);
 assert.ok(html.indexOf("&lt;script&gt;") > 0);
 assert.strictEqual(html.indexOf("<button"), -1);
 assert.strictEqual(html.indexOf("<input"), -1);
 assert.strictEqual(html.indexOf("checkbox"), -1);
 assert.ok(html.indexOf("Not on this huddle") < 0);
 assert.ok(html.indexOf("Service desk") < 0);
+assert.ok(html.indexOf("<h3>Patrick</h3>") < 0);
 
 var blank = Tasks.summarize([], TODAY);
 blank.forEach(function (row) {
@@ -123,7 +115,7 @@ assert.strictEqual(Tasks.sectionHtml(null, "").indexOf("<input"), -1);
 assert.strictEqual(Tasks.rosterName("Amber"), "Amber");
 assert.strictEqual(Tasks.rosterName(" amber "), "Amber");
 assert.strictEqual(Tasks.rosterName("Rich Olson"), "Rich");
-assert.strictEqual(Tasks.rosterName("Patrick, Annie"), "");
+assert.strictEqual(Tasks.rosterName("Patrick, Annie"), "Annie");
 assert.strictEqual(Tasks.rosterName("Dan"), "");
 assert.strictEqual(Tasks.rosterName(""), "");
 assert.strictEqual(Tasks.rosterName(null), "");
@@ -155,10 +147,10 @@ var tagged = rows.map(function (row, i) {
 var taggedSummary = Tasks.summarize(tagged, TODAY);
 var readonlyTagged = Tasks.sectionHtml(taggedSummary, "");
 assert.strictEqual(readonlyTagged.indexOf("data-task-id"), -1);
-assert.strictEqual(readonlyTagged.indexOf("Other open"), -1);
+assert.ok(readonlyTagged.indexOf("Show all") > 0);
 assert.strictEqual(readonlyTagged.indexOf("<input"), -1);
-assert.ok(readonlyTagged.indexOf("Send the packing list") < 0);
-assert.ok(readonlyTagged.indexOf("No date yet") < 0);
+assert.ok(readonlyTagged.indexOf("Send the packing list") > 0);
+assert.ok(readonlyTagged.indexOf("No date yet") > 0);
 
 var live = Tasks.sectionHtml(taggedSummary, "Tasks did not load. <script>", { interactive: true, owner: "Amber" });
 assert.ok(live.indexOf("id='huddleTaskForm'") > 0);
@@ -182,18 +174,19 @@ function card(html, name) {
   return html.slice(start, end);
 }
 var amberCard = card(live, "Amber");
-assert.ok(amberCard.indexOf("Nothing overdue or due today.") > 0);
-assert.ok(amberCard.indexOf("Other open") > 0);
-assert.ok(amberCard.indexOf("data-task-id='9'") < amberCard.indexOf("data-task-id='4'"));
+assert.ok(amberCard.indexOf("overdue-count") > 0);
+assert.strictEqual(amberCard.indexOf("overdue-count bad"), -1);
+assert.ok(amberCard.indexOf("Show all") > 0);
 assert.ok(amberCard.indexOf("Send the packing list") > 0);
-var patrickCard = card(live, "Patrick");
-assert.ok(patrickCard.indexOf("data-task-id='12'") < patrickCard.indexOf("data-task-id='1'>"));
-assert.ok(patrickCard.indexOf("data-task-id='1'>") < patrickCard.indexOf("data-task-id='3'>"));
-assert.ok(patrickCard.indexOf("type='checkbox'") > 0);
+assert.ok(amberCard.indexOf("overdue-list") < 0);
+var annieCard = card(live, "Annie");
+assert.ok(annieCard.indexOf("overdue-count bad") > 0);
+assert.ok(annieCard.indexOf("Shared quote follow-up") > 0);
+assert.ok(annieCard.indexOf("overdue-list") < annieCard.indexOf("Show all"));
+assert.ok(annieCard.indexOf("Review the price sheet") > annieCard.indexOf("Show all"));
 var richCard = card(live, "Rich");
-assert.ok(richCard.indexOf("data-task-id='2'") > 0);
-assert.ok(richCard.indexOf("data-task-id='2'") < richCard.indexOf("Other open"));
-assert.ok(richCard.indexOf("Other open") < richCard.indexOf("data-task-id='6'"));
+assert.ok(richCard.indexOf("Review the price sheet") > richCard.indexOf("Show all"));
+assert.ok(richCard.indexOf("type='checkbox'") > 0);
 
 var noOwner = Tasks.sectionHtml(summary, "", { interactive: true, owner: "" });
 assert.ok(noOwner.indexOf(">Add a task<input") > 0);
