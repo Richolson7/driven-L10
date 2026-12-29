@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Print scorecard — Driven Solutions</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700;800&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/driven-shell.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
@@ -38,7 +38,7 @@ body{margin:0;background:#fff;color:#1a1a1a;font-family:Barlow,sans-serif}
     print-color-adjust:exact;
   }
   html,body{background:#fff!important;color:#111!important}
-  .driven-top,.print-btn,#printGate,.chart-print-source{display:none!important}
+  .driven-site-header,.driven-top,.print-btn,#printGate,.chart-print-source{display:none!important}
   .chart-print-img{display:block}
   .print-wrap{padding:0}
   .print-graphs{grid-template-columns:repeat(6,minmax(0,1fr))}
@@ -46,6 +46,10 @@ body{margin:0;background:#fff;color:#1a1a1a;font-family:Barlow,sans-serif}
 </style>
 </head>
 <body>
+<header class="driven-site-header" id="driven-site-header">
+  <a class="driven-logo" href="index.html" aria-label="Driven Solutions home"><img src="assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions" width="92" height="69"></a>
+  <nav class="driven-nav" id="driven-nav" aria-label="Driven"></nav>
+</header>
 <div id="printGate">
   <form id="gateForm" style="width:min(420px,92vw);background:#141416;border:1px solid #3A3A40;border-radius:12px;padding:24px">
     <h1>Print scorecard</h1>
@@ -59,19 +63,6 @@ body{margin:0;background:#fff;color:#1a1a1a;font-family:Barlow,sans-serif}
   </form>
 </div>
 <div id="printShell" hidden>
-  <div class="driven-top">
-    <div class="driven-brand"><strong>Driven Solutions</strong></div>
-    <nav class="driven-nav" id="driven-nav" aria-label="Driven">
-      <a href="index.html#tasks" data-nav="tasks">Task Tracker</a>
-      <a href="index.html#meeting" data-nav="meeting">Level 10</a>
-      <a href="huddle.html" data-nav="huddle">Morning Huddle</a>
-      <a href="crm.html?view=sales-marketing" data-nav="crm">CRM</a>
-      <a href="vendors.html" data-nav="vendors">Vendor Portal</a>
-      <a href="index.html#ops" data-nav="ops">Ops</a>
-      <a href="index.html#l10" data-nav="scorecard">Scorecard</a>
-      <a href="print-scorecard.html" data-nav="print" aria-current="page">Print</a>
-    </nav>
-  </div>
   <div class="print-wrap" id="print-root">Loading the current week…</div>
 </div>
 <script src="js/crm-db.js"></script>

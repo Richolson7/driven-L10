@@ -1038,8 +1038,11 @@
     var stick = document.getElementById("crmStick");
     var actions = document.getElementById("crmActions");
     if (!stick) return;
+    var header = document.getElementById("driven-site-header");
+    var headerH = header ? Math.ceil(header.getBoundingClientRect().height) : 0;
     var brand = Math.ceil(stick.getBoundingClientRect().height);
     var extra = !narrow && actions ? Math.ceil(actions.getBoundingClientRect().height) : 0;
+    if (headerH > 0) document.documentElement.style.setProperty("--driven-header-h", headerH + "px");
     if (brand > 0) document.documentElement.style.setProperty("--crm-brand-h", brand + "px");
     if (brand + extra > 0) document.documentElement.style.setProperty("--crm-stick-h", (brand + extra) + "px");
   }

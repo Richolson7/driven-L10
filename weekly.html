@@ -4,13 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Driven Solutions — Weekly Scorecard Submission</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/driven-shell.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--dk:#070708;--s2:#1E1E22;--br:#3A3A40;--tx:#F4F4F2;--td:#C6C6CA;--g:#87FC60;--gd:#87FC60;--gbg:#14210F;}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--dk);color:var(--tx);font-family:'Barlow',sans-serif;min-height:100vh;display:flex;justify-content:center;padding:30px 16px}
+body{background:var(--dk);color:var(--tx);font-family:'Barlow',sans-serif;min-height:100vh;margin:0}
+#authGate{display:flex;justify-content:center;padding:30px 16px}
+#shell{display:flex;justify-content:center;padding:30px 16px}
 #shell[hidden],#authGate[hidden]{display:none!important}
 .gate-card{width:min(440px,100%)}
 .gate-card p,.gate-card label{color:var(--td);font-size:13px}
@@ -41,6 +43,10 @@ button:disabled{opacity:.5}
 </style>
 </head>
 <body>
+<header class="driven-site-header" id="driven-site-header">
+  <a class="driven-logo" href="index.html" aria-label="Driven Solutions home"><img src="assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions" width="92" height="69"></a>
+  <nav class="driven-nav" id="driven-nav" aria-label="Driven"></nav>
+</header>
 <div id="authGate">
   <form class="gate-card" id="gateForm">
     <h1>DRIVEN SOLUTIONS</h1>
@@ -61,16 +67,6 @@ button:disabled{opacity:.5}
   </form>
 </div>
 <div class="card" id="shell" hidden>
-  <nav class="driven-nav" id="driven-nav" aria-label="Driven">
-    <a href="index.html#tasks" data-nav="tasks">Task Tracker</a>
-    <a href="index.html#meeting" data-nav="meeting">Level 10</a>
-    <a href="huddle.html" data-nav="huddle">Morning Huddle</a>
-    <a href="crm.html?view=sales-marketing" data-nav="crm">CRM</a>
-    <a href="vendors.html" data-nav="vendors">Vendor Portal</a>
-    <a href="index.html#ops" data-nav="ops">Ops</a>
-    <a href="index.html#l10" data-nav="scorecard">Scorecard</a>
-    <a href="print-scorecard.html" data-nav="print">Print</a>
-  </nav>
   <h1>DRIVEN SOLUTIONS</h1>
   <div class="sub">Weekly Scorecard — pick your role to see your fields</div>
 
