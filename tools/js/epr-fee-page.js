@@ -53,6 +53,24 @@
     lighter.film = (Number(p.film) || 0) * 0.75;
     lighter.bags = (Number(p.bags) || 0) * 0.75;
     var alt = E.estimate({ states: selected(), pounds: lighter, includeCaPlastic: document.getElementById("caPlastic").checked });
+    var chosen = null;
+    result.lines.forEach(function (line) {
+      if (chosen || line.unpublished || !line.material) return;
+      if (line.material.id === "stretch" || line.material.id === "film") chosen = line;
+    });
+    if (!chosen) {
+      result.lines.forEach(function (line) {
+        if (!chosen && !line.unpublished && line.rate != null) chosen = line;
+      });
+    }
+    if (chosen) {
+      try {
+        localStorage.setItem("driven-epr-rate", JSON.stringify({
+          rate: chosen.rate,
+          label: chosen.state.name + " " + chosen.material.label
+        }));
+      } catch (e) {}
+    }
     document.getElementById("saveOut").innerHTML = "<span>Current estimate</span><span>$" + result.total.toFixed(2) + "</span>"
       + "<span>After 25% less film and bags</span><span>$" + alt.total.toFixed(2) + "</span>"
       + "<span>Estimated difference</span><span>$" + (result.total - alt.total).toFixed(2) + "</span>";

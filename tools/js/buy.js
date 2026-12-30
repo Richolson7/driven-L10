@@ -14,7 +14,8 @@
     "send-drawing.html": "hub",
     "questionnaire.html": "questionnaire",
     "pack-my-pallet.html": "pack-my-pallet",
-    "epr-fee-estimator.html": "epr-fee-estimator"
+    "epr-fee-estimator.html": "epr-fee-estimator",
+    "switch-and-save.html": "switch-and-save"
   };
   var tool = tools[page] || "hub";
 

@@ -17,7 +17,8 @@
     "glossary.html": "glossary",
     "questionnaire.html": "questionnaire",
     "pack-my-pallet.html": "pack-my-pallet",
-    "epr-fee-estimator.html": "epr-fee-estimator"
+    "epr-fee-estimator.html": "epr-fee-estimator",
+    "switch-and-save.html": "switch-and-save"
   };
   function embedPaths() {
     var cfg = window.DRIVEN_TOOLS || {};
@@ -34,7 +35,8 @@
       glossary: "/tools/glossary",
       questionnaire: "/tools/questionnaire",
       "pack-my-pallet": "/tools/pack-my-pallet",
-      "epr-fee-estimator": "/tools/epr-fee-estimator"
+      "epr-fee-estimator": "/tools/epr-fee-estimator",
+      "switch-and-save": "/tools/switch-and-save"
     };
   }
   function rewriteEmbedLinks() {
@@ -108,7 +110,8 @@
     ["Packaging Glossary", "glossary.html"],
     ["Find the Right Packaging", "questionnaire.html"],
     ["Pack My Pallet", "pack-my-pallet.html"],
-    ["EPR Fee Estimator", "epr-fee-estimator.html"]
+    ["EPR Fee Estimator", "epr-fee-estimator.html"],
+    ["Switch & Save", "switch-and-save.html"]
   ];
 
   function menu(items, local) {

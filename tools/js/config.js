@@ -16,6 +16,7 @@ window.DRIVEN_TOOLS = {
     glossary: "/tools/glossary",
     questionnaire: "/tools/questionnaire",
     "pack-my-pallet": "/tools/pack-my-pallet",
-    "epr-fee-estimator": "/tools/epr-fee-estimator"
+    "epr-fee-estimator": "/tools/epr-fee-estimator",
+    "switch-and-save": "/tools/switch-and-save"
   }
 };
