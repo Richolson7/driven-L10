@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pallet builder | Driven Solutions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tools.css">
+</head>
+<body>
+<header class="site-header">
+  <a href="index.html" data-embed-keep><img src="../assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions" width="92" height="69"></a>
+  <nav aria-label="Packaging tools">
+    <a href="index.html" data-embed-keep>Tools</a>
+    <a href="calculator.html" data-embed-keep>Calculator</a>
+    <a href="bag-calculator.html" data-embed-keep>Bag calculator</a>
+    <a href="box-size.html" data-embed-keep>Box size</a>
+    <a href="pallet-builder.html" data-embed-keep aria-current="page">Pallet builder</a>
+    <a href="truck-load.html" data-embed-keep>Truck load</a>
+    <a href="delivery-zone.html" data-embed-keep>Truck zone</a>
+    <a href="send-drawing.html" data-embed-keep>Send a drawing</a>
+  </nav>
+</header>
+<main class="wrap">
+  <h1>Pallet builder</h1>
+  <p class="lede">Enter the pallet, the box, and the max load. The layout, layers, weight, and schematics update as you type. Ratings start as typical values and can be edited.</p>
+  <div class="grid">
+    <section class="card">
+      <h2>Load</h2>
+      <div class="row">
+        <label>Pallet type<select id="kind"><option value="gma-stringer">GMA 48×40 stringer</option><option value="block">Block</option><option value="plastic">Plastic</option></select></label>
+        <label>Pallet length in<input id="palL" type="number" step="any" value="48"></label>
+        <label>Pallet width in<input id="palW" type="number" step="any" value="40"></label>
+        <label>Pallet height in<input id="palH" type="number" step="any" value="5.5"></label>
+        <label>Pallet weight lb<input id="palWt" type="number" step="any" value="40"></label>
+        <label>Box length in<input id="caseL" type="number" step="any" value="12"></label>
+        <label>Box width in<input id="caseW" type="number" step="any" value="10"></label>
+        <label>Box height in<input id="caseH" type="number" step="any" value="8"></label>
+        <label>Box weight lb<input id="caseWt" type="number" step="any" value="5"></label>
+        <label>Max load height in<input id="maxH" type="number" step="any" value="60"></label>
+        <label>Max load weight lb<input id="maxWt" type="number" step="any" value="2000"></label>
+        <label>Overhang in<input id="over" type="number" step="any" value="0"></label>
+        <label>Static lb, typical<input id="staticLb" type="number" step="any" value="4600"></label>
+        <label>Dynamic lb, typical<input id="dynamicLb" type="number" step="any" value="2500"></label>
+        <label>Racking lb, typical<input id="rackingLb" type="number" step="any" value="1500"></label>
+      </div>
+      <label class="row" style="flex-direction:row;align-items:center;gap:8px"><input id="rotate" type="checkbox" checked style="width:auto;min-height:0"> Rotate boxes on the deck</label>
+      <label class="row" style="flex-direction:row;align-items:center;gap:8px"><input id="side" type="checkbox" style="width:auto;min-height:0"> Allow boxes on their side</label>
+      <p class="formula" id="ratingNote"></p>
+      <div class="actions">
+        <button type="button" id="saveBtn">Save build</button>
+        <button type="button" class="ghost" id="pdfBtn">Download build sheet</button>
+        <button type="button" class="ghost" id="quoteBtn">Request a quote</button>
+      </div>
+      <p class="status" id="palStatus" role="status"></p>
+    </section>
+    <section class="card">
+      <h2>Result</h2>
+      <div class="kv" id="palOut"></div>
+      <div id="warns"></div>
+      <h3>Top view</h3>
+      <div class="diagram" id="topView"></div>
+      <h3>Side view</h3>
+      <div class="diagram" id="sideView"></div>
+    </section>
+  </div>
+</main>
+<footer class="wrap site-foot"><p>Driven Solutions · River Falls, WI · own truck within 35 miles. Estimate only, not a lab certificate.</p></footer>
+<script src="js/config.js"></script>
+<script src="js/pallet-load.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/lead-gate.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/pallet-builder.js"></script>
+</body>
+</html>

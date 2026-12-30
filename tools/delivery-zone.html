@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truck delivery zone | Driven Solutions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="css/tools.css">
+<style>
+  #map { height: min(62vh, 520px); border-radius: 10px; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <a href="index.html" data-embed-keep><img src="../assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions" width="92" height="69"></a>
+  <nav aria-label="Packaging tools">
+    <a href="index.html" data-embed-keep>Tools</a>
+    <a href="calculator.html" data-embed-keep>Calculator</a>
+    <a href="bag-calculator.html" data-embed-keep>Bag calculator</a>
+    <a href="box-size.html" data-embed-keep>Box size</a>
+    <a href="pallet-builder.html" data-embed-keep>Pallet builder</a>
+    <a href="truck-load.html" data-embed-keep>Truck load</a>
+    <a href="delivery-zone.html" data-embed-keep aria-current="page">Truck zone</a>
+    <a href="send-drawing.html" data-embed-keep>Send a drawing</a>
+  </nav>
+</header>
+<main class="wrap">
+  <h1>Own-truck delivery zone</h1>
+  <p class="lede">Driven Solutions runs its own truck within 35 miles of River Falls, WI. Enter an address or ZIP to check the zone. Map data © OpenStreetMap contributors.</p>
+  <section class="card">
+    <div class="row">
+      <label>Address or ZIP<input id="query" placeholder="54022 or a street address"></label>
+    </div>
+    <div class="actions"><button type="button" id="checkBtn">Check zone</button></div>
+    <p class="status" id="zoneStatus" role="status"></p>
+    <p id="zoneResult"></p>
+  </section>
+  <div id="map" style="margin-top:14px"></div>
+</main>
+<footer class="wrap site-foot"><p>Driven Solutions · River Falls, WI · own truck within 35 miles</p></footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/delivery-zone.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/delivery-zone-page.js"></script>
+</body>
+</html>
