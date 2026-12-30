@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send us a drawing | Driven Solutions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tools.css">
+</head>
+<body>
+<header class="site-header">
+  <a href="index.html" data-embed-keep><img src="../assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions" width="92" height="69"></a>
+  <nav aria-label="Packaging tools">
+    <a href="index.html" data-embed-keep>Tools</a>
+    <a href="calculator.html" data-embed-keep>Calculator</a>
+    <a href="bag-calculator.html" data-embed-keep>Bag calculator</a>
+    <a href="box-size.html" data-embed-keep>Box size</a>
+    <a href="pallet-builder.html" data-embed-keep>Pallet builder</a>
+    <a href="truck-load.html" data-embed-keep>Truck load</a>
+    <a href="delivery-zone.html" data-embed-keep>Truck zone</a>
+    <a href="send-drawing.html" data-embed-keep aria-current="page">Send a drawing</a>
+  </nav>
+</header>
+<main class="wrap">
+  <h1>Send us a drawing</h1>
+  <p class="lede">Upload a PDF, DXF, DWG, STEP, PNG, or JPG, up to 25 MB. Driven stores the file privately and follows up. This form does not show other customers’ files.</p>
+  <form class="card" id="drawForm" style="max-width:36rem">
+    <label class="hp">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+    <label>Name<input name="name" required autocomplete="name"></label>
+    <label>Company<input name="company" autocomplete="organization"></label>
+    <label>Email<input name="email" type="email" required autocomplete="email"></label>
+    <label>Phone<input name="phone" type="tel" autocomplete="tel"></label>
+    <label>Notes<textarea name="notes"></textarea></label>
+    <label>Drawing<input name="file" type="file" required accept=".pdf,.dxf,.dwg,.step,.stp,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
+    <div class="actions"><button type="submit">Send drawing</button></div>
+    <p class="status" id="drawStatus" role="status"></p>
+  </form>
+  <section class="card" id="drawDone" hidden>
+    <h2>Drawing received</h2>
+    <p>Thank you. Driven has the file and will follow up at the email you entered.</p>
+  </section>
+</main>
+<footer class="wrap site-foot"><p>Driven Solutions · River Falls, WI · own truck within 35 miles</p></footer>
+<script src="js/config.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/send-drawing.js"></script>
+</body>
+</html>
