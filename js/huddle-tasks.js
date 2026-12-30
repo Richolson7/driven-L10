@@ -6,7 +6,7 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   root.HuddleTasks = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
-  var PEOPLE = ["Annie", "Rich", "Landon", "Amber"];
+  var PEOPLE = ["Annie", "Rich", "Landon", "Amber", "Josh", "Dan"];
 
   function pad(n) { return String(n).padStart(2, "0"); }
   function addDays(ymd, n) {
@@ -81,13 +81,34 @@
     });
   }
   function emptyCounts() {
-    return { open: 0, overdue: 0, dueToday: 0, comingDue: 0, done: 0 };
+    return { open: 0, overdue: 0, dueToday: 0, comingDue: 0, done: 0, openQuotes: 0 };
   }
   function prettyDue(ymd) {
     var date = new Date(ymd + "T00:00:00Z");
     return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
   }
 
+  function openQuoteCounts(deals, people) {
+    var roster = people || PEOPLE;
+    var counts = {};
+    roster.forEach(function (name) { counts[name] = 0; });
+    (deals || []).forEach(function (deal) {
+      if (!deal) return;
+      if (deal.stage !== "working_on_quote" && deal.stage !== "quote_sent") return;
+      var name = rosterName(deal.sales_rep, roster);
+      if (!name) return;
+      counts[name] += 1;
+    });
+    return counts;
+  }
+  function attachOpenQuotes(summary, deals, people) {
+    var counts = openQuoteCounts(deals, people);
+    (summary || []).forEach(function (person) {
+      if (!person.counts) person.counts = emptyCounts();
+      person.counts.openQuotes = counts[person.name] || 0;
+    });
+    return summary;
+  }
   function summarize(tasks, today, people) {
     var roster = people || PEOPLE;
     var horizon = addDays(today, 7);
@@ -216,7 +237,7 @@
     var ownerName = options && options.owner ? String(options.owner) : "";
     var html = "<section class='tasks' id='taskAccountability' aria-label='What we need to do'>";
     html += "<h2>What we need to do</h2>";
-    html += "<p class='fine'>Each person shows open, overdue, and done. Only overdue tasks are listed. Show all stays closed. A shared task counts for every person named.</p>";
+    html += "<p class='fine'>Each person shows open, overdue, done, and open quotes. Only overdue tasks are listed. Show all stays closed. A shared task counts for every person named.</p>";
     if (note) html += "<p class='fine'>" + esc(note) + "</p>";
     if (interactive) {
       html += "<p class='fine'>Check a task to mark it done. A new task is added for the person who is signed in.</p>";
@@ -231,7 +252,7 @@
       var counts = person.counts;
       var overdueClass = counts.overdue > 0 ? " bad" : "";
       html += "<article class='task-card'><h3>" + esc(person.name) + "</h3>";
-      html += "<p class='task-summary'>" + counts.open + " open · <span class='overdue-count" + overdueClass + "'>" + counts.overdue + " overdue</span> · " + counts.done + " done</p>";
+      html += "<p class='task-summary'>" + counts.open + " open · <span class='overdue-count" + overdueClass + "'>" + counts.overdue + " overdue</span> · " + counts.done + " done · " + (counts.openQuotes || 0) + " open quotes</p>";
       var overdue = (person.callouts || []).filter(function (item) { return item.kind === "overdue"; });
       if (overdue.length) {
         html += "<ul class='task-list overdue-list'>";
@@ -264,6 +285,8 @@
     rosterName: rosterName,
     newTaskRow: newTaskRow,
     summarize: summarize,
+    openQuoteCounts: openQuoteCounts,
+    attachOpenQuotes: attachOpenQuotes,
     sectionHtml: sectionHtml,
     followupHtml: followupHtml
   };

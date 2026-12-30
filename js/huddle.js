@@ -474,7 +474,7 @@
       taskRows = results[5].data || [];
       if (taskRows.length >= 2000) taskNote = "The task list hit 2,000 rows, so some tasks may be missing from these counts.";
     }
-    var taskSummary = results[5].error ? null : Tasks.summarize(taskRows, today);
+    var taskSummary = results[5].error ? null : Tasks.attachOpenQuotes(Tasks.summarize(taskRows, today), deals);
     var result = Score.score({
       today: today,
       goals: goalsRes.data || [],
