@@ -9,7 +9,7 @@
   var Tasks = window.HuddleTasks;
   var board = document.getElementById("board");
   var statusEl = document.getElementById("status");
-  if (!Score || !Card || !Tasks || !window.CRMDB || !board) {
+  if (!Score || !Card || !Tasks || !window.HuddleCalendar || !window.CRMDB || !board) {
     if (board) board.textContent = "The huddle scripts did not load. Reload the page.";
     return;
   }
@@ -254,7 +254,8 @@
       sales += "<label>" + esc(who + " · " + (METRIC_LABEL[g.metric] || g.metric) + " / " + g.period) + "<input data-goal-id='" + g.id + "' type='number' min='0' step='1' value='" + esc(g.target) + "'></label>";
     });
     sales += "<button type='submit'>Save goals</button></form></details>";
-    var html = Card.sectionHtml(scorecard || { snapshot: null, huddleDay: result.today, note: "", showPrivateFinance: seesPrivateFinance(me), live: true });
+    var html = "<div id='huddleCalendarHost'></div>";
+    html += Card.sectionHtml(scorecard || { snapshot: null, huddleDay: result.today, note: "", showPrivateFinance: seesPrivateFinance(me), live: true });
     html = html.replace("<div id='huddleSalesSlot'></div>", sales);
     html += Tasks.followupHtml(followups || [], today || "", { tasks: window.__huddleTasks || [], deals: window.__huddleDeals || [] });
     html += Tasks.sectionHtml(taskSummary, taskNote, {
@@ -275,6 +276,9 @@
       e.preventDefault();
       onAddTask(taskForm);
     });
+    if (window.HuddleCalendar && CRMDB.db) {
+      HuddleCalendar.mount(CRMDB.db, me, today || Score.chicagoToday(new Date()));
+    }
   }
 
   function taskMessage(kind) {

@@ -18,6 +18,7 @@
   };
   var commandCenterEmail = "";
   var LOGO = "assets/logo-navbar-neon-39ff14.png";
+  var SITE = "https://drivensol.com";
 
   function canSeeCommandCenter(email) {
     return !!COMMAND_CENTER_EMAILS[String(email || "").trim().toLowerCase()];
@@ -59,7 +60,7 @@
   }
 
   function headerHtml() {
-    return '<a class="driven-logo" href="index.html" aria-label="Driven Solutions home">' +
+    return '<a class="driven-logo" href="' + SITE + '" aria-label="Driven Solutions website">' +
       '<img src="' + LOGO + '" alt="Driven Solutions" width="92" height="69">' +
       "</a>" +
       '<nav class="driven-nav" id="driven-nav" aria-label="Driven"></nav>';
@@ -91,8 +92,16 @@
     return header;
   }
 
+  function pointLogo(header) {
+    var logo = header && header.querySelector(".driven-logo");
+    if (!logo) return;
+    logo.setAttribute("href", SITE);
+    logo.setAttribute("aria-label", "Driven Solutions website");
+  }
+
   function render() {
     var header = ensureHeader();
+    pointLogo(header);
     var mount = header.querySelector("#driven-nav");
     if (mount) mount.innerHTML = linkHtml(currentId());
     measure();
@@ -135,6 +144,7 @@
       "js/huddle-score.js",
       "js/huddle-scorecard.js",
       "js/huddle-tasks.js",
+      "js/huddle-calendar.js",
       "js/huddle.js"
     ],
     crm: [
@@ -213,6 +223,7 @@
   var api = {
     items: ITEMS,
     logo: LOGO,
+    site: SITE,
     render: render,
     currentId: currentId,
     linkHtml: linkHtml,
