@@ -52,20 +52,20 @@
   async function gated(intent, after) {
     document.getElementById("truckStatus").textContent = "";
     try {
-      await DrivenLead.requireLead({ intent: intent, tool: "truck-load", inputs: inputs(), title: intent === "quote" ? "Request a quote" : "Email required" });
+      await DrivenLead.requireLead({ intent: intent, tool: "truck-load-builder", inputs: inputs(), title: intent === "quote" ? "Request a quote" : "Email required" });
       after();
     } catch (e) {
       if (e && e.message !== "cancelled") document.getElementById("truckStatus").textContent = "Could not finish that request.";
     }
   }
-  var saved = DrivenLead.loadBuild("truck-load");
+  var saved = DrivenLead.loadBuild("truck-load-builder");
   if (saved && saved.rows && saved.rows.length) rows = saved.rows;
   document.getElementById("addRow").onclick = function () {
     rows.push({ type: "Custom", l: 48, w: 40, h: 48, qty: 1, wt: 500, stackable: false });
     renderRows();
     render();
   };
-  document.getElementById("saveBtn").onclick = function () { gated("save", function () { DrivenLead.saveBuild("truck-load", inputs()); document.getElementById("truckStatus").textContent = "Build saved on this device."; }); };
+  document.getElementById("saveBtn").onclick = function () { gated("save", function () { DrivenLead.saveBuild("truck-load-builder", inputs()); document.getElementById("truckStatus").textContent = "Build saved on this device."; }); };
   document.getElementById("pdfBtn").onclick = function () {
     gated("pdf", function () {
       var r = window.__truckResult;
