@@ -2321,6 +2321,27 @@
   window.CRMVendors = {
     load: load,
     render: render,
+    snapshot: function () {
+      return {
+        rows: V.rows, summary: V.summary, history: V.history, lastBuy: V.lastBuy,
+        catalog: V.catalog, vprod: V.vprod, vcust: V.vcust, risks: V.risks, quotes: V.quotes,
+        scores: V.scores, team: V.team, vcos: V.vcos, rfqs: V.rfqs, rfqv: V.rfqv,
+        contacts: V.contacts, activity: V.activity, tasks: V.tasks, types: V.types,
+        videoUrl: V.videoUrl, note: V.note, ready: V.ready
+      };
+    },
+    restore: function (snap) {
+      if (!snap) return false;
+      styles();
+      ["rows", "summary", "history", "lastBuy", "catalog", "vprod", "vcust", "risks", "quotes", "scores", "team", "vcos", "rfqs", "rfqv", "contacts", "activity", "tasks", "types"].forEach(function (key) {
+        if (snap[key]) V[key] = snap[key];
+      });
+      V.videoUrl = snap.videoUrl || "";
+      V.note = snap.note || "";
+      build();
+      V.ready = true;
+      return true;
+    },
     rows: function () { return V.rows; },
     onChange: function () {},
     /* For the quote screen: the last buy of an item, or null. */

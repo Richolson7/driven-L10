@@ -125,9 +125,75 @@
     render();
   }
 
+  var PREFETCH = {
+    huddle: [
+      "huddle.html",
+      "js/crm-session-boot.js",
+      "js/crm-db.js",
+      "js/crm-auth.js",
+      "js/driven-page-cache.js",
+      "js/huddle-score.js",
+      "js/huddle-scorecard.js",
+      "js/huddle-tasks.js",
+      "js/huddle.js"
+    ],
+    crm: [
+      "crm.html?view=sales-marketing",
+      "js/crm-session-boot.js",
+      "js/crm-db.js",
+      "js/crm-auth.js",
+      "js/driven-page-cache.js",
+      "js/crm-app.js",
+      "js/crm-quote.js",
+      "js/crm-today.js"
+    ],
+    vendors: [
+      "vendors.html",
+      "js/crm-session-boot.js",
+      "js/crm-db.js",
+      "js/crm-auth.js",
+      "js/driven-page-cache.js",
+      "js/staff-gate.js",
+      "js/crm-vendors.js",
+      "js/vendors-shell.js"
+    ]
+  };
+  var prefetched = {};
+
+  function prefetchHref(href) {
+    if (!href || prefetched[href]) return;
+    prefetched[href] = true;
+    try {
+      var link = document.createElement("link");
+      link.rel = "prefetch";
+      link.href = href;
+      document.head.appendChild(link);
+    } catch (e) {}
+    try { fetch(href, { credentials: "same-origin" }).catch(function () {}); } catch (e2) {}
+  }
+
+  function prefetchPage(id) {
+    (PREFETCH[id] || []).forEach(prefetchHref);
+  }
+
+  function prefetchOthers() {
+    var current = currentId();
+    ["huddle", "crm", "vendors"].forEach(function (id) {
+      if (id !== current) prefetchPage(id);
+    });
+  }
+
+  function onPrefetchHint(event) {
+    var link = event.target.closest && event.target.closest(".driven-nav a");
+    if (!link) return;
+    prefetchPage(link.getAttribute("data-nav"));
+  }
+
   function boot() {
     render();
     document.addEventListener("click", onClick);
+    document.addEventListener("mouseover", onPrefetchHint);
+    document.addEventListener("touchstart", onPrefetchHint, { passive: true });
     root.addEventListener("hashchange", render);
     root.addEventListener("resize", measure);
     readSessionEmail().then(applySessionEmail);
@@ -136,6 +202,11 @@
       db.auth.onAuthStateChange(function (_event, session) {
         applySessionEmail(session && session.user && session.user.email);
       });
+    }
+    if (typeof root.requestIdleCallback === "function") root.requestIdleCallback(prefetchOthers, { timeout: 1500 });
+    else setTimeout(prefetchOthers, 800);
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
     }
   }
 

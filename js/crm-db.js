@@ -97,18 +97,41 @@
     return res.data[0];
   }
 
-  async function selectAll(table) {
+  async function selectAll(table, cols) {
     var page = 1000;
-    var from = 0;
-    var all = [];
+    var columns = cols || "*";
+    var first = await db.from(table).select(columns, { count: "exact" }).order("id", { ascending: true }).range(0, page - 1);
+    if (first.error) {
+      first = await db.from(table).select(columns).order("id", { ascending: true }).range(0, page - 1);
+      if (first.error) return first;
+    }
+    var all = first.data || [];
+    if (all.length < page) return { data: all, error: null, count: all.length };
+    var total = typeof first.count === "number" ? first.count : null;
+    if (total != null && total > page) {
+      var jobs = [];
+      for (var from = page; from < total && from < 50000; from += page) {
+        jobs.push(db.from(table).select(columns).order("id", { ascending: true }).range(from, from + page - 1));
+      }
+      var pages = await Promise.all(jobs);
+      for (var i = 0; i < pages.length; i++) {
+        if (pages[i].error) return pages[i];
+        all = all.concat(pages[i].data || []);
+      }
+      if (total > 50000) {
+        return { data: all, error: { message: "selectAll stopped at 50,000 rows on " + table } };
+      }
+      return { data: all, error: null, count: all.length };
+    }
+    var next = page;
     for (;;) {
-      var res = await db.from(table).select("*").order("id", { ascending: true }).range(from, from + page - 1);
+      var res = await db.from(table).select(columns).order("id", { ascending: true }).range(next, next + page - 1);
       if (res.error) return res;
       var rows = res.data || [];
       all = all.concat(rows);
       if (rows.length < page) return { data: all, error: null, count: all.length };
-      from += page;
-      if (from >= 50000) {
+      next += page;
+      if (next >= 50000) {
         return { data: all, error: { message: "selectAll stopped at 50,000 rows on " + table } };
       }
     }

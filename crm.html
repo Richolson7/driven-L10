@@ -9,11 +9,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Driven CRM">
 <title>Driven CRM</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
 <link rel="manifest" href="crm-manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-crm-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://igaylyhkssahczubiztb.supabase.co">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700;800&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/driven-shell.css">
 <style>
@@ -679,44 +682,38 @@ html.crm-has-session #shell[hidden]{display:block !important}
 </div>
 <div id="printArea"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-<script src="js/crm-db.js"></script>
-<script src="js/crm-auth.js"></script>
-<script src="js/crm-lines.js"></script>
-<script src="js/crm-delete.js"></script>
-<script src="js/crm-quote.js"></script>
-<script src="js/crm-form-focus.js"></script>
-<script src="js/crm-lost-line.js"></script>
-<script src="js/crm-orders.js"></script>
-<script src="js/crm-commission-math.js"></script>
-<script src="js/crm-supply.js"></script>
-<script src="js/crm-commissions.js"></script>
-<script src="js/crm-forms.js"></script>
-<script src="js/crm-customer-pick.js"></script>
-<script src="js/crm-record-archive.js"></script>
-<script src="js/crm-portal.js"></script>
-<script src="js/crm-portal-orders.js"></script>
-<script src="js/crm-messages.js"></script>
-<script src="js/crm-today.js"></script>
-<script src="js/crm-quote-cols.js"></script>
-<script src="js/l10-charts.js"></script>
-<script src="js/l10-marketing.js"></script>
-<script src="js/crm-sales-marketing.js"></script>
-<script src="js/crm-quote-board.js"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="js/crm-routes.js"></script>
-<script src="js/crm-app.js"></script>
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", function () {
-    navigator.serviceWorker.register("sw.js").catch(function () {});
-  });
-}
-</script>
-<script src="js/crm-customer-portal.js"></script>
-<script src="js/driven-nav.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script defer src="js/crm-db.js"></script>
+<script defer src="js/crm-auth.js"></script>
+<script defer src="js/driven-page-cache.js"></script>
+<script defer src="js/crm-lines.js"></script>
+<script defer src="js/crm-delete.js"></script>
+<script defer src="js/crm-quote.js"></script>
+<script defer src="js/crm-form-focus.js"></script>
+<script defer src="js/crm-lost-line.js"></script>
+<script defer src="js/crm-orders.js"></script>
+<script defer src="js/crm-commission-math.js"></script>
+<script defer src="js/crm-supply.js"></script>
+<script defer src="js/crm-commissions.js"></script>
+<script defer src="js/crm-forms.js"></script>
+<script defer src="js/crm-customer-pick.js"></script>
+<script defer src="js/crm-record-archive.js"></script>
+<script defer src="js/crm-portal.js"></script>
+<script defer src="js/crm-portal-orders.js"></script>
+<script defer src="js/crm-messages.js"></script>
+<script defer src="js/crm-today.js"></script>
+<script defer src="js/crm-quote-cols.js"></script>
+<script defer src="js/l10-charts.js"></script>
+<script defer src="js/l10-marketing.js"></script>
+<script defer src="js/crm-sales-marketing.js"></script>
+<script defer src="js/crm-quote-board.js"></script>
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script defer src="js/crm-routes.js"></script>
+<script defer src="js/crm-app.js"></script>
+<script defer src="js/crm-customer-portal.js"></script>
+<script defer src="js/driven-nav.js"></script>
 </body>
 </html>
 
