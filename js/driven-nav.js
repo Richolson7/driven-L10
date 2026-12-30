@@ -8,7 +8,8 @@
     { id: "vendors", label: "Vendor Portal", href: "vendors.html" },
     { id: "scorecard", label: "Scorecard", href: "index.html#l10", panel: "l10" },
     { id: "print", label: "Print", href: "print-scorecard.html" },
-    { id: "command", label: "Command Center", href: "https://richolson7.github.io/commandcentralDSTB/", commandCenter: true }
+    { id: "command", label: "Command Center", href: "https://richolson7.github.io/commandcentralDSTB/", commandCenter: true },
+    { id: "ground", label: "The Ground Up System v7", href: "https://lifeos-v7-iota.vercel.app", groundUp: true, newTab: true }
   ];
   var COMMAND_CENTER_EMAILS = {
     "rich@drivensol.com": true,
@@ -20,6 +21,10 @@
 
   function canSeeCommandCenter(email) {
     return !!COMMAND_CENTER_EMAILS[String(email || "").trim().toLowerCase()];
+  }
+
+  function canSeeGroundUp(email) {
+    return String(email || "").trim().toLowerCase() === "rich@drivensol.com";
   }
 
   function pageName() {
@@ -43,10 +48,13 @@
 
   function linkHtml(current) {
     return ITEMS.filter(function (item) {
-      return !item.commandCenter || canSeeCommandCenter(commandCenterEmail);
+      if (item.commandCenter && !canSeeCommandCenter(commandCenterEmail)) return false;
+      if (item.groundUp && !canSeeGroundUp(commandCenterEmail)) return false;
+      return true;
     }).map(function (item) {
       var currentAttr = item.id === current ? ' aria-current="page"' : "";
-      return '<a href="' + item.href + '" data-nav="' + item.id + '"' + currentAttr + ">" + item.label + "</a>";
+      var tabAttr = item.newTab ? ' target="_blank" rel="noopener noreferrer"' : "";
+      return '<a href="' + item.href + '" data-nav="' + item.id + '"' + currentAttr + tabAttr + ">" + item.label + "</a>";
     }).join("");
   }
 
@@ -139,6 +147,7 @@
     linkHtml: linkHtml,
     headerHtml: headerHtml,
     canSeeCommandCenter: canSeeCommandCenter,
+    canSeeGroundUp: canSeeGroundUp,
     commandCenterEmails: COMMAND_CENTER_EMAILS
   };
   root.DrivenNav = api;

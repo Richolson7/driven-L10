@@ -2,7 +2,7 @@
    Cost columns are not read from the PO tables unless the signed-in person is full-view. */
 (function () {
   "use strict";
-  var S = { payments: [], pos: [], bills: [], unmatched: [], sync: null, served: [], posOpen: [], note: "" };
+  var S = { payments: [], pos: [], poLines: [], bills: [], unmatched: [], sync: null, served: [], posOpen: [], note: "" };
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -45,15 +45,19 @@
     S.served = served.error ? [] : (served.data || []);
     S.note = pay.error ? "Invoice payment is not in the database yet. Apply the commissions migration." : "";
     if (full()) {
-      var po = await CRMDB.db.from("crm_vendor_pos").select("id,po_number,vendor_id,po_date,status,total,deal_id,ship_to,source,last_synced_at,promised_on,received_on");
+      var po = await CRMDB.db.from("crm_vendor_pos").select("id,po_number,vendor_id,vendor_name,po_date,status,total,deal_id,ship_to,source,last_synced_at,promised_on,received_on");
       if (po.error) po = await CRMDB.db.from("crm_vendor_pos").select("id,po_number,vendor_id,po_date,status,total,deal_id,ship_to,source,last_synced_at");
       S.pos = po.error ? [] : (po.data || []);
+      var lines = await CRMDB.db.from("crm_vendor_po_lines").select("id,po_id,item,category,qty,unit_cost,amount");
+      if (lines.error) lines = await CRMDB.db.from("crm_vendor_po_lines").select("id,po_id,item,category,qty");
+      S.poLines = lines.error ? [] : (lines.data || []);
       var bills = await CRMDB.db.from("crm_vendor_bills").select("*");
       S.bills = bills.error ? [] : (bills.data || []);
       var un = await CRMDB.db.from("crm_qb_unmatched").select("*").is("resolved_at", null).order("created_at");
       S.unmatched = un.error ? [] : (un.data || []);
     } else {
       S.pos = [];
+      S.poLines = [];
       S.bills = [];
       S.unmatched = [];
     }
@@ -184,6 +188,21 @@
     note: function () { return S.note; },
     posForVendor: function (vendorId) {
       return S.pos.filter(function (p) { return String(p.vendor_id) === String(vendorId); });
+    },
+    poById: function (id) {
+      return S.pos.filter(function (p) { return String(p.id) === String(id); })[0] || null;
+    },
+    poByNumber: function (poNumber, companyId) {
+      var hits = S.pos.filter(function (p) { return String(p.po_number || "") === String(poNumber || ""); });
+      if (companyId && window.CRMVendors && CRMVendors.rows) {
+        var ids = CRMVendors.rows().filter(function (r) { return String(r.company_id) === String(companyId); }).map(function (r) { return String(r.id); });
+        var scoped = hits.filter(function (p) { return ids.indexOf(String(p.vendor_id)) >= 0; });
+        if (scoped.length) hits = scoped;
+      }
+      return hits[0] || null;
+    },
+    linesForPo: function (poId) {
+      return S.poLines.filter(function (line) { return String(line.po_id) === String(poId); });
     },
     servedFor: function (vendorId) {
       return S.served.filter(function (r) { return String(r.vendor_id) === String(vendorId); });
