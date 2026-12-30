@@ -172,7 +172,7 @@ function pageHtml() {
     "<div class='modal' id='modal'><div class='mbox' id='mbox'></div></div><div id='toasts'></div><div id='tour' hidden></div><div id='printArea'></div>" +
     "<script>" + stub + "</script>" +
     "<script src='crm-lines.js'></script><script src='crm-quote.js'></script><script src='crm-form-focus.js'></script>" +
-    "<script src='crm-orders.js'></script><script src='crm-quote-cols.js'></script><script src='crm-quote-board.js'></script><script src='crm-app.js'></script></body></html>";
+    "<script src='crm-orders.js'></script><script src='crm-ops-fields.js'></script><script src='crm-quote-cols.js'></script><script src='crm-quote-board.js'></script><script src='crm-app.js'></script></body></html>";
 }
 
 function serve(doc) {

@@ -186,6 +186,16 @@
       if (priv) snapshot = Card.overlayPrivate(snapshot, priv);
       else snapshot = Card.hidePrivate(snapshot);
     }
+    if (snapshot) {
+      snapshot.loads = Card.countLoads({
+        yesterday: snapshot.yesterday || result.yesterday,
+        weekStart: snapshot.weekStart || result.weekStart,
+        weekEnd: snapshot.weekEnd || result.weekEnd,
+        weekDays: snapshot.weekDays || result.weekDays,
+        deals: deals,
+        wonStageKeys: wonKeys
+      });
+    }
     return {
       snapshot: snapshot,
       huddleDay: decision.displayDay,
@@ -458,7 +468,7 @@
       CRMDB.db.from("huddle_goals").select("id,company,scope,rep,metric,period,target,active").eq("company", "driven").eq("active", true),
       loadActivitySince(since.toISOString()),
       CRMDB.db.from("crm_quotes").select("id,deal_id,rep,sent_date").not("sent_date", "is", null).limit(2000),
-      CRMDB.db.from("crm_deals").select("id,sales_rep,stage,stage_changed_at,price_per_unit,quantity,quote_sent_date,est_ship_date,est_delivery_date,custom").limit(2000),
+      CRMDB.db.from("crm_deals").select("id,sales_rep,stage,stage_changed_at,price_per_unit,quantity,quote_sent_date,est_ship_date,est_delivery_date,delivery_method,custom").limit(2000),
       CRMDB.db.from("crm_stages").select("key,position,active").eq("active", true).order("position"),
       CRMDB.db.from("driven_outreach_tally").select("day,owner,dials,emails").gte("day", since.toISOString().slice(0, 10)).limit(500),
       CRMDB.db.from("driven_tasks").select("id,text,owner,due,done").limit(2000),

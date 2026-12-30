@@ -158,6 +158,18 @@
     if (wonKeys.indexOf(deal.stage) < 0) return "";
     return ymd(deal.est_delivery_date) || ymd(deal.est_ship_date);
   }
+  function deliveryMethod(deal) {
+    var value = deal && deal.delivery_method;
+    if (value == null || value === "") value = deal && deal.custom && deal.custom._delivery_method;
+    return String(value == null ? "" : value).trim();
+  }
+  function isInHouseDelivery(deal) {
+    var value = deliveryMethod(deal).toLowerCase().replace(/[\s-]+/g, "_");
+    return value === "own_truck" || value === "in_house" || value === "in_house_delivery";
+  }
+  function isUnsetDelivery(deal) {
+    return !deliveryMethod(deal);
+  }
   function inWindow(day, start, end) { return !!day && day >= start && day <= end; }
   function cell(actual, goal) {
     return { actual: actual, goal: goal, tone: goal == null ? "" : (actual >= goal ? "hit" : "miss") };
@@ -169,6 +181,8 @@
     var weekEnd = input.weekEnd;
     var yCount = 0;
     var wCount = 0;
+    var unsetY = 0;
+    var unsetW = 0;
     var any = false;
     var byName = {};
     var named = false;
@@ -179,9 +193,15 @@
       if (id) seen[id] = true;
       var day = loadDay(deal, wonKeys);
       if (!day) return;
-      any = true;
       var yHit = day === yesterday;
       var wHit = inWindow(day, weekStart, weekEnd);
+      if (isUnsetDelivery(deal)) {
+        if (yHit) unsetY += 1;
+        if (wHit) unsetW += 1;
+        return;
+      }
+      if (!isInHouseDelivery(deal)) return;
+      any = true;
       if (yHit) yCount += 1;
       if (wHit) wCount += 1;
       var who = driverName(deal);
@@ -209,7 +229,8 @@
       capped: (input.deals || []).length >= 2000,
       yesterday: cell(yCount, LOADS_PER_DAY),
       week: cell(wCount, weekGoal),
-      people: people
+      people: people,
+      unset: { yesterday: unsetY, week: unsetW }
     };
   }
   function copyCell(cellIn) {
@@ -577,13 +598,16 @@
       html += "<p class='fine'>Team total. No driver is stored on the deliveries, so there is no per-person split.</p>";
     }
     if (snapshot && snapshot.loads.capped) html += "<p class='fine'>The deal list hit 2,000 rows, so some deliveries may be missing from this snapshot.</p>";
+    if (snapshot && snapshot.loads.unset) {
+      html += "<p class='fine'>Delivery type not set: " + esc(String(snapshot.loads.unset.yesterday || 0)) + " yesterday · " + esc(String(snapshot.loads.unset.week || 0)) + " this week. Those loads stay out of the in-house count until Delivery is set on the quote.</p>";
+    }
     if (snapshot) {
-      html += "<p class='fine'>Loads are in-house truck deliveries from CRM orders at Customer PO or later, using the delivery date, or the ship date when delivery is blank. Quotes won and sales landed are the huddle team totals from " + (view && view.live ? "this huddle" : "this same 10:00 AM snapshot") + ". A/R days uses the weekly scorecard when that value is saved. Order fulfillment, on time delivery, and vendor performance have no scorecard field yet, so they stay n/a.";
+      html += "<p class='fine'>Loads are In-House Delivery orders on Driven's truck, at Customer PO or later, using the delivery date, or the ship date when delivery is blank. 3rd Party Ship and Vendor Ship are left out. Quotes won and sales landed are the huddle team totals from " + (view && view.live ? "this huddle" : "this same 10:00 AM snapshot") + ". A/R days uses the weekly scorecard when that value is saved. Order fulfillment, on time delivery, and vendor performance have no scorecard field yet, so they stay n/a.";
       if (showFinanceBlock && showPrivate) html += " The financial snapshot uses the weekly scorecard for revenue, gross margin, net profit, and cash on hand. A/P days and labor percent of sales have no field yet.";
       else if (showFinanceBlock) html += " Revenue on this board is the weekly scorecard. Cash, net profit, gross margin, and labor stay with Rich, Dan, and Josh.";
       html += (view && view.live)
         ? " Refresh loads the current operating numbers.</p>"
-        : " Refresh reloads the snapshot. It does not recompute these tiles.</p>";
+        : " Refresh reloads the snapshot. Logistics load counts use the current Delivery value on each order.</p>";
     }
     html += "<div id='huddleSalesSlot'></div></section>";
     return html;

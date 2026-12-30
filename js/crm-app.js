@@ -4,10 +4,11 @@
    Sections: state, load, prefs, automations, quotes, views, events, boot. */
 (function () {
   "use strict";
-  if (!window.CRMDB || !window.CRMQuote || !window.CRMOrders) return;
+  if (!window.CRMDB || !window.CRMQuote || !window.CRMOrders || !window.CRMOpsFields) return;
 
   var Q = window.CRMQuote;
   var Orders = window.CRMOrders;
+  var Ops = window.CRMOpsFields;
   var T = new Date(); T.setHours(0, 0, 0, 0);
   function iso(x) { x = new Date(x); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); }
   var TODAY = iso(T);
@@ -71,6 +72,7 @@
     { k: "driven_po_url", l: "Driven PO #", t: "text", g: "Order" },
     { k: "est_ship_date", l: "Estimated ship date", t: "date", g: "Order" },
     { k: "est_delivery_date", l: "Estimated delivery date", t: "date", g: "Order" },
+    { k: "delivery_method", l: "Delivery", t: "delivery", g: "Order" },
     { k: "invoice_sent_date", l: "Invoice sent date", t: "date", g: "Billing" },
     { k: "paid_date", l: "Paid date", t: "date", g: "Billing" },
     { k: "notes", l: "Notes", t: "area", g: "Notes", wide: 1 }
@@ -295,7 +297,9 @@
       vendor_invoice_url: c._vendor_invoice_url || row.bill_url || "",
       driven_invoice: c._driven_invoice || "",
       driven_invoice_url: c._driven_invoice_url || "",
-      thank_you_sent: row.thank_you_sent === true
+      thank_you_sent: row.thank_you_sent === true,
+      delivery_method: Ops.normalizeDelivery(row.delivery_method) || null,
+      qb_docs: []
     };
     if (d.quote && d.quote.lines && d.quote.lines[0]) {
       var line = d.quote.lines[0];
@@ -377,7 +381,7 @@
       CRMDB.db.from("crm_products").select("id,qbo_item_id,sku,name,description,category,unit,default_price,active").order("name"),
       CRMDB.db.from("crm_qb_items").select("qb_item_id,name,unit_price,purchase_cost,active").order("name").limit(400),
       CRMDB.db.from("crm_messages").select("id,deal_id,company_id,channel,direction,to_address,subject,status,status_at,provider,provider_message_id,created_at").order("created_at", { ascending: false }).limit(300),
-      loadQuoteTables().then(function () { return loadDealLines(); })
+      loadQuoteTables().then(function () { return loadDealLines(); }).then(function () { return loadInvoiceDocs(); })
     ]);
     var targets = extras[0];
     S.targets = targets.error ? [] : (targets.data || []);
@@ -497,6 +501,18 @@
         return CRMLines.mergeStored(line, backup || prior[i] || null);
       });
     });
+  }
+  async function loadInvoiceDocs() {
+    var res = await CRMDB.db.from("crm_deal_invoice_docs").select("deal_id,doc_number").limit(4000);
+    if (res.error) res = await CRMDB.db.from("crm_qb_invoices").select("deal_id,doc_number").not("deal_id", "is", null).limit(4000);
+    if (res.error) return;
+    var byDeal = {};
+    (res.data || []).forEach(function (row) {
+      if (!row || row.deal_id == null || !row.doc_number) return;
+      var id = String(row.deal_id);
+      (byDeal[id] = byDeal[id] || []).push(String(row.doc_number));
+    });
+    S.deals.forEach(function (d) { d.qb_docs = byDeal[String(d.id)] || []; });
   }
 
   function prefsKey() { return "driven-crm-prefs:" + S.meId; }
@@ -833,6 +849,7 @@
       return "<select " + a + "><option value=''>" + (ships.length ? "Choose…" : "Add a ship-to on the company first") + "</option>" + ships.map(function (s) { return "<option value='" + s.id + "'" + (+v === s.id ? " selected" : "") + ">" + esc(s.label + ": " + s.address) + "</option>"; }).join("") + "</select>";
     }
     if (f.t === "rep") return "<select " + a + "><option value=''>Choose…</option>" + repChoices(v).map(function (r) { return "<option" + (v === r ? " selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select>";
+    if (f.t === "delivery") return Ops.selectHtml(v, a);
     if (f.t === "area") return "<textarea " + a + ">" + esc(v) + "</textarea>";
     if (f.t === "number") return "<input type='number' step='any' " + a + " value='" + esc(v) + "'>";
     if (f.t === "date") return "<input type='date' " + a + " value='" + esc(v) + "'>";
@@ -842,6 +859,7 @@
     if (el.type === "checkbox") return el.checked;
     if (type === "company" || type === "vendor" || type === "shipto" || NUM_KEYS[el.dataset.k] || NUM_KEYS[el.dataset.g]) return el.value === "" ? null : +el.value;
     if (type === "number") return el.value === "" ? null : +el.value;
+    if (type === "delivery") return Ops.normalizeDelivery(el.value) || null;
     return el.value === "" ? (type === "date" ? null : "") : el.value;
   }
   function snapshotOrder(d, force) {
@@ -1523,7 +1541,8 @@
     if (d.stage === "quote_sent" && d.quote_sent_date) due = "Quoted " + between(d.quote_sent_date, TODAY) + "d ago";
     var host = countedOnHost(d) ? dealById(d.on_quote) : null;
     if (host) due = "On quote " + ((host.quote && host.quote.number) || "combined");
-    return "<button class='card" + (isWon(d) ? " won" : "") + "' draggable='true' data-id='" + d.id + "' data-open-deal='" + d.id + "'><div class='co'>" + esc(c.name || "No company") + "</div><div class='desc' title='" + esc(Q.quickBooksDescription(d, S.products) || dealTitle(d)) + "'>" + esc(dealTitle(d)) + "</div><div class='row'><span class='money'>" + (val(d) ? money(val(d)) : "Needs pricing") + "</span><span class='" + mgClass(m) + "'>" + (m == null ? "" : pct(m) + " margin") + "</span></div><div class='foot'><span>" + esc(d.sales_rep || "No rep") + "</span><span class='" + (due ? "due" : "") + "'>" + (due || (age + "d in stage")) + "</span></div></button>";
+    var inv = Ops.invoiceCardLabel(d);
+    return "<button class='card" + (isWon(d) ? " won" : "") + "' draggable='true' data-id='" + d.id + "' data-open-deal='" + d.id + "'><div class='co'>" + esc(c.name || "No company") + "</div><div class='desc' title='" + esc(Q.quickBooksDescription(d, S.products) || dealTitle(d)) + "'>" + esc(dealTitle(d)) + "</div>" + (inv ? "<div class='inv'>" + esc(inv) + "</div>" : "") + "<div class='row'><span class='money'>" + (val(d) ? money(val(d)) : "Needs pricing") + "</span><span class='" + mgClass(m) + "'>" + (m == null ? "" : pct(m) + " margin") + "</span></div><div class='foot'><span>" + esc(d.sales_rep || "No rep") + "</span><span class='" + (due ? "due" : "") + "'>" + (due || (age + "d in stage")) + "</span></div></button>";
   }
   function wireDrag() {
     var dragId = null;
@@ -1557,7 +1576,8 @@
     ["Quote", "Vendor", "Order", "Billing", "Notes"].forEach(function (g) {
       h += "<fieldset><legend>" + g + "</legend><div class='fields'>" + DEAL_FIELDS.filter(function (f) { return f.g === g; }).map(function (f) {
         var shown = f.k === "description" ? Q.briefFieldValue(d, S.products) : d[f.k];
-        return "<div class='f" + (f.wide ? " wide" : "") + (nextMiss.indexOf(f.k) >= 0 ? " missing" : "") + "'><label>" + esc(f.l) + (nextMiss.indexOf(f.k) >= 0 ? " <span class='req'>needed next</span>" : "") + "</label>" + inputFor(f, shown, d, "data-k") + "</div>";
+        var needDelivery = f.k === "delivery_method" && !d.delivery_method;
+        return "<div class='f" + (f.wide ? " wide" : "") + (nextMiss.indexOf(f.k) >= 0 || needDelivery ? " missing" : "") + "'><label>" + esc(f.l) + (nextMiss.indexOf(f.k) >= 0 ? " <span class='req'>needed next</span>" : "") + (needDelivery ? " <span class='req'>needed</span>" : "") + "</label>" + inputFor(f, shown, d, "data-k") + "</div>";
       }).join("") + "</div>";
       if (g === "Quote") {
         h += companyFactsHtml(d.company_id);
@@ -1588,10 +1608,7 @@
   }
   function invoiceBoxesHtml(d) {
     var drivenNo = d.driven_invoice || "";
-    if (!drivenNo) {
-      var lineInv = linesOf(d).map(function (l) { return l.invoice_number; }).filter(Boolean)[0];
-      drivenNo = lineInv || "";
-    }
+    if (!drivenNo) drivenNo = Ops.invoiceNumbers(d)[0] || "";
     var vendorNo = d.vendor_invoice || d.vendor_po_number || "";
     var vendorUrl = d.vendor_invoice_url || d.bill_url || "";
     var h = "<fieldset><legend>Driven Invoice</legend><div class='fields'>";
@@ -1617,6 +1634,16 @@
     if (!ok) return;
     if ($("#drawer").dataset.deal === String(d.id)) openDeal(d.id);
     else if ($("#drawer").dataset.quote === String(d.id)) openQuote(d.id);
+  }
+  async function saveQuoteDelivery(el) {
+    var d = dealById(+el.dataset.delivery);
+    if (!d) return;
+    var value = Ops.normalizeDelivery(el.value) || null;
+    d.delivery_method = value;
+    var ok = await saveDealColumns(d, { delivery_method: value }, "delivery");
+    if (!ok) return;
+    if ($("#drawer").dataset.quote === String(d.id)) openQuote(d.id);
+    else if ($("#drawer").dataset.deal === String(d.id)) openDeal(d.id);
   }
   function productLinesHtml(d) {
     var lines = linesOf(d);
@@ -2232,7 +2259,8 @@
       "<div class='f'><label>Quote sent date</label><input type='date' data-q='sent_date' value='" + esc(q.sent_date || "") + "'></div>" +
       "<div class='f'><label>Valid for (days)</label><input type='number' data-q='valid' value='" + esc(q.valid || 30) + "'></div>" +
       "<div class='f'><label>Freight</label><input type='number' step='any' data-q='freight' value='" + esc(q.freight == null ? "" : q.freight) + "'></div>" +
-      "<div class='f'><label>Customer PO #</label><input data-q='po' value='" + esc(q.po || "") + "'></div></div></fieldset>";
+      "<div class='f'><label>Customer PO #</label><input data-q='po' value='" + esc(q.po || "") + "'></div>" +
+      "<div class='f" + (!d.delivery_method ? " missing" : "") + "'><label>Delivery" + (!d.delivery_method ? " <span class='req'>needed</span>" : "") + "</label>" + Ops.selectHtml(d.delivery_method, "data-delivery='" + d.id + "'") + "</div></div></fieldset>";
     h += "<fieldset><legend>Line items</legend>";
     if (S.productsNote) h += "<p class='log'>" + esc(S.productsNote) + "</p>";
     var math = dealMath(d);
@@ -2446,6 +2474,8 @@
       d[key] = value;
       if (key === "vendor_invoice_url") d.bill_url = value;
     }
+    var delivery = dr.querySelector("[data-delivery]");
+    if (delivery) d.delivery_method = Ops.normalizeDelivery(delivery.value) || null;
     return true;
   }
   function quoteDealPatch(d) {
@@ -2456,6 +2486,7 @@
     patch.quote_sent_date = d.quote.sent_date || null;
     patch.freight = d.quote.freight == null || d.quote.freight === "" ? null : d.quote.freight;
     patch.customer_po_number = d.quote.po || "";
+    patch.delivery_method = d.delivery_method || null;
     var line = d.quote.lines && d.quote.lines[0];
     if (line) {
       if (line.price != null && line.price !== "") patch.price_per_unit = line.price;
@@ -4198,6 +4229,7 @@
     if (el.dataset.ol) { saveOrderCell(el.dataset.ol, el.value); return; }
     if (el.dataset.od) { saveOrderDeal(el.dataset.od, el.type === "checkbox" ? el.checked : el.value); return; }
     if (el.dataset.inv) { saveInvoiceField(el); return; }
+    if (el.dataset.delivery) { saveQuoteDelivery(el); return; }
     var dr = el.closest("#drawer");
     if (dr && dr.dataset.quote && (el.dataset.q || el.dataset.ql)) {
       var d = dealById(+dr.dataset.quote);
@@ -4311,7 +4343,7 @@
     }
     d[f.k] = v;
     var patch = {};
-    patch[f.k] = DATE_KEYS[f.k] ? (v || null) : v;
+    patch[f.k] = DATE_KEYS[f.k] || f.k === "delivery_method" ? (v || null) : v;
     if (f.k === "description") {
       var typed = v == null ? "" : String(v).trim();
       var keepLine = d.quote && d.quote.lines && d.quote.lines[0];
