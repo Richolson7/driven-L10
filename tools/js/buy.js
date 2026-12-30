@@ -30,19 +30,31 @@
     return data;
   }
 
+  function labelName(el) {
+    var label = el.closest("label");
+    if (!label) return el.id || el.name;
+    var clone = label.cloneNode(true);
+    clone.querySelectorAll("input, select, textarea, button").forEach(function (node) { node.remove(); });
+    var section = el.closest("section");
+    var heading = section && section.querySelector("h2");
+    var prefix = heading ? heading.textContent.trim() + " · " : "";
+    return prefix + clone.textContent.replace(/\s+/g, " ").trim();
+  }
+
   function specs() {
     var lines = [];
     document.querySelectorAll("main input, main select, main textarea").forEach(function (el) {
       if (!el.id && !el.name) return;
       if (el.type === "file" || el.type === "hidden" || el.name === "website") return;
-      var label = el.closest("label");
-      var name = label ? label.childNodes[0].textContent.trim() : (el.id || el.name);
+      if (el.closest(".photo-card, .modal, .hp")) return;
       var value = el.type === "checkbox" ? (el.checked ? "yes" : "no") : el.value;
-      lines.push(name + ": " + value);
+      lines.push(labelName(el) + ": " + value);
     });
-    var main = document.querySelector("main");
-    var pageText = main ? main.innerText.replace(/\s+\n/g, "\n") : "";
-    return (lines.join("\n") + "\n" + pageText).slice(0, 4000);
+    document.querySelectorAll("main .kv").forEach(function (block) {
+      var text = block.innerText.replace(/\s+\n/g, "\n").trim();
+      if (text) lines.push(text);
+    });
+    return lines.join("\n").slice(0, 4000);
   }
 
   async function quoteThis(button) {
