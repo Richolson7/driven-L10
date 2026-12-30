@@ -34,6 +34,12 @@
     try { sessionStorage.setItem("driven-public-lead", JSON.stringify(lead)); } catch (e) {}
   }
 
+  function escapeHtml(value) {
+    return String(value || "").replace(/[&<>"']/g, function (ch) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
+    });
+  }
+
   function field(form, name) {
     var el = form.elements[name];
     return el ? String(el.value || "").trim() : "";
@@ -51,7 +57,7 @@
         + '<label>Company<input name="company" autocomplete="organization" value="' + (remembered && remembered.company || "") + '"></label>'
         + '<label>Email<input name="email" type="email" required autocomplete="email" value="' + (remembered && remembered.email || "") + '"></label>'
         + '<label>Phone<input name="phone" type="tel" autocomplete="tel" value="' + (remembered && remembered.phone || "") + '"></label>'
-        + '<label>Notes<textarea name="notes">' + (remembered && remembered.notes || "") + "</textarea></label>"
+        + '<label>Notes<textarea name="notes">' + escapeHtml(opts.notesPrefill || (remembered && remembered.notes) || "") + "</textarea></label>"
         + '<p class="status" id="leadGateStatus" role="status"></p>'
         + '<div class="actions"><button type="submit">Continue</button><button type="button" class="ghost" id="leadGateCancel">Cancel</button></div>'
         + "</form>";
@@ -97,6 +103,7 @@
 
   async function requireLead(opts) {
     if (remembered && remembered.email && opts.reuse !== false) {
+      var notes = [opts.notesPrefill, remembered.notes].filter(Boolean).join("\n").slice(0, 2000);
       await insertLead({
         intent: opts.intent,
         tool: opts.tool,
@@ -104,7 +111,7 @@
         company: remembered.company || null,
         email: remembered.email,
         phone: remembered.phone || null,
-        notes: remembered.notes || null,
+        notes: notes || null,
         tool_inputs: opts.inputs || {}
       });
       return remembered;

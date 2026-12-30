@@ -1,0 +1,66 @@
+{
+  "title": "Find the right packaging",
+  "intro": "Answer a few short questions. Driven will use them to quote the packaging. First version for Amber and Annie to edit.",
+  "lines": [
+    { "id": "stretch", "label": "Stretch film" },
+    { "id": "bags", "label": "Bags / poly" },
+    { "id": "boxes", "label": "Boxes / corrugated" },
+    { "id": "pallets", "label": "Pallets" },
+    { "id": "other", "label": "Something else" }
+  ],
+  "questions": {
+    "stretch": [
+      { "id": "product", "prompt": "What are you wrapping?", "type": "text" },
+      { "id": "weight", "prompt": "About how heavy is a typical pallet, in pounds?", "type": "text" },
+      { "id": "size", "prompt": "About how tall and wide is the load?", "type": "text" },
+      { "id": "ships", "prompt": "How does it ship?", "type": "choice", "options": ["Pallet", "Case", "LTL", "Driven own truck", "Not sure"] },
+      { "id": "current", "prompt": "What stretch film do you use now? Include gauge if you know it.", "type": "text", "notSure": true, "photo": true },
+      { "id": "wrap", "prompt": "Do you wrap by hand or by machine?", "type": "choice", "options": ["Hand", "Machine", "Not sure"] },
+      { "id": "volume", "prompt": "About how many rolls do you use in a month, or in a year?", "type": "text" },
+      { "id": "often", "prompt": "How often do you order?", "type": "choice", "options": ["Weekly", "Monthly", "A few times a year", "Not sure"] }
+    ],
+    "bags": [
+      { "id": "product", "prompt": "What goes in the bag?", "type": "text" },
+      { "id": "weight", "prompt": "About how heavy is the product?", "type": "text" },
+      { "id": "size", "prompt": "What size is the product, or the bag if you know it?", "type": "text" },
+      { "id": "ships", "prompt": "How does it ship?", "type": "choice", "options": ["Pallet", "Case", "LTL", "Driven own truck", "Not sure"] },
+      { "id": "current", "prompt": "What bag do you use now? Include mil or gauge if you know it.", "type": "text", "notSure": true, "photo": true },
+      { "id": "style", "prompt": "What bag style do you need?", "type": "choice", "options": ["Flat", "Gusseted", "Reclosable", "On a roll", "Not sure"] },
+      { "id": "volume", "prompt": "About how many bags do you use in a month, or in a year?", "type": "text" },
+      { "id": "often", "prompt": "How often do you order?", "type": "choice", "options": ["Weekly", "Monthly", "A few times a year", "Not sure"] }
+    ],
+    "boxes": [
+      { "id": "product", "prompt": "What goes in the box?", "type": "text" },
+      { "id": "weight", "prompt": "About how heavy is the packed box?", "type": "text" },
+      { "id": "size", "prompt": "What size is the product, or the box if you know it?", "type": "text" },
+      { "id": "ships", "prompt": "How does it ship?", "type": "choice", "options": ["Pallet", "Case", "LTL", "Driven own truck", "Not sure"] },
+      { "id": "current", "prompt": "What box do you use now? Include ECT or flute if you know it.", "type": "text", "notSure": true, "photo": true },
+      { "id": "style", "prompt": "What box style do you need?", "type": "choice", "options": ["RSC", "Die-cut", "Not sure"] },
+      { "id": "volume", "prompt": "About how many boxes do you use in a month, or in a year?", "type": "text" },
+      { "id": "often", "prompt": "How often do you order?", "type": "choice", "options": ["Weekly", "Monthly", "A few times a year", "Not sure"] }
+    ],
+    "pallets": [
+      { "id": "product", "prompt": "What sits on the pallet?", "type": "text" },
+      { "id": "weight", "prompt": "About how heavy is a loaded pallet?", "type": "text" },
+      { "id": "size", "prompt": "What pallet size do you need? 48 x 40 is the common size.", "type": "text" },
+      { "id": "ships", "prompt": "How does it ship?", "type": "choice", "options": ["Pallet", "Case", "LTL", "Driven own truck", "Not sure"] },
+      { "id": "current", "prompt": "What pallet do you use now? Stringer, block, or heat-treated if you know.", "type": "text", "notSure": true, "photo": true },
+      { "id": "export", "prompt": "Does the pallet ship outside the US?", "type": "choice", "options": ["Yes", "No", "Not sure"] },
+      { "id": "volume", "prompt": "About how many pallets do you use in a month, or in a year?", "type": "text" },
+      { "id": "often", "prompt": "How often do you order?", "type": "choice", "options": ["Weekly", "Monthly", "A few times a year", "Not sure"] }
+    ],
+    "other": [
+      { "id": "product", "prompt": "What are you packing or shipping?", "type": "text" },
+      { "id": "weight", "prompt": "About how heavy is it?", "type": "text" },
+      { "id": "size", "prompt": "What size is it?", "type": "text" },
+      { "id": "ships", "prompt": "How does it ship?", "type": "choice", "options": ["Pallet", "Case", "LTL", "Driven own truck", "Not sure"] },
+      { "id": "current", "prompt": "What do you use now?", "type": "text", "notSure": true, "photo": true },
+      { "id": "volume", "prompt": "About how much do you use in a month, or in a year?", "type": "text" },
+      { "id": "often", "prompt": "How often do you order?", "type": "choice", "options": ["Weekly", "Monthly", "A few times a year", "Not sure"] }
+    ]
+  },
+  "closing": [
+    { "id": "zip", "prompt": "What is your ZIP code or city?", "type": "text" },
+    { "id": "timeline", "prompt": "When do you need it?", "type": "choice", "options": ["This week", "This month", "Just pricing", "Not sure"] }
+  ]
+}

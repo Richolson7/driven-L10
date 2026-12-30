@@ -1,38 +1,181 @@
 (function () {
+  var SITE = "https://drivensol.com";
+  var embed = new URLSearchParams(location.search).get("embed") === "1";
+  if (embed) document.body.classList.add("embed");
+  var page = location.pathname.split("/").pop() || "index.html";
+
   if (!document.querySelector('link[rel="icon"]')) {
     var icon = document.createElement("link");
     icon.rel = "icon";
-    icon.href = "../icons/icon-crm-180.png";
+    icon.href = "https://assets.cdn.filesafe.space/kG3Lh4SIr50KtThxamRq/media/69fe3b8ea3dd25aa2aab094b.png";
     document.head.appendChild(icon);
   }
-  var embed = new URLSearchParams(location.search).get("embed") === "1";
-  if (embed) document.body.classList.add("embed");
-  var page = (location.pathname.split("/").pop() || "index.html");
-  var items = [
-    ["index.html", "Tools"],
-    ["bag-calculator.html", "Bag calculator"],
-    ["box-calculator.html", "Box calculator"],
-    ["unit-converter.html", "MSI & unit converter"],
-    ["pallet-builder.html", "Pallet builder"],
-    ["pallet-calculator.html", "Pallet calculator"],
-    ["truck-load-builder.html", "Truck load builder"],
-    ["delivery-zone.html", "Delivery zone"],
-    ["send-drawing.html", "Send a drawing"]
+  var font = document.querySelector('link[href*="fonts.googleapis.com/css2"]');
+  if (font) font.href = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Montserrat:wght@400;500;600;700&display=swap";
+
+  function toolHref(file) {
+    return file + (embed ? "?embed=1" : "");
+  }
+
+  var markets = [
+    ["Medical", SITE + "/medical"],
+    ["Industrial", SITE + "/industrial"],
+    ["Ag, Forestry & Cannabis", SITE + "/ag-forestry-cannabis"],
+    ["Food", SITE + "/food"],
+    ["Retail", SITE + "/retail"],
+    ["Sustainability", SITE + "/sustainability"],
+    ["Vendor Managed Inventory", SITE + "/vendor-managed-inventory"]
   ];
-  var nav = document.querySelector(".site-header nav");
-  if (nav) {
-    nav.innerHTML = items.map(function (item) {
-      var href = item[0] + (embed ? "?embed=1" : "");
-      var current = page === item[0] ? ' aria-current="page"' : "";
-      return '<a href="' + href + '" data-embed-keep' + current + ">" + item[1] + "</a>";
+  var products = [
+    ["Custom Packaging Projects", SITE + "/custom-projects"],
+    ["Custom Films & Materials", SITE + "/custom-films-materials"],
+    ["Custom Pallets & Gaylords", SITE + "/custom-pallets-gaylords"],
+    ["Stretch Wrap & Film", SITE + "/stretch-wrap"],
+    ["Packaging Supplies", SITE + "/packaging-supplies"]
+  ];
+  var tools = [
+    ["Bag Calculator", "bag-calculator.html"],
+    ["Box Calculator (how to size a box)", "box-calculator.html"],
+    ["MSI & Unit Converter", "unit-converter.html"],
+    ["Pallet Builder", "pallet-builder.html"],
+    ["Pallet Load Calculator", "pallet-calculator.html"],
+    ["Truck Load Builder", "truck-load-builder.html"],
+    ["Delivery Zone Map", "delivery-zone.html"],
+    ["Send Us a Drawing", "send-drawing.html"],
+    ["Packaging Glossary", "glossary.html"],
+    ["Find the Right Packaging", "questionnaire.html"]
+  ];
+
+  function menu(items, local) {
+    return items.map(function (item) {
+      var href = local ? toolHref(item[1]) : item[1];
+      var cur = local && page === item[1] ? " cur" : "";
+      return '<a class="' + cur.trim() + '" href="' + href + '"' + (local ? " data-embed-keep" : "") + ">" + item[0] + "</a>";
     }).join("");
   }
+
+  function dropdown(label, items, local, extra) {
+    var current = local && items.some(function (item) { return item[1] === page; });
+    return '<div class="dd' + (current ? " cur" : "") + '"><button type="button" aria-expanded="false">' + label + ' <span class="caret">▾</span></button><div class="dd-menu">'
+      + menu(items, local) + (extra || "") + "</div></div>";
+  }
+
+  var header = document.querySelector(".site-header");
+  if (header) {
+    header.innerHTML = '<div class="hdr-wrap">'
+      + '<a class="logo" href="' + SITE + '/"><img src="../assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions"></a>'
+      + '<nav aria-label="Driven Solutions">'
+      + '<a href="' + SITE + '/about">About</a>'
+      + dropdown("Markets", markets, false)
+      + dropdown("Products", products, false, '<hr><a href="' + SITE + '/products">All Products</a>')
+      + dropdown("Tools", tools, true)
+      + '<a href="' + SITE + '/services">Services</a>'
+      + '<a href="' + SITE + '/blog">Blog</a>'
+      + '<a href="' + SITE + '/contact">Contact</a>'
+      + '<a href="https://driven-vmi-portal.vercel.app">Customer Portal</a>'
+      + "</nav>"
+      + '<a class="phone" href="tel:+17153867625">Call <b>(715) 386-7625</b></a>'
+      + '<a class="btn hdr-cta" href="' + SITE + '/contact">Book a Free Line Walk</a>'
+      + '<button class="burger" type="button" aria-label="Menu" aria-expanded="false"><i></i><i></i><i></i></button>'
+      + "</div>"
+      + '<div class="mnav" id="siteMenu">'
+      + '<a href="' + SITE + '/about">About</a>'
+      + '<div class="grp">Markets</div><div class="sub">' + menu(markets, false) + "</div>"
+      + '<div class="grp">Products</div><div class="sub">' + menu(products, false) + '<a href="' + SITE + '/products">All Products</a></div>'
+      + '<div class="grp">Tools</div><div class="sub">' + menu(tools, true) + "</div>"
+      + '<a href="' + SITE + '/services">Services</a>'
+      + '<a href="' + SITE + '/blog">Blog</a>'
+      + '<a href="' + SITE + '/contact">Contact</a>'
+      + '<a href="https://driven-vmi-portal.vercel.app">Customer Portal</a>'
+      + '<a href="tel:+17153867625">Call <b>(715) 386-7625</b></a>'
+      + '<a class="btn" href="' + SITE + '/contact">Book a Free Line Walk</a>'
+      + "</div>";
+    var burger = header.querySelector(".burger");
+    var mnav = header.querySelector(".mnav");
+    burger.addEventListener("click", function () {
+      var open = mnav.classList.toggle("open");
+      burger.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    header.querySelectorAll(".dd > button").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var dd = btn.parentNode;
+        var open = dd.classList.toggle("open");
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    });
+  }
+
+  var main = document.querySelector("main");
+  if (main && !main.querySelector(".kicker")) {
+    var kicker = document.createElement("p");
+    kicker.className = "kicker";
+    kicker.textContent = "Packaging tools · River Falls, WI";
+    main.insertBefore(kicker, main.firstChild);
+  }
+
+  var footer = document.querySelector(".site-foot");
+  if (footer) {
+    footer.className = "site-foot";
+    footer.innerHTML = '<div class="wrap"><div class="ftr-top">'
+      + '<div><a class="logo" href="' + SITE + '/"><img src="../assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions"></a>'
+      + '<p class="tag">We\'re in the people business.<br><span>Packaging is the tool to get there.</span></p>'
+      + "<p>A packaging supplier in River Falls, WI, serving manufacturers and distributors across western Wisconsin, within 35 miles of River Falls. Custom and engineered packaging, stretch film, pallets and VMI, with in-house delivery on our own truck.</p></div>"
+      + "<div><h4>Company</h4><ul>"
+      + '<li><a href="' + SITE + '/about">About Us</a></li>'
+      + '<li><a href="' + SITE + '/products">Products</a></li>'
+      + '<li><a href="' + SITE + '/services">Services</a></li>'
+      + '<li><a href="' + SITE + '/blog">Blog</a></li>'
+      + '<li><a href="' + SITE + '/join-us">Join Us</a></li>'
+      + '<li><a href="' + SITE + '/contact">Contact</a></li>'
+      + '<li><a href="' + SITE + '/contact">Book a Free Line Walk</a></li>'
+      + '<li><a href="' + SITE + '/privacy-policy">Privacy Policy</a></li>'
+      + "</ul></div>"
+      + "<div><h4>Products</h4><ul>"
+      + '<li><a href="' + SITE + '/custom-projects">Custom Packaging Projects</a></li>'
+      + '<li><a href="' + SITE + '/custom-films-materials">Custom Films &amp; Materials</a></li>'
+      + '<li><a href="' + SITE + '/custom-pallets-gaylords">Custom Pallets &amp; Gaylords</a></li>'
+      + '<li><a href="' + SITE + '/stretch-wrap">Stretch Wrap &amp; Film</a></li>'
+      + '<li><a href="' + SITE + '/packaging-supplies">Packaging Supplies</a></li>'
+      + '<li><a href="' + SITE + '/vendor-managed-inventory">Vendor Managed Inventory</a></li>'
+      + "</ul></div>"
+      + "<div><h4>Get in touch</h4><ul>"
+      + "<li><b>Driven Solutions</b><br>265 Moundview Road, Suite 2<br>River Falls, WI</li>"
+      + '<li><b>Phone</b><br><a href="tel:+17153867625">(715) 386-7625</a></li>'
+      + '<li><b>Email</b><br><a href="mailto:sales@drivensol.com">sales@drivensol.com</a></li>'
+      + '</ul><p><a class="btn" href="' + SITE + '/contact">Book a Free Line Walk</a></p></div>'
+      + '</div><div class="ftr-bot"><span>© Driven Solutions. All rights reserved.</span>'
+      + '<span><a href="' + SITE + '/privacy-policy">Privacy Policy</a> · <a href="' + SITE + '/terms">Terms of Service</a> · <a href="' + SITE + '/sitemap.xml">Sitemap</a> · River Falls, WI · <a href="' + SITE + '/">drivensol.com</a></span>'
+      + "</div></div>";
+  }
+
   document.querySelectorAll("[data-embed-keep]").forEach(function (a) {
     if (!embed) return;
     var href = a.getAttribute("href") || "";
-    if (/^https?:\/\//i.test(href)) return;
+    if (/^https?:\/\//i.test(href) || href.indexOf("tel:") === 0 || href.indexOf("mailto:") === 0) return;
     var url = new URL(href, location.href);
     url.searchParams.set("embed", "1");
     a.setAttribute("href", url.pathname.split("/").pop() + url.search);
+  });
+
+  function loadScript(src, next) {
+    var s = document.createElement("script");
+    s.src = src;
+    s.onload = next;
+    document.body.appendChild(s);
+  }
+  function loadMissing(src, next) {
+    if (document.querySelector('script[src="' + src + '"]')) { next(); return; }
+    loadScript(src, next);
+  }
+  loadMissing("js/config.js", function () {
+    loadMissing("js/lead-gate.js", function () {
+      loadScript("js/glossary.js", function () {
+        loadScript("js/terms.js", function () {
+          loadScript("js/examples.js", function () {
+            loadScript("js/buy.js");
+          });
+        });
+      });
+    });
   });
 })();
