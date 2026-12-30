@@ -1,7 +1,9 @@
 (function () {
   function $(id) { return document.getElementById(id); }
   function n(id) { return Number($(id).value) || 0; }
-  function money(v) { return "$" + v.toFixed(2); }
+  function money(v) {
+    return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
   function side(prefix) {
     return {
       employees: n(prefix + "Emp"), machines: n(prefix + "Mach"), upm: n(prefix + "Upm"),

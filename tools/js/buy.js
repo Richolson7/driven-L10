@@ -31,8 +31,18 @@
   }
 
   function specs() {
+    var lines = [];
+    document.querySelectorAll("main input, main select, main textarea").forEach(function (el) {
+      if (!el.id && !el.name) return;
+      if (el.type === "file" || el.type === "hidden" || el.name === "website") return;
+      var label = el.closest("label");
+      var name = label ? label.childNodes[0].textContent.trim() : (el.id || el.name);
+      var value = el.type === "checkbox" ? (el.checked ? "yes" : "no") : el.value;
+      lines.push(name + ": " + value);
+    });
     var main = document.querySelector("main");
-    return main ? main.innerText.replace(/\s+\n/g, "\n").slice(0, 1800) : "";
+    var pageText = main ? main.innerText.replace(/\s+\n/g, "\n") : "";
+    return (lines.join("\n") + "\n" + pageText).slice(0, 4000);
   }
 
   async function quoteThis(button) {
