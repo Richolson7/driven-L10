@@ -584,7 +584,7 @@
       "<div><b>" + (s.last_quote_date ? day(s.last_quote_date) : "None") + "</b><span>Last quote</span></div>" +
       "<div><b>" + num(s.lines_bought || 0) + "</b><span>Lines bought</span></div><div><b>" + num(s.customers_fed || 0) + "</b><span>Customers fed</span></div>" +
       (cost ? "<div><b>" + (money(s.spend, 0) || "—") + "</b><span>Spend</span></div><div><b>" + (money(s.gross_profit, 0) || "—") + "</b><span>Gross profit</span></div>" : "") +
-      (full() ? "<div><b>" + num(s.open_pos || 0) + "</b><span>Open POs</span></div><div><b>" + (+s.bills_due ? money(s.bills_due, 0) : "$0") + "</b><span>Bills due</span></div>" : "") + "</div>";
+      (full() ? "<div><button type='button' class='linkbtn' data-vm='tab' data-v='money'><b>" + num(s.open_pos || 0) + "</b></button><span>Open POs</span></div><div><b>" + (+s.bills_due ? money(s.bills_due, 0) : "$0") + "</b><span>Bills due</span></div>" : "") + "</div>";
     var tasks = V.tasks.filter(function (x) { return !x.done && e.companyId && String(x.company_id) === String(e.companyId); });
     h += "<div class='vm-h3'>Follow-ups</div>" + (e.companyId ? taskList(tasks) + quickTask(e) : needCrm(e, "set follow-ups"));
     h += "<div class='fields' style='margin-top:12px'>" + [
@@ -661,13 +661,27 @@
           (show.customer ? "<td>" + esc(r.customer_name || "") + "</td>" : "") +
           "<td class='vm-num'>" + num(r.qty) + (r.unit ? " " + esc(r.unit) : "") + "</td>" + (cost ? "<td class='vm-num'>" + money(r.unit_cost) + "</td>" : "") +
           "<td class='vm-num'>" + money(r.sell_price) + "</td>" + (cost ? "<td class='vm-num'>" + mg + "</td>" : "") +
-          "<td>" + stageChip(r) + "</td><td>" + esc([r.po_number, r.invoice_number].filter(Boolean).join(" / ")) + "</td></tr>";
+          "<td>" + stageChip(r) + "</td><td>" + poNumberCell(r) + "</td></tr>";
       }).join("") + "</tbody></table></div>";
   }
 
+  function poForHistory(r) {
+    if (!r || r.source !== "vendor_po" || !window.CRMSupply || !CRMSupply.poByNumber) return null;
+    return CRMSupply.poByNumber(r.po_number, r.vendor_company_id);
+  }
   function stageChip(r) {
-    if (r.source === "vendor_po") return "<span class='chip active'>Vendor PO</span>";
+    if (r.source === "vendor_po") {
+      var po = poForHistory(r);
+      if (po) return "<button type='button' class='chip active' data-vm='open-po' data-id='" + po.id + "'>Vendor PO</button>";
+      return "<span class='chip active'>Vendor PO</span>";
+    }
     return isOrder(r) ? "<span class='chip active'>Ordered</span>" : "<span class='chip'>Quoted</span>";
+  }
+  function poNumberCell(r) {
+    var label = [r.po_number, r.invoice_number].filter(Boolean).join(" / ");
+    var po = poForHistory(r);
+    if (po) return "<button type='button' class='linkbtn' data-vm='open-po' data-id='" + po.id + "'>" + esc(label || po.po_number || "Vendor PO") + "</button>";
+    return esc(label);
   }
   function junkProduct(p) {
     var r = V.rows.filter(function (x) { return String(x.id) === String(p.vendor_id); })[0];
@@ -716,13 +730,24 @@
     if (window.CRMSupply) e.rows.forEach(function (r) { pos = pos.concat(CRMSupply.posForVendor(r.id)); });
     var h = "<div class='vm-h3'>Purchase orders</div>";
     h += pos.length ? "<div class='panel tablewrap'><table><thead><tr><th>PO</th><th>Date</th><th>Status</th><th class='vm-num'>Total</th><th>Order</th></tr></thead><tbody>" + pos.map(function (p) {
-      return "<tr><td>" + esc(p.po_number || "PO") + "</td><td>" + day(p.po_date) + "</td><td>" + esc(p.status || "") + "</td><td class='vm-num'>" + money(p.total, 0) + "</td>" +
+      return "<tr><td><button type='button' class='linkbtn' data-vm='open-po' data-id='" + p.id + "'>" + esc(p.po_number || "PO") + "</button></td><td>" + day(p.po_date) + "</td><td>" + esc(p.status || "") + "</td><td class='vm-num'>" + money(p.total, 0) + "</td>" +
         "<td class='vm-qb'><input id='poDeal-" + p.id + "' placeholder='Order id' value='" + esc(p.deal_id || "") + "'> <button class='linkbtn' data-vm='link-po' data-id='" + p.id + "'>Link</button></td></tr>";
     }).join("") + "</tbody></table></div>" : "<p class='log'>No POs yet. They fill in from QuickBooks once the sync runs.</p>";
     h += "<div class='vm-h3'>Bills</div><p class='log'>" + (+e.s.bills_due ? money(e.s.bills_due, 0) + " open." : "No open bills on file.") + " Bills fill in from QuickBooks once the sync runs.</p>";
     return h;
   }
 
+  function criteriaHtml() {
+    var rows = [
+      ["Values fit", "How the vendor works with us.", SCORE_HELP.values],
+      ["Delivery speed", "Whether orders arrive when promised.", SCORE_HELP.speed],
+      ["Communication", "How quickly the vendor answers and warns us.", SCORE_HELP.comm]
+    ];
+    return "<div class='vm-h3'>Scored on</div><p class='log'>Each score is 1 to 5. Amber owns vendors, Vendor Management and Customer Care. A saved rating keeps the name of the person who entered it and the date.</p><div class='panel tablewrap'><table><thead><tr><th>Criterion</th><th>What it scores</th><th>1</th><th>5</th></tr></thead><tbody>" +
+      rows.map(function (row) {
+        return "<tr><td><b>" + esc(row[0]) + "</b></td><td>" + esc(row[1]) + "</td><td>" + esc(row[2][1]) + "</td><td>" + esc(row[2][5]) + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+  }
   function scoreBlock(e) {
     if (!e.primary) return needProfile(e, "score them");
     var s = e.score;
@@ -738,7 +763,8 @@
     var ids = rowIds(e);
     var hist = V.scores.filter(function (x) { return ids.indexOf(String(x.vendor_id)) >= 0; });
     var last3 = e.companyId ? V.history.filter(function (x) { return String(x.vendor_company_id) === String(e.companyId); }).slice(0, 3) : [];
-    var h = "<div class='vm-kv'><div><b>" + useChip(e.use) + "</b><span>Badge now</span></div><div><b>" + (s ? day(s.rated_at) : "Never") + "</b><span>Last rated" + (s && s.rated_by ? ", " + esc(s.rated_by) : "") + "</span></div>" +
+    var scorer = s && s.rated_by ? s.rated_by : "Amber";
+    var h = criteriaHtml() + "<div class='vm-kv'><div><b>" + useChip(e.use) + "</b><span>Badge now</span></div><div><b>" + (s ? day(s.rated_at) : "Never") + "</b><span>Last rated" + (s ? ", " + esc(scorer) : ", owner Amber, Vendor Management & Customer Care") + "</span></div>" +
       "<div><b>" + (ratingDue(e) ? "<span class='chip warn'>Due</span>" : "Current") + "</b><span>Quarterly rating</span></div></div>";
     var prev = previousScore(e);
     h += "<p class='log'><b>Utilize</b>: all three 4 or 5, keep using them. <b>Watch</b>: any 3, use only with a backup quote. <b>Replace</b>: any 1 or 2, stop new orders until reviewed. Not rated means there is no complete row yet. Arrows compare this rating with the previous one. Rate after any order problem and in the quarterly pass at the L10.</p>";
@@ -751,7 +777,7 @@
     if (canRate()) h += "<div class='fields'><div class='f wide'><label>What drove this rating</label><input id='sc-notes' placeholder='Order and what happened, e.g. PO 4411 shipped 6 days late, no heads-up'></div></div>" +
       "<div class='mactions'><button class='primary' data-vm='score' data-k='" + e.key + "'>Save rating</button></div>";
     if (hist.length) h += "<div class='vm-h3'>Rating history</div><ul class='mini'>" + hist.map(function (x) {
-      return "<li>" + useChip(utilize(x)) + " " + day(x.rated_at) + ": values " + (x.values_fit || "—") + ", speed " + (x.delivery_speed || "—") + ", communication " + (x.communication || "—") + (x.rated_by ? ", by " + esc(x.rated_by) : "") + (x.notes ? "<div class='vm-dim'>" + esc(x.notes) + "</div>" : "") + "</li>";
+      return "<li>" + useChip(utilize(x)) + " " + day(x.rated_at) + ": values " + (x.values_fit || "—") + ", speed " + (x.delivery_speed || "—") + ", communication " + (x.communication || "—") + ", by " + esc(x.rated_by || "Amber") + (x.notes ? "<div class='vm-dim'>" + esc(x.notes) + "</div>" : "") + "</li>";
     }).join("") + "</ul>";
     return h;
   }
@@ -875,7 +901,7 @@
       return "<tr><td>" + day(r.bought_on) + "</td><td class='vm-wrap'>" + esc(r.item || "") + "</td><td>" + cell + "</td><td>" + esc(r.customer_name || "") + "</td>" +
         "<td class='vm-num'>" + num(r.qty) + (r.unit ? " " + esc(r.unit) : "") + "</td>" +
         (cost ? "<td class='vm-num'>" + (r.source === "order_line" ? "<span class='vm-qb'><input data-vm-cost='" + r.source_id + "' inputmode='decimal' style='width:80px;text-align:right' value='" + esc(r.unit_cost == null ? "" : r.unit_cost) + "' placeholder='Cost'></span>" : money(r.unit_cost)) + "</td>" : "") +
-        "<td class='vm-num'>" + money(r.sell_price) + "</td><td>" + (r.deal_id ? "#" + r.deal_id + " " : "") + stageChip(r) +
+        "<td class='vm-num'>" + money(r.sell_price) + "</td><td>" + (r.deal_id ? "#" + r.deal_id + " " : "") + stageChip(r) + (r.source === "vendor_po" ? " " + poNumberCell(r) : "") +
         (r.source === "order_line" && !isOrder(r) ? " <button class='linkbtn' data-vm='rfq-line' data-id='" + r.source_id + "'>Vendor quotes</button>" : "") + "</td></tr>";
     }).join("") : "<tr><td colspan='8' class='empty'>" + (V.missingOnly ? "Every order line has a vendor." : "No purchases match.") + "</td></tr>";
     return h + "</tbody></table></div>";
@@ -980,7 +1006,8 @@
       }).join("") + x.gaps.map(function (g) {
         return "<div class='task'><div class='tt'><span class='chip warn'>No Utilize</span> " + esc(g.t.name) + ": " + g.n + " vendor" + (g.n === 1 ? "" : "s") + ". Rate them or find a backup.</div></div>";
       }).join("") + "</div><div class='mactions' style='justify-content:flex-start'><button class='ghost' data-vm='copy-l10'>Copy issues for the L10</button></div>";
-    h += "<div class='vm-h3'>All approved and active vendors</div><p class='log'>Rated by Rich, Amber and Annie after any order problem, and a full pass every quarter at the L10. Setters see the badge only.</p>";
+    h += criteriaHtml();
+    h += "<div class='vm-h3'>All approved and active vendors</div><p class='log'>Rated by Rich, Amber and Annie after any order problem, and a full pass every quarter at the L10. Amber owns vendors. Setters see the badge only.</p>";
     return h + "<div class='panel tablewrap'><table><thead><tr><th>Vendor</th><th>Type</th><th class='vm-num'>Values</th><th class='vm-num'>Speed</th><th class='vm-num'>Comm</th><th>Badge</th><th>Last rated</th></tr></thead><tbody>" +
       V.ents.filter(function (e) { return !e.overhead && (e.stage === "active" || e.stage === "approved"); })
         .sort(function (a, b) { var o = { Replace: 0, "Not rated": 1, Watch: 2, Utilize: 3 }; return o[a.use] - o[b.use] || cmpName(a.name, b.name); })
@@ -988,7 +1015,7 @@
           var s = e.score;
           function n(v) { return v == null ? "—" : v; }
           return "<tr class='click' data-vm='open-score' data-k='" + e.key + "'><td><b>" + esc(e.name) + "</b></td><td>" + esc(e.categories.join(", ")) + "</td><td class='vm-num'>" + n(s && s.values_fit) + "</td><td class='vm-num'>" + n(s && s.delivery_speed) + "</td><td class='vm-num'>" + n(s && s.communication) + "</td>" +
-            "<td>" + useChip(e.use) + trendGlyph(scoreAvg(e.score), scoreAvg(previousScore(e))) + "</td><td>" + (s ? day(s.rated_at) + (s.rated_by ? ", " + esc(s.rated_by) : "") : "Never") + (ratingDue(e) ? " <span class='chip warn'>Due</span>" : "") + "</td></tr>";
+            "<td>" + useChip(e.use) + trendGlyph(scoreAvg(e.score), scoreAvg(previousScore(e))) + "</td><td>" + (s ? day(s.rated_at) + ", " + esc(s.rated_by || "Amber") : "Never") + (ratingDue(e) ? " <span class='chip warn'>Due</span>" : "") + "</td></tr>";
         }).join("") + "</tbody></table></div>";
   }
   function riskHtml() {
@@ -1959,6 +1986,26 @@
     CRMHooks.toast("Rated " + BADGE[badge] + ".");
     await reload(true);
   }
+  function openPo(id) {
+    if (!window.CRMSupply || !CRMSupply.poById || !window.CRMHooks) return;
+    var po = CRMSupply.poById(id);
+    if (!po) { CRMHooks.toast("That purchase order is not on file."); return; }
+    var lines = CRMSupply.linesForPo ? CRMSupply.linesForPo(po.id) : [];
+    var cost = canCost();
+    var h = "<div class='dhead'><div style='flex:1'><div class='sub'>Vendor PO</div><h2>" + esc(po.po_number || "Purchase order") + "</h2><div class='sub'>" + esc(po.vendor_name || "") + (po.po_date ? " · " + day(po.po_date) : "") + (po.status ? " · " + esc(po.status) : "") + "</div></div><button class='ghost' data-act='close'>Close</button></div><div class='dbody'>";
+    h += "<div class='vm-kv'><div><b>" + esc(po.status || "Open") + "</b><span>Status</span></div><div><b>" + (po.po_date ? day(po.po_date) : "No date") + "</b><span>PO date</span></div>" +
+      (cost ? "<div><b>" + (money(po.total, 2) || "—") + "</b><span>Total</span></div>" : "") +
+      "<div><b>" + (po.promised_on ? day(po.promised_on) : "None") + "</b><span>Promised</span></div><div><b>" + (po.received_on ? day(po.received_on) : "None") + "</b><span>Received</span></div></div>";
+    if (po.ship_to) h += "<p class='log'>Ship to: " + esc(po.ship_to) + "</p>";
+    h += "<div class='vm-h3'>Lines</div>";
+    h += lines.length ? "<div class='panel tablewrap'><table><thead><tr><th>Item</th><th>Category</th><th class='vm-num'>Qty</th>" + (cost ? "<th class='vm-num'>Unit cost</th><th class='vm-num'>Amount</th>" : "") + "</tr></thead><tbody>" +
+      lines.map(function (line) {
+        return "<tr><td class='vm-wrap'>" + esc(line.item || "") + "</td><td>" + esc(line.category || "") + "</td><td class='vm-num'>" + num(line.qty) + "</td>" +
+          (cost ? "<td class='vm-num'>" + money(line.unit_cost) + "</td><td class='vm-num'>" + money(line.amount) + "</td>" : "") + "</tr>";
+      }).join("") + "</tbody></table></div>" : "<p class='log'>No lines on this purchase order.</p>";
+    if (po.deal_id) h += "<p class='log'>Linked order #" + esc(po.deal_id) + ".</p>";
+    CRMHooks.openDrawer(h + "</div>", true);
+  }
   async function linkPo(id) {
     var box = document.getElementById("poDeal-" + id);
     var saved = await CRMDB.update("crm_vendor_pos", +id, { deal_id: box && box.value ? +box.value : null }, "purchase order");
@@ -1996,8 +2043,7 @@
     return h + "</div>";
   }
   function homeIntro() {
-    var h = videoBlock("home");
-    h += "<div class='banner'><b>Why vendor management matters.</b> The vendor we pick decides whether the customer gets what we promised, on time, at a margin we can live with. Utilize means keep using them. Watch means get a backup quote. Replace means stop new orders until reviewed.</div>";
+    var h = "<div class='banner' id='vmWhy'><b>Why vendor management matters.</b> The vendor we pick decides whether the customer gets what we promised, on time, at a margin we can live with. Utilize means keep using them. Watch means get a backup quote. Replace means stop new orders until reviewed.</div>";
     if (!V.rows.length) h += "<div class='vm-ask'><label>No vendors yet</label><p class='log'>Add the first one. Prospects stay on this board until you move them to Approved or Buying from, which also adds them to the CRM.</p></div>";
     return h;
   }
@@ -2051,7 +2097,7 @@
     return h;
   }
   var TOUR = [
-    { title: "Why this portal exists", body: "The vendor we pick decides whether the customer gets what we promised, on time, at a margin we can live with. Utilize means keep them. Watch means get a backup. Replace means stop new orders.", sel: "#vmIntro" },
+    { title: "Why this portal exists", body: "The vendor we pick decides whether the customer gets what we promised, on time, at a margin we can live with. Utilize means keep them. Watch means get a backup. Replace means stop new orders. The intro video is on Training.", sel: "#vmWhy" },
     { title: "Move around", body: "Board is home. Vendors is the list. Product lines group what we buy. Scorecard is the keep-or-replace decision. Training is the how-to.", sel: ".vm-nav" },
     { title: "Add a vendor", body: "This is the main action. Approved and Buying from also land in the CRM so the rest of the team can follow up.", sel: "[data-vm='new-vendor']" },
     { title: "The board", body: "Drag a card to change stage. The decision chip on the card is the latest scorecard.", sel: "#vmBoard" },
@@ -2142,6 +2188,7 @@
     if (a === "more") { V["lim_" + el.dataset.v] = 1000; render(); return; }
     if (a === "open") { V.detailTab = "overview"; openEnt(k); return; }
     if (a === "open-score") { V.detailTab = "score"; openEnt(k); return; }
+    if (a === "open-po") { openPo(el.dataset.id); return; }
     if (a === "tab") { V.detailTab = el.dataset.v; openEnt(V.openKey); return; }
     if (a === "item") { openItem(k); return; }
     if (a === "new-vendor") { newVendor(); return; }

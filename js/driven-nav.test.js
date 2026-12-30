@@ -12,7 +12,8 @@ assert.deepStrictEqual(labels, [
   "Vendor Portal",
   "Scorecard",
   "Print",
-  "Command Center"
+  "Command Center",
+  "The Ground Up System v7"
 ]);
 assert.ok(nav.indexOf("https://richolson7.github.io/commandcentralDSTB/") >= 0);
 var Nav = require("./driven-nav.js");
@@ -25,6 +26,14 @@ assert.strictEqual(Nav.canSeeCommandCenter("orders@drivensol.com"), false);
 assert.strictEqual(Nav.canSeeCommandCenter("landon@drivensol.com"), false);
 assert.strictEqual(Nav.canSeeCommandCenter(""), false);
 assert.ok(Nav.linkHtml("print").indexOf("Command Center") < 0);
+assert.strictEqual(Nav.canSeeGroundUp("rich@drivensol.com"), true);
+assert.strictEqual(Nav.canSeeGroundUp("Rich@DrivenSol.com"), true);
+assert.strictEqual(Nav.canSeeGroundUp("drdanyoung79@gmail.com"), false);
+assert.strictEqual(Nav.canSeeGroundUp("josh@drivensol.com"), false);
+assert.strictEqual(Nav.canSeeGroundUp("amber@drivensol.com"), false);
+assert.ok(Nav.linkHtml("print").indexOf("The Ground Up System v7") < 0);
+assert.ok(nav.indexOf("https://lifeos-v7-iota.vercel.app") >= 0);
+assert.ok(nav.indexOf('target="_blank"') >= 0);
 assert.ok(nav.indexOf('label: "Ops"') < 0);
 assert.ok(nav.indexOf('href: "index.html#ops"') < 0);
 assert.ok(nav.indexOf("driven-site-header") >= 0);

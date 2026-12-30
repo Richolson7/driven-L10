@@ -8,6 +8,7 @@
       { key: "flexible_sales", label: "Flexible Sales ($)", target: 500000, floor: 200000 },
       { key: "pipeline", label: "Pipeline ($)", target: 1000000, floor: 300000 },
       { key: "quote_close_rate", label: "Close Rate %", target: 30, floor: 15 },
+      { key: "commissions", label: "Commissions ($)", target: null, floor: null },
       { key: "quote_time", label: "Average quote time", target: 4, floor: 24, reverse: true }
     ],
     Ops: [
@@ -70,7 +71,7 @@
     var date = weekDate(data);
     var labels = root.L10Charts.weekLabels(data);
     var html = "";
-    html += '<header class="print-head"><div><h1>Driven Solutions scorecard</h1><p>Week of ' + pretty(date) + "</p></div>";
+    html += '<header class="print-head"><div><h1>Driven Solutions scorecard</h1><p>Week of ' + pretty(date) + "</p>" + (data.scorecard_period ? "<p>Close rate period " + data.scorecard_period + (data.close_rate_period == null ? "" : ": " + data.close_rate_period + "%") + "</p>" : "") + "</div>";
     html += '<button type="button" class="print-btn" onclick="window.printScorecard ? printScorecard() : window.print()">Print</button></header>';
     tabsFor(email).forEach(function (tab) {
       if (tab === "Marketing") return;
@@ -104,6 +105,7 @@
     html += "<tr><td>Amber</td><td>Google Reviews</td><td>" + (reviews.count == null ? "No data yet" : (reviews.count + " reviews, " + reviews.rating + " stars, " + (reviews.added || 0) + " new this week")) + "</td><td>25 by Mar 31, 2027</td></tr>";
     html += "<tr title=\"" + String(vendor.reason || "Amber owns vendor management.").replace(/"/g, "&quot;") + "\"><td>Amber</td><td>Vendor performance</td><td>" + (vendor.value == null ? "No data yet" : vendor.value + "%") + "</td><td>95%</td></tr>";
     html += "</tbody></table>";
+    if (root.L10ScorecardLive) html += root.L10ScorecardLive.commissionHtml(data);
     var rootEl = document.getElementById("print-root");
     rootEl.innerHTML = html;
     tabsFor(email).forEach(function (tab) {
@@ -140,6 +142,10 @@
     if (root.L10OpsMetrics) {
       var feed = await root.L10OpsMetrics.load(db);
       if (feed) data = root.L10OpsMetrics.apply(data, root.L10OpsMetrics.build(feed, data.slot_weeks || {}));
+    }
+    if (root.L10ScorecardLive) {
+      var live = await root.L10ScorecardLive.load(db);
+      if (live) data = root.L10ScorecardLive.apply(data, live);
     }
     if (root.L10ScorecardMarketing) data.marketingScorecard = await root.L10ScorecardMarketing.load(db);
     return data;
