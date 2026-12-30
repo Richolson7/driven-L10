@@ -6,26 +6,15 @@
 <title>MSI &amp; unit converter | Driven Solutions</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/tools.css">
 </head>
 <body>
-<header class="site-header">
-  <a href="https://drivensol.com"><img src="../assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions" width="92" height="69"></a>
-  <nav aria-label="Packaging tools">
-    <a href="index.html" data-embed-keep>Tools</a>
-    <a href="calculator.html" data-embed-keep aria-current="page">Calculator</a>
-    <a href="bag-calculator.html" data-embed-keep>Bag calculator</a>
-    <a href="box-size.html" data-embed-keep>Box size</a>
-    <a href="pallet-builder.html" data-embed-keep>Pallet builder</a>
-    <a href="truck-load.html" data-embed-keep>Truck load</a>
-    <a href="delivery-zone.html" data-embed-keep>Truck zone</a>
-    <a href="send-drawing.html" data-embed-keep>Send a drawing</a>
-  </nav>
-</header>
+<header class="site-header"></header>
 <main class="wrap">
   <h1>MSI &amp; unit converter</h1>
   <p class="lede">Unit-of-measure conversions for packaging. Enter what you know. The formulas sit under each result. This page never shows Driven cost or margin. Bag sizing and film weight per 1,000 bags are on the <a href="bag-calculator.html" data-embed-keep>bag calculator</a>.</p>
+  <h2 class="section-label">Billing unit conversions</h2>
   <div class="grid">
     <section class="card">
       <h2>Area units</h2>
@@ -52,7 +41,8 @@
         <label>Price<input id="price" type="number" step="any" value="1.50"></label>
         <label>Price is<select id="priceUnit">
           <option value="lb">per lb</option>
-          <option value="m">per M (1,000)</option>
+          <option value="m">per thousand (M)</option>
+          <option value="impression">per impression</option>
           <option value="ft">per foot</option>
           <option value="mft">per MFT</option>
           <option value="msi">per MSI</option>
@@ -66,6 +56,7 @@
         <label>Weight lb each<input id="wt" type="number" step="any" value="0.085"></label>
         <label>Length ft each<input id="len" type="number" step="any" value="1.25"></label>
         <label>Area sq in each<input id="areaEach" type="number" step="any" value="360"></label>
+        <label>Impressions per piece<input id="impressions" type="number" step="any" value="4"></label>
       </div>
       <div class="kv" id="priceOut"></div>
       <p class="formula" id="priceFormulas"></p>
@@ -80,6 +71,92 @@
       </div>
       <div class="kv" id="bagOut"></div>
       <p class="formula" id="bagFormula"></p>
+    </section>
+  </div>
+  <h2 class="section-label">Metric equivalents</h2>
+  <div class="grid">
+    <section class="card">
+      <h2>Length</h2>
+      <div class="row">
+        <label>Value<input id="lenVal" type="number" step="any" value="12"></label>
+        <label>Unit<select id="lenUnit">
+          <option value="in">inches</option>
+          <option value="mm">millimeters</option>
+          <option value="cm">centimeters</option>
+          <option value="ft">feet</option>
+          <option value="m">meters</option>
+          <option value="yd">yards</option>
+        </select></label>
+      </div>
+      <div class="kv" id="lenOut"></div>
+      <p class="formula" id="lenFormula"></p>
+    </section>
+    <section class="card">
+      <h2>Weight</h2>
+      <div class="row">
+        <label>Value<input id="wtVal" type="number" step="any" value="1"></label>
+        <label>Unit<select id="wtUnit">
+          <option value="lb">pounds</option>
+          <option value="oz">ounces</option>
+          <option value="kg">kilograms</option>
+          <option value="g">grams</option>
+        </select></label>
+      </div>
+      <div class="kv" id="wtOut"></div>
+      <p class="formula" id="wtFormula"></p>
+    </section>
+    <section class="card">
+      <h2>Decimal and fraction inches</h2>
+      <div class="row">
+        <label>Decimal or fraction inch<input id="fracIn" type="text" value="1.5"></label>
+        <label>Round to<select id="fracDen"><option value="16">1/16</option><option value="32">1/32</option><option value="64">1/64</option></select></label>
+      </div>
+      <div class="kv" id="fracOut"></div>
+      <p class="formula" id="fracFormula"></p>
+    </section>
+  </div>
+  <h2 class="section-label">Order unit conversions</h2>
+  <div class="grid">
+    <section class="card">
+      <h2>Roll footage</h2>
+      <div class="row">
+        <label>Outside diameter in<input id="rollOd" type="number" step="any" value="10"></label>
+        <label>Core diameter in<input id="rollCore" type="number" step="any" value="3"></label>
+        <label>Width in<input id="rollW" type="number" step="any" value="18"></label>
+      </div>
+      <div class="row">
+        <label>Gauge<input id="rollGauge" type="number" step="any" value="80"></label>
+        <label>Gauge unit<select id="rollUnit"><option value="gauge">gauge (0.01 mil)</option><option value="mil">mil</option><option value="micron">micron</option></select></label>
+        <label>Density g/cc<input id="rollDens" type="number" step="any" value="0.92"></label>
+      </div>
+      <div class="kv" id="rollOut"></div>
+      <p class="formula" id="rollFormula"></p>
+      <h3>Feet back to outside diameter</h3>
+      <div class="row">
+        <label>Linear feet<input id="rollFeet" type="number" step="any" value="2000"></label>
+      </div>
+      <div class="kv" id="rollBackOut"></div>
+      <p class="formula" id="rollBackFormula"></p>
+    </section>
+    <section class="card">
+      <h2>Case and pallet counts</h2>
+      <div class="row">
+        <label>Units per case<input id="upc" type="number" step="any" value="24"></label>
+        <label>Cases per pallet<input id="cpp" type="number" step="any" value="40"></label>
+      </div>
+      <div class="kv" id="caseOut"></div>
+      <p class="formula" id="caseFormula"></p>
+      <h3>Price per thousand, case, and pallet</h3>
+      <div class="row">
+        <label>Price<input id="casePrice" type="number" step="any" value="120"></label>
+        <label>Price is<select id="casePriceUnit">
+          <option value="thousand">per thousand (M)</option>
+          <option value="case">per case</option>
+          <option value="pallet">per pallet</option>
+        </select></label>
+      </div>
+      <div class="kv" id="casePriceOut"></div>
+      <p class="formula" id="casePriceFormula"></p>
       <div class="actions">
         <button type="button" id="saveBtn">Save build</button>
         <button type="button" class="ghost" id="pdfBtn">Download sheet</button>
@@ -89,7 +166,7 @@
     </section>
   </div>
 </main>
-<footer class="wrap site-foot"><p>Driven Solutions · River Falls, WI · own truck within 35 miles</p></footer>
+<footer class="site-foot"></footer>
 <script src="js/config.js"></script>
 <script src="js/packaging-math.js"></script>
 <script src="js/pdf.js"></script>

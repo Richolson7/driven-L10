@@ -86,6 +86,7 @@
     if (priceUnit === "msf") return msf ? p * msf : null;
     if (priceUnit === "sqft") return piece.areaSqIn ? p * (piece.areaSqIn / 144) : null;
     if (priceUnit === "sqm") return piece.areaSqIn ? p * (piece.areaSqIn * 0.00064516) : null;
+    if (priceUnit === "impression") return piece.impressions ? p * piece.impressions : null;
     return null;
   }
 
@@ -104,7 +105,129 @@
       perMsf: each != null && msf ? each / msf : null,
       perSqFt: each != null && piece.areaSqIn ? each / (piece.areaSqIn / 144) : null,
       perSqM: each != null && piece.areaSqIn ? each / (piece.areaSqIn * 0.00064516) : null,
+      perImpression: each != null && piece.impressions ? each / piece.impressions : null,
       extended: each == null ? null : each * count
+    };
+  }
+
+  var LENGTH_IN = { in: 1, mm: 1 / 25.4, cm: 1 / 2.54, ft: 12, m: 39.37007874015748, yd: 36 };
+  var WEIGHT_LB = { lb: 1, oz: 1 / 16, kg: 2.2046226218487757, g: 0.0022046226218487757 };
+
+  function convertLength(value, unit) {
+    var inches = num(value) * (LENGTH_IN[unit] || 0);
+    return {
+      in: inches,
+      mm: inches * 25.4,
+      cm: inches * 2.54,
+      ft: inches / 12,
+      m: inches / 39.37007874015748,
+      yd: inches / 36
+    };
+  }
+
+  function parseInch(text) {
+    var raw = String(text == null ? "" : text).trim();
+    if (!raw) return null;
+    var mixed = raw.match(/^(-?\d+)\s+(\d+)\s*\/\s*(\d+)$/);
+    if (mixed) {
+      var whole = Number(mixed[1]);
+      var den = Number(mixed[3]);
+      if (!den) return null;
+      var sign = whole < 0 ? -1 : 1;
+      return whole + sign * (Number(mixed[2]) / den);
+    }
+    var frac = raw.match(/^(-?\d+)\s*\/\s*(\d+)$/);
+    if (frac) {
+      var d = Number(frac[2]);
+      if (!d) return null;
+      return Number(frac[1]) / d;
+    }
+    var n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function inchToFraction(value, denom) {
+    var inches = num(value);
+    var d = Math.max(1, Math.round(num(denom) || 16));
+    var sign = inches < 0 ? -1 : 1;
+    var abs = Math.abs(inches);
+    var whole = Math.floor(abs + 1e-9);
+    var numer = Math.round((abs - whole) * d);
+    if (numer === d) { whole += 1; numer = 0; }
+    var g = gcd(numer, d);
+    var text;
+    if (!numer) text = (sign < 0 && whole ? "-" : "") + whole;
+    else if (!whole) text = (sign < 0 ? "-" : "") + (numer / g) + "/" + (d / g);
+    else text = (sign < 0 ? "-" : "") + whole + " " + (numer / g) + "/" + (d / g);
+    return { inches: inches, fraction: text, denominator: d };
+  }
+
+  function gcd(a, b) {
+    a = Math.abs(a); b = Math.abs(b);
+    while (b) { var t = b; b = a % b; a = t; }
+    return a || 1;
+  }
+
+  function convertWeight(value, unit) {
+    var lb = num(value) * (WEIGHT_LB[unit] || 0);
+    return {
+      lb: lb,
+      oz: lb * 16,
+      kg: lb / 2.2046226218487757,
+      g: lb / 0.0022046226218487757
+    };
+  }
+
+  function rollFromDiameter(input) {
+    var od = num(input.odIn);
+    var core = num(input.coreIn);
+    var mil = milFrom(input.gauge, input.gaugeUnit || "mil");
+    var thick = mil / 1000;
+    var width = num(input.widthIn);
+    var density = num(input.densityGcc) || 0.92;
+    if (!(od > core) || !(thick > 0)) return null;
+    var lengthIn = (Math.PI / 4) * (od * od - core * core) / thick;
+    var feet = lengthIn / 12;
+    var weightLb = width > 0 ? width * lengthIn * thick * lbPerCuIn(density) : null;
+    return { odIn: od, coreIn: core, mil: mil, widthIn: width, feet: feet, weightLb: weightLb, densityGcc: density };
+  }
+
+  function rollOdFromFeet(input) {
+    var feet = num(input.feet);
+    var core = num(input.coreIn);
+    var mil = milFrom(input.gauge, input.gaugeUnit || "mil");
+    var thick = mil / 1000;
+    if (!(feet > 0) || !(thick > 0) || core < 0) return null;
+    var lengthIn = feet * 12;
+    var od = Math.sqrt(core * core + (4 / Math.PI) * lengthIn * thick);
+    return { feet: feet, coreIn: core, mil: mil, odIn: od };
+  }
+
+  function casePalletCounts(input) {
+    var unitsPerCase = num(input.unitsPerCase);
+    var casesPerPallet = num(input.casesPerPallet);
+    var unitsPerPallet = unitsPerCase * casesPerPallet;
+    return {
+      unitsPerCase: unitsPerCase,
+      casesPerPallet: casesPerPallet,
+      unitsPerPallet: unitsPerPallet,
+      casesPerThousand: unitsPerCase > 0 ? 1000 / unitsPerCase : null,
+      palletsPerThousand: unitsPerPallet > 0 ? 1000 / unitsPerPallet : null
+    };
+  }
+
+  function casePalletPrice(input) {
+    var counts = casePalletCounts(input);
+    var price = num(input.price);
+    var perThousand = null;
+    if (input.unit === "case" && counts.unitsPerCase > 0) perThousand = price * 1000 / counts.unitsPerCase;
+    else if (input.unit === "pallet" && counts.unitsPerPallet > 0) perThousand = price * 1000 / counts.unitsPerPallet;
+    else if (input.unit === "thousand") perThousand = price;
+    return {
+      perThousand: perThousand,
+      perCase: perThousand != null && counts.unitsPerCase > 0 ? perThousand * counts.unitsPerCase / 1000 : null,
+      perPallet: perThousand != null && counts.unitsPerPallet > 0 ? perThousand * counts.unitsPerPallet / 1000 : null,
+      counts: counts
     };
   }
 
@@ -243,6 +366,16 @@
       perFt: "Price per foot = price each ÷ length in feet.",
       mft: "MFT is 1,000 feet. Price per MFT = price per foot × 1,000.",
       perLb: "Price per lb = price each ÷ weight in pounds.",
+      perThousand: "M means per thousand, or 1,000 pieces. Price per thousand (M) = price each × 1,000.",
+      perImpression: "Price per impression = price each ÷ impressions per piece. Impressions are the repeats, or colors times passes, printed on one piece.",
+      length: "1 inch = 25.4 mm = 2.54 cm. 1 foot = 12 inches. 1 yard = 36 inches. 1 meter = 39.37007874 inches.",
+      fraction: "A fraction inch is the decimal inch rounded to the nearest 1/16, 1/32, or 1/64. 1.5 inches = 1 1/2 inches.",
+      weight: "1 pound = 16 ounces = 0.45359237 kilograms = 453.59237 grams.",
+      rollFeet: "Linear feet on a roll = π × (outside diameter² − core diameter²) ÷ (4 × film thickness), then ÷ 12. Film thickness in inches = mil ÷ 1,000. This assumes a tight wind with no air gap.",
+      rollWeight: "Roll weight = width × length × thickness × density. Width and length in inches, thickness = mil ÷ 1,000, density in g/cc × 0.036127 lb per cubic inch.",
+      rollOd: "Outside diameter = square root of (core diameter² + 4 × feet × 12 × thickness ÷ π).",
+      caseCount: "Units per pallet = units per case × cases per pallet. Pallets per thousand units = 1,000 ÷ units per pallet.",
+      casePrice: "Price per case = price per thousand × units per case ÷ 1,000. Price per pallet = price per case × cases per pallet.",
       filmYield: "Square inches per lb = 1 ÷ (mil ÷ 1,000 × density in g/cc × 0.036127). One mil is 0.001 inch. Gauge here means hundredths of a mil, so 80 gauge = 0.80 mil. Micron converts as mil = micron ÷ 25.4.",
       bagArea: "Bag film area = 2 × (width + gusset) × length. Two walls.",
       boxClear: "Each inside dimension = product size + two clearances, one on each side.",
@@ -266,6 +399,14 @@
     boxFromProduct: boxFromProduct,
     ectGuidance: ectGuidance,
     formulas: formulas,
-    lbPerCuIn: lbPerCuIn
+    lbPerCuIn: lbPerCuIn,
+    convertLength: convertLength,
+    parseInch: parseInch,
+    inchToFraction: inchToFraction,
+    convertWeight: convertWeight,
+    rollFromDiameter: rollFromDiameter,
+    rollOdFromFeet: rollOdFromFeet,
+    casePalletCounts: casePalletCounts,
+    casePalletPrice: casePalletPrice
   };
 });
