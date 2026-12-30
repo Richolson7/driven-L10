@@ -194,10 +194,11 @@
     var warnings = [];
     var dynamicPass = gross <= num(input.dynamicLb) + EPS;
     var rackingPass = gross <= num(input.rackingLb) + EPS;
-    var staticPass = !input.doubleStack || stacked <= num(input.staticLb) + EPS;
+    var staticPass = gross <= num(input.staticLb) + EPS && (!input.doubleStack || stacked <= num(input.staticLb) + EPS);
     if (!dynamicPass) warnings.push("Gross load " + gross.toFixed(0) + " lb is over the dynamic capacity " + num(input.dynamicLb).toFixed(0) + " lb (forklift or pallet jack).");
     if (!rackingPass) warnings.push("Gross load " + gross.toFixed(0) + " lb is over the racking capacity " + num(input.rackingLb).toFixed(0) + " lb (edge-racked).");
-    if (input.doubleStack && !staticPass) warnings.push("Double stack puts " + stacked.toFixed(0) + " lb on the bottom pallet, over the static capacity " + num(input.staticLb).toFixed(0) + " lb.");
+    if (gross > num(input.staticLb) + EPS) warnings.push("Gross load " + gross.toFixed(0) + " lb is over the static capacity " + num(input.staticLb).toFixed(0) + " lb (floor stack).");
+    if (input.doubleStack && stacked > num(input.staticLb) + EPS) warnings.push("Double stack puts " + stacked.toFixed(0) + " lb on the bottom pallet, over the static capacity " + num(input.staticLb).toFixed(0) + " lb.");
     if (gross > num(input.maxWeightLb) + EPS) warnings.push("Gross load " + gross.toFixed(0) + " lb is over the max load weight you entered.");
     return {
       netLb: net,
@@ -265,7 +266,15 @@
         palletH: palletH,
         truck: trailerFit(palletL, palletW, palletH),
         limitedBy: "no pattern fits",
-        ratings: null
+        ratings: {
+          netLb: 0,
+          grossLb: num(input.palletWeightLb),
+          stackedLoadLb: num(input.palletWeightLb),
+          dynamicPass: false,
+          rackingPass: false,
+          staticPass: false,
+          warnings: ["No case pattern fits this pallet and box. Check the sizes, or allow rotate or side placement."]
+        }
       };
     }
     var alt = patterns.find(function (p) {
@@ -324,7 +333,7 @@
       + '<rect width="100%" height="100%" fill="#111"/>'
       + '<rect x="' + pad + '" y="' + pad + '" width="' + result.palletL + '" height="' + result.palletW + '" fill="none" stroke="#F4F4F2" stroke-width="0.5"/>'
       + boxes
-      + '<text x="' + pad + '" y="' + (h - 2) + '" font-size="3" fill="#39FF14">TOP  ' + result.pattern.kind + "  " + result.pattern.count + " per layer</text>"
+      + '<text x="' + pad + '" y="' + (h - 2) + '" font-size="2.2" fill="#39FF14">TOP  ' + result.pattern.kind + "  " + result.pattern.count + " per layer</text>"
       + "</svg>";
   }
 
@@ -343,7 +352,7 @@
       + '<rect width="100%" height="100%" fill="#111"/>'
       + layers
       + '<rect x="' + pad + '" y="' + palletY.toFixed(2) + '" width="' + result.palletL + '" height="' + result.palletH + '" fill="#3a2a12" stroke="#F4F4F2" stroke-width="0.4"/>'
-      + '<text x="' + pad + '" y="' + (h - 2) + '" font-size="3" fill="#39FF14">SIDE  ' + shown + " of " + result.layers + " layers  " + result.overallHeight.toFixed(1) + " in overall</text>"
+      + '<text x="' + pad + '" y="' + (h - 2) + '" font-size="2.2" fill="#39FF14">SIDE  ' + shown + " of " + result.layers + " layers  " + result.overallHeight.toFixed(1) + " in overall</text>"
       + "</svg>";
   }
 

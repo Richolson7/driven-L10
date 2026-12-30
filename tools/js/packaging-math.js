@@ -196,7 +196,7 @@
         ect: stacked ? "44 ECT" : "32 ECT",
         board: "Single wall C-flute is the usual start",
         note: stacked
-          ? "Stacked loads need more edge crush. 44 ECT is the usual next step."
+          ? "Stacked loads need more edge crush, so start at 44 ECT."
           : "Up to about 40 lb, 32 ECT single wall is a common starting point."
       };
     }
