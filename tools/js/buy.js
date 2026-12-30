@@ -12,7 +12,9 @@
     "truck-load-builder.html": "truck-load-builder",
     "delivery-zone.html": "delivery-zone",
     "send-drawing.html": "hub",
-    "questionnaire.html": "questionnaire"
+    "questionnaire.html": "questionnaire",
+    "pack-my-pallet.html": "pack-my-pallet",
+    "epr-fee-estimator.html": "epr-fee-estimator"
   };
   var tool = tools[page] || "hub";
 
@@ -161,7 +163,7 @@
     }
   }
 
-  if (!document.querySelector(".sticky-contact")) {
+  if (!document.body.classList.contains("embed") && !document.querySelector(".sticky-contact")) {
     var sticky = document.createElement("div");
     sticky.className = "sticky-contact";
     sticky.innerHTML = '<a href="tel:+17153867625">Call</a><a class="text" href="sms:+17153867625">Text</a>';

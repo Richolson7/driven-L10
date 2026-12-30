@@ -1,7 +1,66 @@
 (function () {
   var SITE = "https://drivensol.com";
-  var embed = new URLSearchParams(location.search).get("embed") === "1";
+  var framed = false;
+  try { framed = window.self !== window.top; } catch (e) { framed = true; }
+  var embed = framed || new URLSearchParams(location.search).get("embed") === "1";
   if (embed) document.body.classList.add("embed");
+  var FILE_KEYS = {
+    "index.html": "hub",
+    "bag-calculator.html": "bag-calculator",
+    "box-calculator.html": "box-calculator",
+    "unit-converter.html": "unit-converter",
+    "pallet-builder.html": "pallet-builder",
+    "pallet-calculator.html": "pallet-calculator",
+    "truck-load-builder.html": "truck-load-builder",
+    "delivery-zone.html": "delivery-zone",
+    "send-drawing.html": "send-drawing",
+    "glossary.html": "glossary",
+    "questionnaire.html": "questionnaire",
+    "pack-my-pallet.html": "pack-my-pallet",
+    "epr-fee-estimator.html": "epr-fee-estimator"
+  };
+  function embedPaths() {
+    var cfg = window.DRIVEN_TOOLS || {};
+    return cfg.embedPaths || {
+      hub: "/tools",
+      "bag-calculator": "/tools/bag-calculator",
+      "box-calculator": "/tools/box-calculator",
+      "unit-converter": "/tools/unit-converter",
+      "pallet-builder": "/tools/pallet-builder",
+      "pallet-calculator": "/tools/pallet-calculator",
+      "truck-load-builder": "/tools/truck-load-builder",
+      "delivery-zone": "/tools/delivery-zone",
+      "send-drawing": "/tools/send-drawing",
+      glossary: "/tools/glossary",
+      questionnaire: "/tools/questionnaire",
+      "pack-my-pallet": "/tools/pack-my-pallet",
+      "epr-fee-estimator": "/tools/epr-fee-estimator"
+    };
+  }
+  function rewriteEmbedLinks() {
+    if (!embed) return;
+    var paths = embedPaths();
+    var origin = (window.DRIVEN_TOOLS && window.DRIVEN_TOOLS.siteOrigin) || SITE;
+    document.querySelectorAll("a[href]").forEach(function (a) {
+      var href = a.getAttribute("href") || "";
+      if (/^(https?:|tel:|mailto:|#)/i.test(href)) return;
+      var url = new URL(href, location.href);
+      var file = url.pathname.split("/").pop() || "index.html";
+      var key = FILE_KEYS[file];
+      if (key && paths[key]) {
+        a.setAttribute("href", origin + paths[key]);
+        a.setAttribute("target", "_top");
+        return;
+      }
+      url.searchParams.set("embed", "1");
+      a.setAttribute("href", file + url.search);
+    });
+  }
+  function postHeight() {
+    if (!framed) return;
+    var height = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+    window.parent.postMessage({ type: "driven-tools-height", height: height }, "*");
+  }
   var page = location.pathname.split("/").pop() || "index.html";
 
   if (!document.querySelector('link[rel="icon"]')) {
@@ -14,7 +73,11 @@
   if (font) font.href = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Montserrat:wght@400;500;600;700&display=swap";
 
   function toolHref(file) {
-    return file + (embed ? "?embed=1" : "");
+    if (!embed) return file;
+    var key = FILE_KEYS[file];
+    var paths = embedPaths();
+    if (key && paths[key]) return ((window.DRIVEN_TOOLS && window.DRIVEN_TOOLS.siteOrigin) || SITE) + paths[key];
+    return file + "?embed=1";
   }
 
   var markets = [
@@ -43,14 +106,17 @@
     ["Delivery Zone Map", "delivery-zone.html"],
     ["Send Us a Drawing", "send-drawing.html"],
     ["Packaging Glossary", "glossary.html"],
-    ["Find the Right Packaging", "questionnaire.html"]
+    ["Find the Right Packaging", "questionnaire.html"],
+    ["Pack My Pallet", "pack-my-pallet.html"],
+    ["EPR Fee Estimator", "epr-fee-estimator.html"]
   ];
 
   function menu(items, local) {
     return items.map(function (item) {
       var href = local ? toolHref(item[1]) : item[1];
       var cur = local && page === item[1] ? " cur" : "";
-      return '<a class="' + cur.trim() + '" href="' + href + '"' + (local ? " data-embed-keep" : "") + ">" + item[0] + "</a>";
+      var top = embed && local && href.indexOf("https://drivensol.com") === 0 ? ' target="_top"' : "";
+      return '<a class="' + cur.trim() + '" href="' + href + '"' + top + (local ? " data-embed-keep" : "") + ">" + item[0] + "</a>";
     }).join("");
   }
 
@@ -148,14 +214,13 @@
       + "</div></div>";
   }
 
-  document.querySelectorAll("[data-embed-keep]").forEach(function (a) {
-    if (!embed) return;
-    var href = a.getAttribute("href") || "";
-    if (/^https?:\/\//i.test(href) || href.indexOf("tel:") === 0 || href.indexOf("mailto:") === 0) return;
-    var url = new URL(href, location.href);
-    url.searchParams.set("embed", "1");
-    a.setAttribute("href", url.pathname.split("/").pop() + url.search);
-  });
+  rewriteEmbedLinks();
+  postHeight();
+  if (framed) {
+    window.addEventListener("load", postHeight);
+    if (window.ResizeObserver) new ResizeObserver(postHeight).observe(document.body);
+    else setInterval(postHeight, 800);
+  }
 
   function loadScript(src, next) {
     var s = document.createElement("script");
@@ -172,7 +237,10 @@
       loadScript("js/glossary.js", function () {
         loadScript("js/terms.js", function () {
           loadScript("js/examples.js", function () {
-            loadScript("js/buy.js");
+            loadScript("js/buy.js", function () {
+              rewriteEmbedLinks();
+              postHeight();
+            });
           });
         });
       });

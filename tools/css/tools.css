@@ -16,7 +16,9 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: #000; color: var(--g3); font: 17px/1.65 var(--body); }
-body.embed .site-header, body.embed .site-foot, body.embed .mnav { display: none; }
+body.embed .site-header, body.embed .site-foot, body.embed .mnav, body.embed .sticky-contact { display: none; }
+body.embed { padding-bottom: 0; }
+body.embed .wrap { padding-top: 20px; }
 a { color: var(--neon); }
 .site-header {
   position: sticky; top: 0; z-index: 50;

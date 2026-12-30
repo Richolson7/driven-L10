@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPR fee estimator | Driven Solutions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tools.css">
+</head>
+<body>
+<header class="site-header"></header>
+<main class="wrap">
+  <h1>EPR fee estimator</h1>
+  <p class="lede">Estimate packaging EPR fees from published schedules. This is an estimate, not tax or legal advice. Rates can be edited. States with no published schedule are marked not yet published.</p>
+  <section class="card">
+    <h2>States</h2>
+    <div id="stateList"></div>
+  </section>
+  <section class="card">
+    <h2>Annual pounds</h2>
+    <p class="formula">Enter pounds sold into the selected states, or pull the per-pallet corrugated and film weights from Pack my pallet and multiply by pallet count.</p>
+    <div class="row">
+      <label>Pallets per year<input id="palletCount" type="number" step="any" value="100"></label>
+    </div>
+    <div class="actions"><button type="button" class="ghost" id="pullPallet">Use Pack my pallet materials</button></div>
+    <div class="row" id="poundFields"></div>
+    <label class="check"><input id="caPlastic" type="checkbox" checked> Include California’s published plastic reuse and PPMF fees</label>
+  </section>
+  <section class="card">
+    <h2>Estimated fees</h2>
+    <div id="feeOut"></div>
+    <p class="status" id="feeStatus" role="status"></p>
+  </section>
+  <section class="card">
+    <h2>Lighter or recyclable option</h2>
+    <p class="formula">Compare the same pounds after a 25% cut in plastic film and bags, the 2032 plastic source-reduction figure in California SB 54. This is a planning comparison, not a compliance finding.</p>
+    <div class="kv" id="saveOut"></div>
+  </section>
+</main>
+<footer class="site-foot"></footer>
+<script src="js/config.js"></script>
+<script src="js/epr-fees.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/epr-fee-page.js"></script>
+</body>
+</html>
