@@ -1,0 +1,14 @@
+<!-- Paste into a GoHighLevel custom-code block. Change the iframe src for each tools page. -->
+<iframe
+  id="driven-tools"
+  src="https://richolson7.github.io/driven-L10/tools/index.html?embed=1"
+  title="Driven Solutions packaging tools"
+  style="width:100%;border:0;min-height:720px;display:block;background:#000"
+></iframe>
+<script>
+  window.addEventListener("message", function (event) {
+    if (!event.data || event.data.type !== "driven-tools-height") return;
+    var frame = document.getElementById("driven-tools");
+    if (frame && event.data.height) frame.style.height = event.data.height + "px";
+  });
+</script>

@@ -33,14 +33,21 @@
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "term";
-    btn.textContent = "i";
+    btn.textContent = "";
     btn.setAttribute("aria-label", item.term + ": " + item.def);
     btn.setAttribute("aria-expanded", "false");
-    btn.addEventListener("mouseenter", function () { show(btn, item.def); });
     btn.addEventListener("focus", function () { show(btn, item.def); });
+    var openedByHover = false;
+    btn.addEventListener("mouseenter", function () { openedByHover = true; show(btn, item.def); });
+    btn.addEventListener("mouseleave", function () { openedByHover = false; });
     btn.addEventListener("click", function (ev) {
       ev.preventDefault();
       ev.stopPropagation();
+      if (openedByHover) {
+        openedByHover = false;
+        show(btn, item.def);
+        return;
+      }
       if (btn.getAttribute("aria-expanded") === "true") closePop();
       else show(btn, item.def);
     });
@@ -52,7 +59,7 @@
       acceptNode: function (node) {
         if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
         var parent = node.parentElement;
-        if (!parent || parent.closest("script,style,textarea,.term,.term-word,.term-pop,.site-header,.site-foot,.example-bar")) return NodeFilter.FILTER_REJECT;
+        if (!parent || parent.closest("script,style,textarea,.term,.term-word,.term-pop,.site-header,.site-foot,.example-bar,.status")) return NodeFilter.FILTER_REJECT;
         if (parent.closest("button,a,option")) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
       }

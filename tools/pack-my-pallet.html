@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pack my pallet | Driven Solutions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tools.css">
+</head>
+<body>
+<header class="site-header"></header>
+<main class="wrap">
+  <h1>Pack my pallet</h1>
+  <p class="lede">Enter the product and the pallet limits. The planner suggests a case, a pallet pattern, a securement kit, and a lighter packaging comparison. Results are estimates only.</p>
+  <div class="grid">
+    <section class="card">
+      <h2>Product and pallet</h2>
+      <div class="row">
+        <label>Product length in<input id="productL" type="number" step="any" value="6"></label>
+        <label>Product width in<input id="productW" type="number" step="any" value="4"></label>
+        <label>Product height in<input id="productH" type="number" step="any" value="3"></label>
+        <label>Product weight lb<input id="productWt" type="number" step="any" value="1.2"></label>
+        <label>Fragile<select id="fragile"><option value="no">No</option><option value="yes">Yes</option></select></label>
+        <label>Units per case<input id="units" type="number" step="1" value="12"></label>
+        <label class="check"><input id="suggest" type="checkbox"> Suggest units per case</label>
+        <label>Pallet type<select id="palletKind"><option value="gma-stringer">GMA 48×40 stringer</option><option value="block">Block</option><option value="plastic">Plastic</option></select></label>
+        <label>Max load height in<input id="maxHeight" type="number" step="any" value="60"></label>
+        <label>Max load weight lb<input id="maxWeight" type="number" step="any" value="2000"></label>
+        <label>Shipping method<select id="shipMethod"><option value="hand">Hand wrap</option><option value="machine">Machine wrap</option><option value="ltl">LTL</option><option value="parcel">Parcel</option><option value="own">Driven own truck</option></select></label>
+      </div>
+      <p class="formula">Case size adds clearance around the product. Fragile uses 1/2 inch. Otherwise 1/4 inch.</p>
+    </section>
+    <section class="card">
+      <h2>Recommended case</h2>
+      <div class="kv" id="caseOut"></div>
+      <p class="formula" id="caseNote"></p>
+    </section>
+    <section class="card">
+      <h2>Pallet pattern</h2>
+      <div class="kv" id="patternOut"></div>
+      <div id="patternWarn"></div>
+      <h3>Top view</h3>
+      <div class="diagram" id="topView"></div>
+      <h3>Side view</h3>
+      <div class="diagram" id="sideView"></div>
+    </section>
+    <section class="card">
+      <h2>Load securement</h2>
+      <div class="kv" id="secureOut"></div>
+      <p class="formula">Film weight uses the wrap count, pallet perimeter, 20 inch film width, gauge, and 0.92 density. Machine wrap assumes 200% pre-stretch, so less film is bought for the same wraps. Estimate only.</p>
+    </section>
+    <section class="card">
+      <h2>Sustainability</h2>
+      <div class="kv" id="greenOut"></div>
+      <p class="formula" id="greenNote"></p>
+      <p><a href="epr-fee-estimator.html" data-embed-keep>Estimate EPR fees from these pallet materials</a></p>
+    </section>
+  </div>
+</main>
+<footer class="site-foot"></footer>
+<script src="js/config.js"></script>
+<script src="js/packaging-math.js"></script>
+<script src="js/pallet-load.js"></script>
+<script src="js/pack-pallet.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/pack-pallet-page.js"></script>
+</body>
+</html>

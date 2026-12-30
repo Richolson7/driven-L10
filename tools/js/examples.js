@@ -12,7 +12,10 @@
     "pallet-calculator.html": "the same 12 × 10 × 8 in cases on a 48 × 40 pallet.",
     "truck-load-builder.html": "six 48 × 40 pallets, 50 in high and 800 lb each.",
     "delivery-zone.html": "ZIP 54022, River Falls, WI.",
-    "send-drawing.html": "a note that says what the drawing is for. Clear it before you send your own file."
+    "send-drawing.html": "a note that says what the drawing is for. Clear it before you send your own file.",
+    "pack-my-pallet.html": "a 6 × 4 × 3 in product at 1.2 lb, 12 units per case, on a 48 × 40 pallet.",
+    "epr-fee-estimator.html": "Oregon selected, with 10,000 lb of corrugated and 2,000 lb of stretch film.",
+    "switch-and-save.html": "a current line at 8 units a minute and a proposed line at 14 units a minute."
   };
 
   if (page === "delivery-zone.html") {

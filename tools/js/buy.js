@@ -12,7 +12,10 @@
     "truck-load-builder.html": "truck-load-builder",
     "delivery-zone.html": "delivery-zone",
     "send-drawing.html": "hub",
-    "questionnaire.html": "questionnaire"
+    "questionnaire.html": "questionnaire",
+    "pack-my-pallet.html": "pack-my-pallet",
+    "epr-fee-estimator.html": "epr-fee-estimator",
+    "switch-and-save.html": "switch-and-save"
   };
   var tool = tools[page] || "hub";
 
@@ -27,9 +30,28 @@
     return data;
   }
 
+  function labelName(el) {
+    var label = el.closest("label");
+    if (!label) return el.id || el.name;
+    var clone = label.cloneNode(true);
+    clone.querySelectorAll("input, select, textarea, button").forEach(function (node) { node.remove(); });
+    return clone.textContent.replace(/\s+/g, " ").trim();
+  }
+
   function specs() {
-    var main = document.querySelector("main");
-    return main ? main.innerText.replace(/\s+\n/g, "\n").slice(0, 1800) : "";
+    var lines = [];
+    document.querySelectorAll("main input, main select, main textarea").forEach(function (el) {
+      if (!el.id && !el.name) return;
+      if (el.type === "file" || el.type === "hidden" || el.name === "website") return;
+      if (el.closest(".photo-card, .modal, .hp")) return;
+      var value = el.type === "checkbox" ? (el.checked ? "yes" : "no") : el.value;
+      lines.push(labelName(el) + ": " + value);
+    });
+    document.querySelectorAll("main .kv").forEach(function (block) {
+      var text = block.innerText.replace(/\s+\n/g, "\n").trim();
+      if (text) lines.push(text);
+    });
+    return lines.join("\n").slice(0, 4000);
   }
 
   async function quoteThis(button) {
@@ -161,7 +183,7 @@
     }
   }
 
-  if (!document.querySelector(".sticky-contact")) {
+  if (!document.body.classList.contains("embed") && !document.querySelector(".sticky-contact")) {
     var sticky = document.createElement("div");
     sticky.className = "sticky-contact";
     sticky.innerHTML = '<a href="tel:+17153867625">Call</a><a class="text" href="sms:+17153867625">Text</a>';
