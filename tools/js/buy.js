@@ -35,10 +35,7 @@
     if (!label) return el.id || el.name;
     var clone = label.cloneNode(true);
     clone.querySelectorAll("input, select, textarea, button").forEach(function (node) { node.remove(); });
-    var section = el.closest("section");
-    var heading = section && section.querySelector("h2");
-    var prefix = heading ? heading.textContent.trim() + " · " : "";
-    return prefix + clone.textContent.replace(/\s+/g, " ").trim();
+    return clone.textContent.replace(/\s+/g, " ").trim();
   }
 
   function specs() {

@@ -191,10 +191,13 @@ body { padding-bottom: 140px; }
 @media (max-width: 800px) {
   .grid { grid-template-columns: 1fr; }
   .wrap { width: min(1240px, calc(100% - 32px)); padding-top: 32px; }
-  body:not(.embed) { padding-bottom: 84px; }
+  body:not(.embed) { padding-bottom: 96px; }
   .sticky-contact {
-    left: 12px; right: 12px; bottom: 12px;
-    flex-direction: row;
+    left: 0; right: 0; bottom: 0;
+    flex-direction: row; gap: 8px;
+    padding: 10px 12px 12px;
+    background: #000;
+    border-top: 1px solid rgba(57, 255, 20, .28);
   }
   .sticky-contact a { flex: 1; min-width: 0; }
 }
