@@ -212,9 +212,9 @@ var followHtml = Tasks.followupHtml([
   { id: 2, title: "Email today", assignee: "Annie", due: "2026-11-04", done: false },
   { id: 3, title: "Done already", assignee: "Annie", due: "2026-11-01", done: true }
 ], "2026-11-04");
-assert.ok(followHtml.indexOf("Follow-ups due today / overdue: 1 / ") >= 0);
-assert.ok(followHtml.indexOf("overdue-count bad") >= 0);
-assert.ok(followHtml.indexOf("Call Acme") >= 0);
+assert.ok(followHtml.indexOf("Follow-ups &amp; Tasks") >= 0);
+assert.ok(followHtml.indexOf("Annie</a>: 2 follow-ups, 0 overdue tasks, 0 quotes working") >= 0);
+assert.ok(followHtml.indexOf("Call Acme") < 0);
 assert.ok(followHtml.indexOf("Email today") < 0);
 assert.ok(followHtml.indexOf("Done already") < 0);
 
