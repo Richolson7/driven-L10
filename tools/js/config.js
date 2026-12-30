@@ -5,18 +5,18 @@ window.DRIVEN_TOOLS = {
   siteOrigin: "https://drivensol.com",
   embedPaths: {
     hub: "/tools",
-    "bag-calculator": "/tools/bag-calculator",
-    "box-calculator": "/tools/box-calculator",
-    "unit-converter": "/tools/unit-converter",
-    "pallet-builder": "/tools/pallet-builder",
-    "pallet-calculator": "/tools/pallet-calculator",
-    "truck-load-builder": "/tools/truck-load-builder",
-    "delivery-zone": "/tools/delivery-zone",
-    "send-drawing": "/tools/send-drawing",
-    glossary: "/tools/glossary",
-    questionnaire: "/tools/questionnaire",
-    "pack-my-pallet": "/tools/pack-my-pallet",
-    "epr-fee-estimator": "/tools/epr-fee-estimator",
-    "switch-and-save": "/tools/switch-and-save"
+    "bag-calculator": "/tools?t=bag-calculator",
+    "box-calculator": "/tools?t=box-calculator",
+    "unit-converter": "/tools?t=unit-converter",
+    "pallet-builder": "/tools?t=pallet-builder",
+    "pallet-calculator": "/tools?t=pallet-calculator",
+    "truck-load-builder": "/tools?t=truck-load-builder",
+    "delivery-zone": "/tools?t=delivery-zone",
+    "send-drawing": "/tools?t=send-drawing",
+    glossary: "/tools?t=glossary",
+    questionnaire: "/tools?t=questionnaire",
+    "pack-my-pallet": "/tools?t=pack-my-pallet",
+    "epr-fee-estimator": "/tools?t=epr-fee-estimator",
+    "switch-and-save": "/tools?t=switch-and-save"
   }
 };
