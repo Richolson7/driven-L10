@@ -11,6 +11,13 @@
   }
   var last = null;
   function render() {
+    var bad = ["pL", "pW", "pH", "clear", "wt", "glue"].some(function (id) { return n(id) < 0; }) || n("pL") <= 0 || n("pW") <= 0 || n("pH") <= 0;
+    if (bad) {
+      $("boxOut").innerHTML = "<span>Result</span><span class='warn'>Enter product sizes greater than zero. Clearance, weight, and glue flap cannot be negative.</span>";
+      $("boxFormula").textContent = "";
+      $("ectOut").textContent = "";
+      return;
+    }
     var sized = M.boxFromProduct({
       productL: n("pL"), productW: n("pW"), productD: n("pH"),
       clearanceIn: n("clear"), glueIn: n("glue"), weightLb: n("wt"), stacking: $("stack").value

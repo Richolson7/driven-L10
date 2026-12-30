@@ -41,7 +41,7 @@
       $("palOut").innerHTML = "<span>Result</span><span>Enter pallet and box sizes.</span>";
       return;
     }
-    var r = last.ratings || { warnings: [], dynamicPass: true, rackingPass: true, grossLb: last.grossWeightLb, netLb: 0 };
+    var r = last.ratings || { warnings: ["No case pattern fits this pallet and box."], dynamicPass: false, rackingPass: false, staticPass: false, grossLb: last.grossWeightLb, netLb: 0 };
     $("palOut").innerHTML = "<span>Per layer</span><span>" + last.pattern.count + "</span>"
       + "<span>Layers</span><span>" + last.layers + "</span>"
       + "<span>Total units</span><span>" + last.totalCases + "</span>"
@@ -50,7 +50,8 @@
       + "<span>Limited by</span><span>" + last.limitedBy + "</span>"
       + "<span>Pattern</span><span>" + last.pattern.kind + (last.interlock ? ", interlock" : "") + "</span>"
       + "<span>Dynamic</span><span class='" + (r.dynamicPass ? "ok" : "warn") + "'>" + (r.dynamicPass ? "pass" : "fail") + "</span>"
-      + "<span>Racking</span><span class='" + (r.rackingPass ? "ok" : "warn") + "'>" + (r.rackingPass ? "pass" : "fail") + "</span>";
+      + "<span>Racking</span><span class='" + (r.rackingPass ? "ok" : "warn") + "'>" + (r.rackingPass ? "pass" : "fail") + "</span>"
+      + "<span>Static</span><span class='" + (r.staticPass ? "ok" : "warn") + "'>" + (r.staticPass ? "pass" : "fail") + "</span>";
     $("warns").innerHTML = (r.warnings || []).map(function (w) { return "<p class='warn'>" + w + "</p>"; }).join("");
     $("topView").innerHTML = last.pattern.count ? P.svgTop(last) : "<p class='warn'>No pattern fits this pallet and box.</p>";
     $("sideView").innerHTML = last.pattern.count ? P.svgSide(last) : "";

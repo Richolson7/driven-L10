@@ -1,4 +1,10 @@
 (function () {
+  if (!document.querySelector('link[rel="icon"]')) {
+    var icon = document.createElement("link");
+    icon.rel = "icon";
+    icon.href = "../icons/icon-crm-180.png";
+    document.head.appendChild(icon);
+  }
   var embed = new URLSearchParams(location.search).get("embed") === "1";
   if (embed) document.body.classList.add("embed");
   var page = (location.pathname.split("/").pop() || "index.html");

@@ -30,4 +30,24 @@ var heavy = P.build({
 });
 assert.ok(heavy.ratings.warnings.length > 0);
 
+var none = P.build({
+  palletL: 48, palletW: 40, palletH: 5.5, palletWeightLb: 40,
+  caseL: 60, caseW: 50, caseH: 8, caseWeightLb: 5,
+  maxHeight: 60, maxWeightLb: 2000, overhangIn: 0,
+  allowRotate: true, allowSide: false,
+  staticLb: 4600, dynamicLb: 2500, rackingLb: 1500
+});
+assert.strictEqual(none.totalCases, 0);
+assert.ok(none.ratings.warnings.length > 0);
+assert.strictEqual(none.ratings.dynamicPass, false);
+
+var floorStatic = P.build({
+  palletL: 48, palletW: 40, palletH: 5.5, palletWeightLb: 40,
+  caseL: 12, caseW: 10, caseH: 8, caseWeightLb: 5,
+  maxHeight: 60, maxWeightLb: 2000, overhangIn: 0,
+  allowRotate: true, allowSide: false,
+  staticLb: 500, dynamicLb: 2500, rackingLb: 1500
+});
+assert.ok(floorStatic.ratings.warnings.some(function (w) { return /static/.test(w); }));
+
 console.log("pallet-load tests passed");
