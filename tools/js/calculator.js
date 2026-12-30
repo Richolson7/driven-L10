@@ -66,17 +66,17 @@
   async function gated(intent, after) {
     $("calcStatus").textContent = "";
     try {
-      await DrivenLead.requireLead({ intent: intent, tool: "calculator", inputs: inputs(), title: intent === "quote" ? "Request a quote" : "Email required" });
+      await DrivenLead.requireLead({ intent: intent, tool: "unit-converter", inputs: inputs(), title: intent === "quote" ? "Request a quote" : "Email required" });
       after();
     } catch (e) {
       if (e && e.message !== "cancelled") $("calcStatus").textContent = "Could not finish that request.";
     }
   }
-  fill(DrivenLead.loadBuild("calculator"));
+  fill(DrivenLead.loadBuild("unit-converter"));
   document.querySelectorAll("input,select").forEach(function (el) { el.addEventListener("input", render); el.addEventListener("change", render); });
   $("saveBtn").onclick = function () {
     gated("save", function () {
-      DrivenLead.saveBuild("calculator", inputs());
+      DrivenLead.saveBuild("unit-converter", inputs());
       $("calcStatus").textContent = "Build saved on this device. Driven has the email and the inputs.";
     });
   };

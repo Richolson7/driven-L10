@@ -34,15 +34,15 @@
   async function gated(intent, after) {
     $("boxStatus").textContent = "";
     try {
-      await DrivenLead.requireLead({ intent: intent, tool: "box-size", inputs: inputs(), title: intent === "quote" ? "Request a quote" : "Email required" });
+      await DrivenLead.requireLead({ intent: intent, tool: "box-calculator", inputs: inputs(), title: intent === "quote" ? "Request a quote" : "Email required" });
       after();
     } catch (e) {
       if (e && e.message !== "cancelled") $("boxStatus").textContent = "Could not finish that request.";
     }
   }
-  fill(DrivenLead.loadBuild("box-size"));
+  fill(DrivenLead.loadBuild("box-calculator"));
   document.querySelectorAll("input,select").forEach(function (el) { el.addEventListener("input", render); el.addEventListener("change", render); });
-  $("saveBtn").onclick = function () { gated("save", function () { DrivenLead.saveBuild("box-size", inputs()); $("boxStatus").textContent = "Build saved on this device."; }); };
+  $("saveBtn").onclick = function () { gated("save", function () { DrivenLead.saveBuild("box-calculator", inputs()); $("boxStatus").textContent = "Build saved on this device."; }); };
   $("pdfBtn").onclick = function () {
     gated("pdf", function () {
       DrivenPdf.download("driven-box-size.pdf", "Box size sheet", [
