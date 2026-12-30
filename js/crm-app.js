@@ -294,7 +294,8 @@
       vendor_invoice: c._vendor_invoice || row.vendor_po_number || "",
       vendor_invoice_url: c._vendor_invoice_url || row.bill_url || "",
       driven_invoice: c._driven_invoice || "",
-      driven_invoice_url: c._driven_invoice_url || ""
+      driven_invoice_url: c._driven_invoice_url || "",
+      thank_you_sent: row.thank_you_sent === true
     };
     if (d.quote && d.quote.lines && d.quote.lines[0]) {
       var line = d.quote.lines[0];
@@ -1974,7 +1975,7 @@
     h += "<div class='panel tablewrap orders-scroll'><table class='olog'><thead><tr>";
     h += th("Line Created Date", "lineDate") + th("Customer", "customer") + th("Product Description", "description") + th("Invoice #", "invoice") + th("Sales Rep", "rep") + th("Category", "category") + th("Vendor", "vendor") + th("Qty Ordered", "qty") + th("Unit", "unit") + th("Vendor Price (ea)", "vendorPrice") + th("Freight Cost ($)", "freight") + th("Sell Price (ea)", "sellPrice");
     h += "<th>Order Revenue ($)</th><th>Vendor Cost ($)</th><th>Overall Cost ($)</th><th>Gross Profit ($)</th><th>Margin %</th>";
-    h += th("Stage", "stage") + th("Customer PO", "po") + th("Driven PO", "drivenPo") + th("Vendor Invoice", "vendorInvoice") + th("Est. ship", "estShip") + th("Est. delivery", "estDelivery") + th("Invoice sent", "invoiceSent") + th("Paid", "paid") + "<th>Invoice payment</th><th>Bill</th><th></th></tr></thead><tbody>";
+    h += th("Stage", "stage") + th("Customer PO", "po") + th("Driven PO", "drivenPo") + th("Vendor Invoice", "vendorInvoice") + th("Est. ship", "estShip") + th("Est. delivery", "estDelivery") + th("Invoice sent", "invoiceSent") + th("Paid", "paid") + "<th>Thank-you sent</th><th>Invoice payment</th><th>Bill</th><th></th></tr></thead><tbody>";
     if (!rows.length) h += "<tr><td colspan='28' class='empty'>No lines in this view. An order line shows up when a deal reaches Customer PO, or choose All lines.</td></tr>";
     rows.forEach(function (r) {
       var id = "data-ol='" + r.dealId + ":" + r.index;
@@ -2002,6 +2003,7 @@
       h += "<td><input type='date' data-od='" + r.dealId + ":est_delivery_date' value='" + esc(r.estDelivery) + "' aria-label='Est delivery'></td>";
       h += "<td><input type='date' data-od='" + r.dealId + ":invoice_sent_date' value='" + esc(r.invoiceSent) + "' aria-label='Invoice sent'></td>";
       h += "<td><input type='date' data-od='" + r.dealId + ":paid_date' value='" + esc(r.paid) + "' aria-label='Paid'></td>";
+      h += "<td><input type='checkbox' data-od='" + r.dealId + ":thank_you_sent' aria-label='Thank-you sent'" + ((dealById(r.dealId) || {}).thank_you_sent ? " checked" : "") + "></td>";
       h += "<td>" + (window.CRMSupply ? CRMSupply.chip(r.dealId) : "") + "</td>";
       h += "<td>" + ((dealById(r.dealId) || {}).bill_url ? "<a href='" + esc((dealById(r.dealId) || {}).bill_url) + "' target='_blank' rel='noopener'>Bill</a>" : "<input data-od='" + r.dealId + ":bill_url' placeholder='Bill link' aria-label='Bill link'>") + "</td>";
       h += "<td><button class='linkbtn' data-open-deal='" + r.dealId + "'>Deal</button></td></tr>";
@@ -4088,7 +4090,7 @@
     if (el.dataset.textok) { saveTextOk(+el.dataset.textok, el.checked); return; }
     if (el.dataset.setup) { saveSetup(+el.dataset.id, el.dataset.setup, el.checked); return; }
     if (el.dataset.ol) { saveOrderCell(el.dataset.ol, el.value); return; }
-    if (el.dataset.od) { saveOrderDeal(el.dataset.od, el.value); return; }
+    if (el.dataset.od) { saveOrderDeal(el.dataset.od, el.type === "checkbox" ? el.checked : el.value); return; }
     if (el.dataset.inv) { saveInvoiceField(el); return; }
     var dr = el.closest("#drawer");
     if (dr && dr.dataset.quote && (el.dataset.q || el.dataset.ql)) {
@@ -4345,6 +4347,7 @@
     }
     var v = value === "" ? null : value;
     if (field === "company_id") v = value === "" ? null : +value;
+    if (field === "thank_you_sent") v = value === true;
     var prev = d[field];
     d[field] = field === "customer_po_number" ? (value || "") : v;
     var patch = {};

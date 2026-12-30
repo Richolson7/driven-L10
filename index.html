@@ -880,7 +880,7 @@ function renderOwnerRows(){
   const owners = data.owner_metrics || {};
   const reviews = owners.reviews || {};
   const quote = owners.annie_quote_time;
-  const quoteText = quote == null || quote === '' ? 'No data yet' : quote;
+    const quoteText = quote == null || quote === '' ? 'Pending' : quote;
     const reviewText = reviews.count == null ? 'No data yet' : (reviews.count + ' reviews · ' + (reviews.rating == null ? 'no star rating' : reviews.rating + ' stars') + ' · ' + (reviews.added || 0) + ' new this week');
   const thanks = owners.thank_yous || {};
   const thankText = thanks.value == null ? 'No data yet' : (thanks.value + '%');
@@ -890,7 +890,7 @@ function renderOwnerRows(){
     <tr title="${escapeAttr(owners.annie_reason || 'Quote time is weekday hours from Working On Quote to Quote Sent.')}"><td>Annie</td><td>Quote Time (hrs)</td><td>${quoteText}</td><td>4</td></tr>
     <tr title="${escapeAttr(thanks.reason || 'Handwritten thank-yous are not logged on orders yet.')}"><td>Amber</td><td>Handwritten thank-yous</td><td>${thankText}</td><td>100% of orders</td></tr>
     <tr title="${escapeAttr(reviews.reason || 'Google reviews come from the Business Profile snapshot.')}"><td>Amber</td><td>Google Reviews</td><td>${reviewText}</td><td>25 by Mar 31, 2027</td></tr>
-    <tr title="${escapeAttr(vendor.reason || 'Amber owns vendor management.')}"><td>Amber</td><td>Vendor performance</td><td>${vendorText}</td><td>95%</td></tr>
+    <tr title="${escapeAttr(vendor.reason || 'Amber owns vendor management.')}"><td>Amber</td><td>Vendor on-time %</td><td>${vendorText}</td><td>95%</td></tr>
   </tbody></table></div>`;
 }
 

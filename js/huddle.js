@@ -256,7 +256,7 @@
     sales += "<button type='submit'>Save goals</button></form></details>";
     var html = Card.sectionHtml(scorecard || { snapshot: null, huddleDay: result.today, note: "", showPrivateFinance: seesPrivateFinance(me), live: true });
     html = html.replace("<div id='huddleSalesSlot'></div>", sales);
-    html += Tasks.followupHtml(followups || [], today || "");
+    html += Tasks.followupHtml(followups || [], today || "", { tasks: window.__huddleTasks || [], deals: window.__huddleDeals || [] });
     html += Tasks.sectionHtml(taskSummary, taskNote, {
       interactive: true,
       owner: Tasks.rosterName(me && me.name)
@@ -474,6 +474,8 @@
       taskRows = results[5].data || [];
       if (taskRows.length >= 2000) taskNote = "The task list hit 2,000 rows, so some tasks may be missing from these counts.";
     }
+    window.__huddleTasks = taskRows;
+    window.__huddleDeals = deals;
     var taskSummary = results[5].error ? null : Tasks.attachOpenQuotes(Tasks.summarize(taskRows, today), deals);
     var result = Score.score({
       today: today,

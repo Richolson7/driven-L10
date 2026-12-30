@@ -205,28 +205,24 @@
     });
   }
 
-  function followupHtml(rows, today) {
+  function followupHtml(rows, today, extras) {
     var people = PEOPLE;
-    var html = "<section class='tasks' id='huddleFollowups' aria-label='Follow-ups'>";
-    html += "<h2>Follow-ups</h2>";
-    html += "<p class='fine'>Due today and overdue CRM follow-ups. Overdue is in red. Only overdue follow-ups are listed.</p>";
+    var tasks = (extras && extras.tasks) || [];
+    var deals = (extras && extras.deals) || [];
+    var html = "<section class='tasks' id='huddleFollowups' aria-label='Follow-ups & Tasks'>";
+    html += "<h2>Follow-ups &amp; Tasks</h2>";
     html += "<div class='task-grid'>";
     people.forEach(function (name) {
-      var mine = (rows || []).filter(function (row) {
+      var follow = (rows || []).filter(function (row) {
         return row && !row.done && String(row.assignee || "") === name;
-      });
-      var dueToday = mine.filter(function (row) { return String(row.due || "").slice(0, 10) === today; });
-      var overdue = mine.filter(function (row) { return String(row.due || "").slice(0, 10) && String(row.due).slice(0, 10) < today; });
-      html += "<article class='task-card'><h3>" + esc(name) + "</h3>";
-      html += "<p class='task-summary'>Follow-ups due today / overdue: " + dueToday.length + " / <span class='overdue-count" + (overdue.length ? " bad" : "") + "'>" + overdue.length + "</span></p>";
-      if (overdue.length) {
-        html += "<ul class='task-list overdue-list'>";
-        overdue.forEach(function (row) {
-          html += "<li>" + esc(row.title || "(no title)") + " <span class='when'>" + esc(String(row.due || "").slice(0, 10)) + "</span></li>";
-        });
-        html += "</ul>";
-      }
-      html += "</article>";
+      }).length;
+      var overdue = tasks.filter(function (task) {
+        return task && !task.done && peopleInOwner(task.owner, people).indexOf(name) >= 0 && dueYmd(task) && dueYmd(task) < today;
+      }).length;
+      var quotes = deals.filter(function (deal) {
+        return deal && rosterName(deal.sales_rep, people) === name && (deal.stage === "working_on_quote" || deal.stage === "quote_sent");
+      }).length;
+      html += "<p class='task-summary'><a href='index.html#tasks'>" + esc(name) + "</a>: " + follow + " follow-ups, " + overdue + " overdue tasks, " + quotes + " quotes working</p>";
     });
     html += "</div></section>";
     return html;
