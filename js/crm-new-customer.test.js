@@ -101,6 +101,10 @@ async function waitFor(evalFn, tries) {
     return res.result && res.result.value;
   }
 
+  await waitFor(function () {
+    return evaluate("document.documentElement.dataset.crmGate === 'signed-in' && ((document.getElementById('saveState')||{}).textContent || '').indexOf('Signed in as') >= 0");
+  }, 50);
+  await evaluate("var tab=document.querySelector(\"[data-view='pipeline']\"); if(tab) tab.click();");
   var ready = await waitFor(function () {
     return evaluate("!!document.querySelector(\"[data-act='new-deal']\")");
   }, 50);

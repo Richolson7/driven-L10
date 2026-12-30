@@ -85,12 +85,31 @@
     if (label) label.textContent = "Signed in as " + name;
     return true;
   }
+  function paintVendorCache(session) {
+    if (!window.DrivenPageCache || !window.CRMVendors || !CRMVendors.restore) return false;
+    var addr = String((session && session.user && session.user.email) || "").trim();
+    var cached = DrivenPageCache.get("vendors", addr);
+    if (!cached || !cached.vendors) return false;
+    email = addr;
+    name = cached.name || "";
+    companies = cached.companies || [];
+    CRMVendors.restore(cached.vendors);
+    var label = $("whoLabel");
+    if (label && name) label.textContent = "Signed in as " + name;
+    document.documentElement.classList.add("crm-has-session");
+    $("authGate").hidden = true;
+    $("shell").hidden = false;
+    CRMVendors.render();
+    return true;
+  }
   async function enter(session) {
     if (!session) return;
+    paintVendorCache(session);
     var allowed = await loadMe(session);
     if (!allowed) {
       if (window.CRMAuth) CRMAuth.hold(true);
       try { await CRMDB.db.auth.signOut(); } catch (e) {}
+      if (window.DrivenPageCache) DrivenPageCache.clear(email);
       document.documentElement.classList.remove("crm-has-session");
       $("shell").hidden = true;
       $("authGate").hidden = false;
@@ -100,14 +119,19 @@
       }
       return;
     }
-    if (window.CRMCommissions) await CRMCommissions.load();
-    await loadCompanies();
-    if (window.CRMSupply) await CRMSupply.load();
-    if (window.CRMVendors) await CRMVendors.load();
+    await Promise.all([
+      window.CRMCommissions ? CRMCommissions.load() : null,
+      loadCompanies(),
+      window.CRMSupply ? CRMSupply.load() : null,
+      window.CRMVendors ? CRMVendors.load() : null
+    ]);
     document.documentElement.classList.add("crm-has-session");
     $("authGate").hidden = true;
     $("shell").hidden = false;
     if (window.CRMVendors) CRMVendors.render();
+    if (window.DrivenPageCache && window.CRMVendors && CRMVendors.snapshot) {
+      DrivenPageCache.set("vendors", { name: name, companies: companies, vendors: CRMVendors.snapshot() }, email);
+    }
     var seen = "";
     try { seen = localStorage.getItem("driven-vendors-tour-seen") || ""; } catch (e) {}
     if (!seen && window.CRMVendors && CRMVendors.tour) CRMVendors.tour();
@@ -134,7 +158,10 @@
     var tourBtn = $("tourBtn");
     if (tourBtn) tourBtn.addEventListener("click", function () { if (window.CRMVendors && CRMVendors.tour) CRMVendors.tour(); });
     var out = $("signOutBtn");
-    if (out) out.addEventListener("click", function () { CRMDB.db.auth.signOut(); });
+    if (out) out.addEventListener("click", function () {
+      if (window.DrivenPageCache) DrivenPageCache.clear();
+      CRMDB.db.auth.signOut();
+    });
     if (!window.CRMAuth) {
       var msg = $("gateMsg");
       if (msg) msg.textContent = "The sign-in script did not load. Reload the page.";

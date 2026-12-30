@@ -371,27 +371,26 @@
     S.tasks = by.crm_tasks.map(mapTask);
     S.activity = by.crm_activity.map(mapActivity).sort(function (a, b) { return a.id < b.id ? 1 : -1; });
     S.stepRows = by.crm_sequence_steps;
-    var targets = await CRMDB.db.from("target_accounts").select("id,company,city,state,industry_tag,contact_name,contact_title,contact_email,contact_phone,owner").limit(200);
+    var extras = await Promise.all([
+      CRMDB.db.from("target_accounts").select("id,company,city,state,industry_tag,contact_name,contact_title,contact_email,contact_phone,owner").limit(200),
+      CRMDB.db.from("driven_outreach").select("id,company,contact,email,status,notes,owner").limit(200),
+      CRMDB.db.from("crm_products").select("id,qbo_item_id,sku,name,description,category,unit,default_price,active").order("name"),
+      CRMDB.db.from("crm_qb_items").select("qb_item_id,name,unit_price,purchase_cost,active").order("name").limit(400),
+      CRMDB.db.from("crm_messages").select("id,deal_id,company_id,channel,direction,to_address,subject,status,status_at,provider,provider_message_id,created_at").order("created_at", { ascending: false }).limit(300),
+      loadQuoteTables().then(function () { return loadDealLines(); })
+    ]);
+    var targets = extras[0];
     S.targets = targets.error ? [] : (targets.data || []);
     S.targetsNote = targets.error ? ("Target accounts did not load: " + CRMDB.explain(targets.error)) : (!S.targets.length ? "Target accounts are hidden until you sign in." : "");
-    var out = await CRMDB.db.from("driven_outreach").select("id,company,contact,email,status,notes,owner").limit(200);
+    var out = extras[1];
     S.outreach = out.error ? [] : (out.data || []);
-    var probe = await CRMDB.db.from("crm_quotes").select("id").limit(1);
-    quotesApi = !probe.error;
-    S.quotesNote = probe.error ? "The quote header is stored on the deal until the crm_quotes migration is applied. Price, quantity, vendor, freight, and description still save on the deal itself." : "";
-    if (quotesApi) await loadQuoteTables();
-    var lineProbe = await CRMDB.db.from("crm_order_lines").select("id").limit(1);
-    if (lineProbe.error) lineProbe = await CRMDB.db.from("crm_deal_lines").select("id").limit(1);
-    linesApi = !lineProbe.error;
-    S.linesNote = lineProbe.error ? "Order lines are stored on each deal until the crm_deal_lines migration is applied. Revenue, cost, profit, and margin are calculated and are not stored." : "";
-    if (linesApi) await loadDealLines();
-    var prodProbe = await CRMDB.db.from("crm_products").select("id,qbo_item_id,sku,name,description,category,unit,default_price,active").order("name");
+    var prodProbe = extras[2];
     productsApi = !prodProbe.error;
     S.products = prodProbe.error ? [] : (prodProbe.data || []);
     S.productsNote = prodProbe.error ? "The product catalog is not in the database yet. Descriptions stay free text until the crm_products migration is applied. Nothing was imported." : "";
-    var itemProbe = await CRMDB.db.from("crm_qb_items").select("qb_item_id,name,unit_price,purchase_cost,active").order("name").limit(400);
+    var itemProbe = extras[3];
     S.qbItems = itemProbe.error ? [] : (itemProbe.data || []).filter(function (item) { return item.active !== false && item.name; });
-    var msgProbe = await CRMDB.db.from("crm_messages").select("*").order("created_at", { ascending: false }).limit(300);
+    var msgProbe = extras[4];
     messagesApi = !msgProbe.error;
     S.messages = msgProbe.error ? [] : (msgProbe.data || []);
     S.messagesNote = msgProbe.error ? "Email and text status is off. crm_messages is not in the database yet, and this page still sends nothing." : "";
@@ -399,6 +398,50 @@
       $("#view").innerHTML = "<p class='banner'>No pipeline stages came back from crm_stages.</p>";
       return false;
     }
+    return true;
+  }
+
+  function crmCacheState() {
+    return {
+      stages: S.stages, team: S.team, rules: S.rules, fields: S.fields, companies: S.companies,
+      contacts: S.contacts, shipTos: S.shipTos, deals: S.deals, tasks: S.tasks, activity: S.activity,
+      stepRows: S.stepRows, targets: S.targets, outreach: S.outreach, products: S.products,
+      qbItems: S.qbItems, messages: S.messages, sequenceNote: S.sequenceNote, targetsNote: S.targetsNote,
+      quotesNote: S.quotesNote, linesNote: S.linesNote, productsNote: S.productsNote, messagesNote: S.messagesNote,
+      quotesApi: quotesApi, linesApi: linesApi, productsApi: productsApi, messagesApi: messagesApi
+    };
+  }
+
+  function restoreCrmCache(email) {
+    if (!window.DrivenPageCache) return false;
+    var cached = DrivenPageCache.get("crm", email);
+    if (!cached || !cached.stages || !cached.stages.length) return false;
+    S.stages = cached.stages;
+    S.team = cached.team || [];
+    S.rules = cached.rules || [];
+    S.fields = cached.fields || [];
+    S.companies = cached.companies || [];
+    S.contacts = cached.contacts || [];
+    S.shipTos = cached.shipTos || [];
+    S.deals = cached.deals || [];
+    S.tasks = cached.tasks || [];
+    S.activity = cached.activity || [];
+    S.stepRows = cached.stepRows || [];
+    S.targets = cached.targets || [];
+    S.outreach = cached.outreach || [];
+    S.products = cached.products || [];
+    S.qbItems = cached.qbItems || [];
+    S.messages = cached.messages || [];
+    S.sequenceNote = cached.sequenceNote || "";
+    S.targetsNote = cached.targetsNote || "";
+    S.quotesNote = cached.quotesNote || "";
+    S.linesNote = cached.linesNote || "";
+    S.productsNote = cached.productsNote || "";
+    S.messagesNote = cached.messagesNote || "";
+    quotesApi = !!cached.quotesApi;
+    linesApi = !!cached.linesApi;
+    productsApi = !!cached.productsApi;
+    messagesApi = !!cached.messagesApi;
     return true;
   }
 
@@ -411,8 +454,10 @@
     };
   }
   async function loadQuoteTables() {
-    var headers = await CRMDB.db.from("crm_quotes").select("*");
-    if (headers.error) { quotesApi = false; S.quotesNote = "Could not read crm_quotes. " + CRMDB.explain(headers.error); return; }
+    var headers = await CRMDB.db.from("crm_quotes").select("id,deal_id,company_id,ship_to_id,contact_id,number,rep,quote_date,valid_days,status,sent_date,customer_po,freight,terms,board_stage,created_at,archived_at");
+    if (headers.error) { quotesApi = false; S.quotesNote = "The quote header is stored on the deal until the crm_quotes migration is applied. Price, quantity, vendor, freight, and description still save on the deal itself."; return; }
+    quotesApi = true;
+    S.quotesNote = "";
     (headers.data || []).forEach(function (h) {
       var d = dealById(h.deal_id);
       if (!d) return;
@@ -434,7 +479,9 @@
     var res = await CRMDB.db.from("crm_order_lines").select("*").order("position");
     if (res.error) res = await CRMDB.db.from("crm_deal_lines").select("*").order("position");
     if (res.error) res = await CRMDB.db.from("crm_deal_lines").select("id,deal_id,product_id,position,line_date,description,invoice_number,sales_rep,category,vendor_id,quantity,unit,sell_price,qb_invoice_id,qb_item_id,created_at,updated_at").order("position");
-    if (res.error) { linesApi = false; S.linesNote = "Could not read order lines. " + CRMDB.explain(res.error); return; }
+    if (res.error) { linesApi = false; S.linesNote = "Order lines are stored on each deal until the crm_deal_lines migration is applied. Revenue, cost, profit, and margin are calculated and are not stored."; return; }
+    linesApi = true;
+    S.linesNote = "";
     var byDeal = {};
     (res.data || []).forEach(function (l) { (byDeal[l.deal_id] = byDeal[l.deal_id] || []).push(lineFromDb(l)); });
     Object.keys(byDeal).forEach(function (id) {
@@ -3971,6 +4018,7 @@
     gateHold = true;
     admitEmail = "";
     try { await CRMDB.db.auth.signOut(); } catch (e) { /* still hide the CRM */ }
+    if (window.DrivenPageCache) DrivenPageCache.clear();
     showGate("Signed out.");
     gateHold = false;
   }
@@ -3983,7 +4031,26 @@
     if (admitEmail === key) return;
     admitEmail = key;
     var gen = ++sessionGen;
-    setGateMsg("Checking " + email + "…");
+    var painted = restoreCrmCache(key);
+    if (painted) {
+      S.authEmail = email;
+      S.authLocked = true;
+      var cachedPerson = S.team.find(function (t) { return String(t.email || "").toLowerCase() === key && t.active !== false; });
+      if (cachedPerson) S.meId = cachedPerson.id;
+      var gate0 = $("#authGate");
+      var shell0 = $("#shell");
+      if (gate0) gate0.hidden = true;
+      if (shell0) shell0.hidden = false;
+      document.documentElement.classList.add("crm-has-session");
+      document.documentElement.dataset.crmGate = "signed-in";
+      paintWho();
+      var asked0 = new URLSearchParams(location.search).get("view");
+      if (asked0 && VIEW_CAT[asked0]) S.view = asked0;
+      render();
+      setSaveState("Showing the last CRM while it refreshes…", "");
+    } else {
+      setGateMsg("Checking " + email + "…");
+    }
     async function lookupTeam() {
       var pattern = email.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
       return CRMDB.db.from("crm_team").select("id,name,email,team,alert_via,active").ilike("email", pattern).eq("active", true).limit(2);
@@ -3996,13 +4063,14 @@
       var why = res.error
         ? ("Could not confirm " + email + " on the team. " + CRMDB.explain(res.error))
         : (email + " is not an active Driven team address. No CRM data was loaded.");
+      if (window.DrivenPageCache) DrivenPageCache.clear(email);
       await rejectSession(why);
       return;
     }
     S.authEmail = email;
     S.authLocked = true;
     S.meId = mine.id;
-    setSaveState("Loading…", "");
+    if (!painted) setSaveState("Loading…", "");
     var ok = await loadAll();
     if (gen !== sessionGen) return;
     if (ok) {
@@ -4029,15 +4097,6 @@
     if (!ok) return;
     await loadPrefs();
     if (gen !== sessionGen) return;
-    await expireOldQuotes();
-    if (gen !== sessionGen) return;
-    await runAutomations();
-    if (gen !== sessionGen) return;
-    if (window.CRMVendors) await CRMVendors.load();
-    if (window.CRMCommissions) await CRMCommissions.load();
-    if (window.CRMSupply) await CRMSupply.load();
-    if (window.CRMPortal) await CRMPortal.load();
-    if (window.CRMPortalOrders) await CRMPortalOrders.load();
     var asked = new URLSearchParams(location.search).get("view");
     if (asked === "vendors") { location.replace("vendors.html"); return; }
     if (asked === "calculator" && new URLSearchParams(location.search).get("from") === "vendors") {
@@ -4046,9 +4105,23 @@
     }
     if (asked && VIEW_CAT[asked]) S.view = asked;
     render();
-    if (window.CRMMessages) await CRMMessages.start(CRMDB.db, toast);
+    if (window.DrivenPageCache) DrivenPageCache.set("crm", crmCacheState(), email);
     var signedIn = S.team.find(function (t) { return t.id === +S.meId; });
     setSaveState("Signed in as " + (signedIn ? signedIn.name : email) + " · " + email, "ok");
+    Promise.all([
+      expireOldQuotes(),
+      runAutomations(),
+      window.CRMVendors ? CRMVendors.load() : null,
+      window.CRMCommissions ? CRMCommissions.load() : null,
+      window.CRMSupply ? CRMSupply.load() : null,
+      window.CRMPortal ? CRMPortal.load() : null,
+      window.CRMPortalOrders ? CRMPortalOrders.load() : null,
+      window.CRMMessages ? CRMMessages.start(CRMDB.db, toast) : null
+    ]).then(function () {
+      if (gen !== sessionGen) return;
+      render();
+      if (window.DrivenPageCache) DrivenPageCache.set("crm", crmCacheState(), email);
+    }).catch(function () {});
   }
   function openTargetPicker() {
     if (!S.targets.length) { toast(S.targetsNote || "No target accounts are visible."); return; }
