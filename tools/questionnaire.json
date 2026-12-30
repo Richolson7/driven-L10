@@ -1,6 +1,6 @@
 {
   "title": "Find the right packaging",
-  "intro": "Answer a few short questions. Driven will use them to quote the packaging. First version for Amber and Annie to edit.",
+  "intro": "Answer a few short questions. Driven will use them to quote the packaging.",
   "lines": [
     { "id": "stretch", "label": "Stretch film" },
     { "id": "bags", "label": "Bags / poly" },
