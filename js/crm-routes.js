@@ -7,6 +7,13 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   var START = { label: "River Falls, WI", lat: 44.8614, lng: -92.6238 };
   var ZONE_MILES = 35;
+  /* Same defaults as the CRM truck trip cost model: box 284 x 98 x 89 in, 12,000 lb payload. */
+  var COST = {
+    truckL: 284, truckW: 98, truckH: 89, payload: 12000,
+    lease: 6.64, ins: 6.74, dot: 0, permits: 0.0625, admin: 15, trips: 1,
+    fuelGal: 6.5, mpg: 8, driverRate: 20, maintMi: 0.1, tireMi: 0.1, tolls: 0, misc: 0
+  };
+  var ORDINALS = { first: "1st", second: "2nd", third: "3rd", fourth: "4th", fifth: "5th", sixth: "6th", seventh: "7th", eighth: "8th", ninth: "9th", tenth: "10th" };
 
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
@@ -19,6 +26,44 @@
     if (text.length < 8) return "";
     if (/^(mn|wi|ia|mi)$/i.test(text)) return "";
     return text;
+  }
+
+  function cleanAddress(value) {
+    var text = usableAddress(value);
+    if (!text) return "";
+    text = text.replace(/https?:\/\/\S+/gi, " ");
+    text = text.replace(/\([^)]*\)/g, " ");
+    text = text.replace(/\b(united states|u\.s\.a\.|usa)\b/gi, " ");
+    text = text.replace(/\s+/g, " ").replace(/\s+,/g, ",").replace(/,+/g, ",").replace(/\s+-\s*$/g, "").replace(/^[,\s-]+|[,\s-]+$/g, "").trim();
+    return usableAddress(text) || text;
+  }
+
+  function ordinalAddress(value) {
+    return String(value || "").replace(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\b(?=\s+(?:street|st|avenue|ave|road|rd|drive|dr|blvd|lane|ln|way|court|ct)\b)/gi, function (word) {
+      return ORDINALS[word.toLowerCase()] || word;
+    });
+  }
+
+  function cityFallback(value) {
+    var text = cleanAddress(value);
+    if (!text) return "";
+    var parts = text.split(",").map(function (part) { return part.trim(); }).filter(Boolean);
+    if (parts.length < 2) return "";
+    if (/\bP\.?\s*O\.?\s*Box\b/i.test(parts[0]) || /^\d/.test(parts[0]) || /^[NSEW]\d/i.test(parts[0])) return parts.slice(1).join(", ");
+    return "";
+  }
+
+  function geocodeQueries(value) {
+    var cleaned = cleanAddress(value);
+    var queries = [];
+    function add(query) {
+      query = String(query || "").trim();
+      if (query && queries.indexOf(query) < 0) queries.push(query);
+    }
+    add(cleaned);
+    add(ordinalAddress(cleaned));
+    add(cityFallback(cleaned));
+    return queries;
   }
 
   function companyAddress(company, shipTos) {
@@ -76,6 +121,33 @@
     return Math.round(total * 10) / 10;
   }
 
+  function tripCost(miles, minutes) {
+    var rtMiles = Math.max(Number(miles) || 0, 0);
+    var hrs = Math.max(Number(minutes) || 0, 0) / 60;
+    var fuelPerMi = COST.fuelGal / Math.max(COST.mpg, 1e-9);
+    var maintTire = COST.maintMi + COST.tireMi;
+    var fixedDaily = COST.lease + COST.ins + COST.dot + COST.permits + COST.admin;
+    var fixedPerTrip = fixedDaily / Math.max(COST.trips, 1e-9);
+    var fuelCost = rtMiles * fuelPerMi;
+    var driverTrip = COST.driverRate * hrs;
+    var maintCost = rtMiles * maintTire;
+    var tripTotal = fuelCost + driverTrip + maintCost + COST.tolls + COST.misc + fixedPerTrip;
+    return {
+      miles: rtMiles,
+      hours: Math.round(hrs * 100) / 100,
+      fuelCost: fuelCost,
+      driverTrip: driverTrip,
+      maintCost: maintCost,
+      fixedPerTrip: fixedPerTrip,
+      tripTotal: tripTotal,
+      costPerMi: rtMiles > 0 ? tripTotal / rtMiles : 0
+    };
+  }
+
+  function money(value) {
+    return "$" + (Math.round((Number(value) || 0) * 100) / 100).toFixed(2);
+  }
+
   function summaryText(route) {
     var lines = [
       route.name || "Route",
@@ -99,19 +171,85 @@
     routeId: null,
     name: "",
     note: "",
+    pickId: "",
+    search: "",
+    pickedAddress: "",
+    totalMiles: null,
+    totalMinutes: null,
+    cost: null,
     map: null,
+    mapEl: null,
     layer: null
   };
 
   function $(sel) { return document.querySelector(sel); }
 
+  function wait(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  async function nominatim(address) {
+    try {
+      var url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=" + encodeURIComponent(address);
+      var res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) return null;
+      var rows = await res.json();
+      if (!rows || !rows.length) return null;
+      return { lat: +rows[0].lat, lng: +rows[0].lon, label: rows[0].display_name || address };
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async function staffGeocode(address) {
+    if (!state.db || !state.db.functions || !state.db.functions.invoke) return null;
+    try {
+      var res = await state.db.functions.invoke("crm-geocode", { body: { address: address } });
+      var data = res && res.data;
+      if (!data || data.lat == null || data.lng == null) return null;
+      return { lat: +data.lat, lng: +data.lng, label: data.label || address, approximate: !!data.approximate };
+    } catch (err) {
+      return null;
+    }
+  }
+
   async function geocode(address) {
-    var url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(address);
-    var res = await fetch(url, { headers: { Accept: "application/json" } });
-    if (!res.ok) throw new Error("Address lookup failed");
-    var rows = await res.json();
-    if (!rows || !rows.length) return null;
-    return { lat: +rows[0].lat, lng: +rows[0].lon };
+    var queries = geocodeQueries(address);
+    var streetQueries = queries.filter(function (query) { return query !== cityFallback(address); });
+    for (var i = 0; i < streetQueries.length; i++) {
+      if (i) await wait(1100);
+      var hit = await nominatim(streetQueries[i]);
+      if (hit) return hit;
+    }
+    for (var c = 0; c < streetQueries.length; c++) {
+      var staffHit = await staffGeocode(streetQueries[c]);
+      if (staffHit) return staffHit;
+    }
+    var city = cityFallback(address);
+    if (city) {
+      await wait(1100);
+      var cityHit = await nominatim(city);
+      if (cityHit) {
+        cityHit.approximate = true;
+        return cityHit;
+      }
+    }
+    return null;
+  }
+
+  async function osrmRoute(stops) {
+    var points = [START].concat(stops).concat([START]);
+    var coords = points.map(function (point) { return point.lng + "," + point.lat; }).join(";");
+    var url = "https://router.project-osrm.org/route/v1/driving/" + coords + "?overview=full&geometries=geojson";
+    var res = await fetch(url);
+    if (!res.ok) throw new Error("Routing failed");
+    var data = await res.json();
+    if (!data || data.code !== "Ok" || !data.routes || !data.routes[0]) throw new Error("Routing failed");
+    return {
+      miles: Math.round((data.routes[0].distance / 1609.344) * 10) / 10,
+      minutes: Math.round(data.routes[0].duration / 60),
+      geometry: data.routes[0].geometry
+    };
   }
 
   async function osrmTrip(stops) {
@@ -149,10 +287,16 @@
   function ensureMap() {
     var el = $("#routeMap");
     if (!el || !window.L) return;
-    if (state.map) {
+    if (state.map && state.mapEl === el) {
       state.map.invalidateSize();
       return;
     }
+    if (state.map) {
+      try { state.map.remove(); } catch (err) { /* the old map node was replaced */ }
+      state.map = null;
+      state.layer = null;
+    }
+    state.mapEl = el;
     state.map = window.L.map(el).setView([START.lat, START.lng], 9);
     window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 18,
@@ -193,24 +337,52 @@
     }).join("");
   }
 
+  function captureForm() {
+    var pick = $("#routePick");
+    var search = $("#routeSearch");
+    var name = $("#routeName");
+    if (pick) state.pickId = pick.value;
+    if (search) state.search = search.value;
+    if (name && name.value) state.name = name.value;
+  }
+
+  function pickedCompany() {
+    return state.companies.filter(function (row) { return String(row.id) === String(state.pickId); })[0] || null;
+  }
+
+  function costHtml() {
+    if (!state.cost) return "<p class='log' id='routeCost'>Add a stop to calculate trip cost for the box truck.</p>";
+    var cost = state.cost;
+    return "<div id='routeCost'><p><b>" + esc(money(cost.tripTotal)) + "</b> trip cost · " + esc(money(cost.costPerMi)) + " per mile</p>" +
+      "<p class='log'>Fuel " + esc(money(cost.fuelCost)) + " · Driver " + esc(money(cost.driverTrip)) + " (" + esc(cost.hours) + " hr at $" + COST.driverRate + "/hr) · Maintenance and tires " + esc(money(cost.maintCost)) + " · Fixed cost " + esc(money(cost.fixedPerTrip)) + ".</p>" +
+      "<p class='log'>Box truck " + COST.truckL + " × " + COST.truckW + " × " + COST.truckH + " in, " + COST.payload.toLocaleString("en-US") + " lb payload. Fuel $" + COST.fuelGal.toFixed(2) + "/gal, " + COST.mpg + " mpg. Miles include the return to River Falls.</p></div>";
+  }
+
   function render() {
     var view = $("#view");
     if (!view) return;
+    captureForm();
     var choices = state.companies.map(function (company) {
       var address = companyAddress(company, state.shipTos);
       if (!address) return "";
       var kind = company.kind === "prospect" || company.list === "potential" ? "Prospect" : "Customer";
-      return "<option value='" + company.id + "'>" + esc(company.name) + " · " + kind + "</option>";
+      var selected = String(company.id) === String(state.pickId) ? " selected" : "";
+      return "<option value='" + company.id + "'" + selected + ">" + esc(company.name) + " · " + kind + "</option>";
     }).join("");
+    var picked = pickedCompany();
+    var pickedAddress = picked ? companyAddress(picked, state.shipTos) : "";
+    state.pickedAddress = pickedAddress;
     view.innerHTML = "<div class='sect' id='routePlanner'><h2>Route planner</h2>" +
-      "<p class='lead'>Pick customers and prospects from the CRM. The route starts in River Falls, WI. Stops within 35 driving miles are own-truck. Farther stops are outside-carrier.</p>" +
-      "<div class='bar'><input id='routeSearch' placeholder='Find a company'><select id='routePick'><option value=''>Choose a company</option>" + choices + "</select>" +
+      "<p class='lead'>Pick customers and prospects from the CRM. The route starts in River Falls, WI. Stops within 35 driving miles are own-truck. Farther stops are outside-carrier. Trip cost uses the box truck model.</p>" +
+      "<div class='bar'><input id='routeSearch' placeholder='Find a company' value='" + esc(state.search) + "'><select id='routePick'><option value=''>Choose a company</option>" + choices + "</select>" +
       "<button type='button' class='primary' id='routeAdd'>Add stop</button>" +
       "<button type='button' class='ghost' id='routeOptimize'>Optimize from River Falls</button></div>" +
+      "<p class='log' id='routeAddress'>" + esc(pickedAddress ? ("Address: " + pickedAddress) : "Choose a company to use its CRM address.") + "</p>" +
       "<p class='log' id='routeNote'>" + esc(state.note) + "</p>" +
       "<div class='route-layout'><div><div id='routeMap' class='route-map' aria-label='Route map'></div></div>" +
       "<div><h3>Stops</h3>" + stopRows() +
       "<p><b>" + esc(state.totalMiles == null ? "—" : state.totalMiles) + "</b> miles · <b>" + esc(state.totalMinutes == null ? "—" : state.totalMinutes) + "</b> min drive, including the return to River Falls.</p>" +
+      costHtml() +
       "<div class='fields'><div class='f wide'><label>Route name</label><input id='routeName' value='" + esc(state.name) + "'></div></div>" +
       "<p><button type='button' class='primary' id='routeSave'>Save route</button> <button type='button' class='ghost' id='routePrint'>Print</button> <button type='button' class='ghost' id='routeShare'>Copy route</button></p>" +
       "<h3>Saved routes</h3><div id='routeSaved'>" + savedRows() + "</div></div></div></div>";
@@ -221,13 +393,24 @@
   function bind() {
     var search = $("#routeSearch");
     var pick = $("#routePick");
+    function filterChoices() {
+      var q = search.value.trim().toLowerCase();
+      state.search = search.value;
+      Array.prototype.forEach.call(pick.options, function (option) {
+        if (!option.value) return;
+        option.hidden = q && option.textContent.toLowerCase().indexOf(q) < 0;
+      });
+    }
     if (search && pick) {
-      search.addEventListener("input", function () {
-        var q = search.value.trim().toLowerCase();
-        Array.prototype.forEach.call(pick.options, function (option) {
-          if (!option.value) return;
-          option.hidden = q && option.textContent.toLowerCase().indexOf(q) < 0;
-        });
+      search.addEventListener("input", filterChoices);
+      filterChoices();
+      pick.addEventListener("change", function () {
+        state.pickId = pick.value;
+        var company = pickedCompany();
+        var address = company ? companyAddress(company, state.shipTos) : "";
+        state.pickedAddress = address;
+        var line = $("#routeAddress");
+        if (line) line.textContent = address ? ("Address: " + address) : (company ? company.name + " has no usable address." : "Choose a company to use its CRM address.");
       });
     }
     var add = $("#routeAdd");
@@ -244,7 +427,7 @@
       button.addEventListener("click", function () {
         state.stops.splice(+button.getAttribute("data-route-remove"), 1);
         state.geometry = null;
-        render();
+        refreshTotals().then(render);
       });
     });
     document.querySelectorAll("[data-route-open]").forEach(function (button) {
@@ -252,10 +435,31 @@
     });
   }
 
+  async function refreshTotals() {
+    if (!state.stops.length) {
+      state.totalMiles = null;
+      state.totalMinutes = null;
+      state.cost = null;
+      state.geometry = null;
+      return;
+    }
+    try {
+      var route = await osrmRoute(state.stops);
+      state.totalMiles = route.miles;
+      state.totalMinutes = route.minutes;
+      state.geometry = route.geometry;
+    } catch (err) {
+      state.totalMiles = routeMiles(state.stops, START);
+      state.totalMinutes = Math.round(state.totalMiles / 40 * 60);
+      state.geometry = null;
+      state.note = state.note || "Road routing did not answer, so miles are straight-line.";
+    }
+    state.cost = tripCost(state.totalMiles, state.totalMinutes);
+  }
+
   async function addStop() {
-    var pick = $("#routePick");
-    var id = pick && pick.value;
-    var company = state.companies.filter(function (row) { return String(row.id) === String(id); })[0];
+    captureForm();
+    var company = pickedCompany();
     if (!company) { state.note = "Choose a company first."; render(); return; }
     var address = companyAddress(company, state.shipTos);
     if (!address) { state.note = company.name + " has no usable address."; render(); return; }
@@ -274,8 +478,9 @@
         miles_from_start: miles,
         zone: zoneFor(miles)
       });
-      state.note = "";
-      state.geometry = null;
+      state.pickId = "";
+      state.note = point.approximate ? (company.name + " was placed at the city because the street address did not match.") : "";
+      await refreshTotals();
     } catch (err) {
       state.note = "Could not place that address on the map.";
     }
@@ -300,6 +505,7 @@
       state.geometry = null;
       state.note = "Road routing did not answer, so the order uses straight-line miles.";
     }
+    state.cost = tripCost(state.totalMiles, state.totalMinutes);
     render();
   }
 
@@ -357,6 +563,7 @@
     state.stops = stops.data || [];
     state.geometry = null;
     state.note = "";
+    state.cost = state.totalMiles == null ? null : tripCost(state.totalMiles, state.totalMinutes);
     render();
   }
 
@@ -388,6 +595,7 @@
     state.db = db;
     state.companies = companies || [];
     state.shipTos = shipTos || [];
+    render();
     await loadSaved();
     var asked = new URLSearchParams(location.search).get("route");
     render();
@@ -398,7 +606,10 @@
     START: START,
     ZONE_MILES: ZONE_MILES,
     usableAddress: usableAddress,
+    cleanAddress: cleanAddress,
+    geocodeQueries: geocodeQueries,
     companyAddress: companyAddress,
+    tripCost: tripCost,
     haversineMiles: haversineMiles,
     zoneFor: zoneFor,
     nearestOrder: nearestOrder,

@@ -38,6 +38,9 @@ assert.ok(nav.indexOf('label: "Ops"') < 0);
 assert.ok(nav.indexOf('href: "index.html#ops"') < 0);
 assert.ok(nav.indexOf("driven-site-header") >= 0);
 assert.ok(nav.indexOf("assets/logo-navbar-neon-39ff14.png") >= 0);
+assert.ok(nav.indexOf("https://drivensol.com") >= 0);
+assert.strictEqual(Nav.site, "https://drivensol.com");
+assert.ok(Nav.headerHtml().indexOf('href="https://drivensol.com"') >= 0);
 
 var pages = ["index.html", "crm.html", "huddle.html", "vendors.html", "weekly.html", "print-scorecard.html"];
 pages.forEach(function (file) {
@@ -47,6 +50,7 @@ pages.forEach(function (file) {
   assert.ok(html.indexOf('id="driven-site-header"') >= 0, file + " missing shared header");
   assert.ok(html.indexOf('id="driven-nav"') >= 0, file + " missing nav mount");
   assert.ok(html.indexOf("assets/logo-navbar-neon-39ff14.png") >= 0, file + " missing Driven logo");
+  assert.ok(html.indexOf('class="driven-logo" href="https://drivensol.com"') >= 0, file + " logo does not open drivensol.com");
   var headerAt = html.indexOf('id="driven-site-header"');
   var bodyAt = html.indexOf("<body");
   assert.ok(headerAt > bodyAt, file + " header is not at the top of the page");

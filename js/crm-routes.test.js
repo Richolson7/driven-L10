@@ -3,6 +3,16 @@ var Routes = require("./crm-routes.js");
 
 assert.strictEqual(Routes.usableAddress("MN"), "");
 assert.ok(Routes.usableAddress("3101 Louisiana Ave N, New Hope, MN 55427"));
+assert.strictEqual(Routes.cleanAddress("717 first Street, Glenwood City, WI 54013"), "717 first Street, Glenwood City, WI 54013");
+assert.ok(Routes.geocodeQueries("717 first Street, Glenwood City, WI 54013").indexOf("717 1st Street, Glenwood City, WI 54013") >= 0);
+assert.strictEqual(Routes.cleanAddress("4970 Kane Road, Eau Claire, WI 54703 (warehouse 5600 Kane Rd) - https://ecgrow.com/index.php/contact-ec-grow/"), "4970 Kane Road, Eau Claire, WI 54703");
+assert.ok(Routes.geocodeQueries("PO Box 610, ellsworth, WI 54011, United states").indexOf("ellsworth, WI 54011") >= 0);
+assert.strictEqual(Routes.companyAddress({ id: 172, billing: "717 first Street, Glenwood City, WI 54013" }, []), "717 first Street, Glenwood City, WI 54013");
+var cost = Routes.tripCost(100, 150);
+assert.strictEqual(Math.round(cost.fuelCost * 100) / 100, 81.25);
+assert.strictEqual(Math.round(cost.driverTrip * 100) / 100, 50);
+assert.strictEqual(Math.round(cost.maintCost * 100) / 100, 20);
+assert.ok(cost.tripTotal > 179 && cost.tripTotal < 180);
 assert.strictEqual(Routes.zoneFor(35), "own_truck");
 assert.strictEqual(Routes.zoneFor(35.1), "carrier");
 
