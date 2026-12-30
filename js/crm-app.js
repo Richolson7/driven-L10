@@ -2541,6 +2541,40 @@
     }
   });
 
+  function openFeedback() {
+    openModal("<h2>Send feedback</h2><p class='log'>This goes to Rich. One sentence is enough.</p><div class='f'><textarea id='fbText' style='min-height:180px' placeholder='What is broken, confusing, slow, or missing?'>" + esc(S.feedback) + "</textarea></div><p class='log' id='fbStatus' role='status'></p><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='primary' data-act='fb-save'>Send feedback</button></div>");
+  }
+  function feedbackStatus(text, bad) {
+    var el = $("#fbStatus");
+    if (el) { el.textContent = text; el.style.color = bad ? "var(--bad)" : ""; }
+    toast(text, bad ? "bad" : "ok");
+  }
+  async function sendFeedback() {
+    var box = $("#fbText");
+    var message = box ? String(box.value || "").trim() : "";
+    if (!message) { feedbackStatus("Write the feedback before sending.", true); return; }
+    if (message.length > 4000) { feedbackStatus("Feedback must be 4000 characters or fewer.", true); return; }
+    var email = String(S.authEmail || "").trim().toLowerCase();
+    if (!email || !window.CRMDB) { feedbackStatus("Feedback did not send. Sign in and try again.", true); return; }
+    S.feedback = message;
+    var res = await CRMDB.db.from("cc_feedback").insert({
+      section_key: "crm",
+      page_url: location.href,
+      user_name: meName(),
+      user_email: email,
+      message: message,
+      status: "new"
+    });
+    if (res.error) {
+      feedbackStatus("Feedback did not send. " + CRMDB.explain(res.error), true);
+      return;
+    }
+    S.feedback = "";
+    try { localStorage.removeItem("driven-crm-feedback"); } catch (e) {}
+    if (box) box.value = "";
+    closeModal();
+    toast("Feedback sent.", "ok");
+  }
   function handle(a, e) {
     var act = a.dataset.act;
     var id = a.dataset.id;
@@ -2709,9 +2743,8 @@
     if (act === "seq-skip") { seqAction(id, "skip"); return; }
     if (act === "seq-stop") { seqAction(id, "stop"); return; }
     if (act === "signout") { signOut(); return; }
-    if (act === "feedback") { openModal("<h2>Feedback for Rich</h2><div class='f'><textarea id='fbText' style='min-height:180px'>" + esc(S.feedback) + "</textarea></div><div class='mactions'><button class='ghost' data-act='fb-save'>Save notes</button><button class='ghost' data-act='fb-copy'>Copy</button></div>"); return; }
-    if (act === "fb-save") { S.feedback = $("#fbText").value; localStorage.setItem("driven-crm-feedback", S.feedback); closeModal(); toast("Notes saved in this browser."); return; }
-    if (act === "fb-copy") { S.feedback = $("#fbText").value; localStorage.setItem("driven-crm-feedback", S.feedback); navigator.clipboard && navigator.clipboard.writeText(S.feedback).then(function () { toast("Copied."); }, function () { toast("Select the text and copy it."); }); return; }
+    if (act === "feedback") { openFeedback(); return; }
+    if (act === "fb-save") { sendFeedback(); return; }
     if (act === "add-target") { openTargetPicker(); return; }
     if (act === "target-add") { addTarget(+id); return; }
     if (act === "voice") { openModal("<h2>Talk it in</h2><p>The test page's AI filler is not connected. Save the note onto the company instead.</p><div class='f'><label>Company</label>" + companyPick({ id: "vCo", placeholder: "Search customers" }) + "</div><div class='f'><textarea id='vText' style='min-height:120px'></textarea></div><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='primary' data-act='voice-note'>Save as note</button></div>"); return; }
