@@ -2,7 +2,9 @@
    Open follow-ups are crm_tasks (done = false, due today or earlier).
    Planned calls are crm_activity rows with kind call_planned.
    Logging an outcome writes the same activity kinds the CRM already uses
-   (call, meeting, visit). Closing a follow-up sets done, closed_at, and
+   (call, meeting, visit). Clearing a Today list closes follow-ups and
+   changes a planned call to call_cleared, which is not a call, meeting, or visit.
+   Closing a follow-up sets done, closed_at, and
    closed_note. A voicemail or no-answer moves due to the next weekday.
    This file does not talk to the database. */
 (function (root, factory) {
