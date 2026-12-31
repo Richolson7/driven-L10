@@ -1329,7 +1329,7 @@
     h += "<li><b>Save.</b> The vendor is added and selected on the line you started from. A vendor with the same name is selected instead of adding a second record. A customer with that name is refused.</li>";
     h += "</ol></div></div>";
     h += "<div class='sect' id='training-tab-enter' style='margin-top:28px'><h2>Tab and Enter in forms</h2><p class='lead'>The cursor stays in the field you are editing.</p><div class='panel' style='padding:14px'><ol class='crm-steps'>";
-    h += "<li><b>Save does not kick you out.</b> On a quote, click Save at the bottom of the panel. Deal, quote, and company fields also save when you leave them. The panel rebuilds, then the cursor, what you typed, the selection, and the scroll position come back.</li>";
+    h += "<li><b>Save and close.</b> On a deal or a quote, click Save & Close at the bottom of the panel. It saves what you typed, then closes the panel. If the save fails, the panel stays open and shows the error. Fields also save when you leave them.</li>";
     h += "<li><b>Tab stays inside.</b> Tab and Shift+Tab move through the open panel or dialog and wrap at the ends. They do not land on the page behind it.</li>";
     h += "<li><b>New deal starts on Find customer.</b> That search box is focused when New deal opens. New Customer opens a popup and leaves the description and sales rep as you typed them.</li>";
     h += "</ol><p style='margin:8px 0 0'><a class='ghost' href='docs/tab-and-enter-in-forms.md' style='text-decoration:none'>Open the guide</a></p></div></div>";
@@ -1593,7 +1593,7 @@
     h += notesHtml(d.company_id, d.id);
     var act = S.activity.filter(function (a) { return a.deal_id === d.id && a.kind !== "draft"; });
     h += "<fieldset><legend>History</legend><ul class='log'>" + (act.length ? act.map(function (a) { return "<li>" + shortDate(a.at) + " · " + esc(a.note) + "</li>"; }).join("") : "<li>Created.</li>") + "</ul>" + messageList(d.id, null) + "</fieldset></div>";
-    h += "<div class='dfoot'>" + (si < S.stages.length - 1 && d.status !== "lost" ? "<button class='primary' data-act='move' data-id='" + d.id + "' data-to='" + S.stages[si + 1].key + "'>Move to " + esc(S.stages[si + 1].name) + "</button>" : "") + (d.status === "lost" ? "<button class='ghost' data-act='reopen' data-id='" + d.id + "'>Reopen deal</button>" : (!isWon(d) ? "<button class='danger' data-act='lose' data-id='" + d.id + "'>Mark lost</button>" : "")) + "<button class='danger' data-act='delete-deal' data-id='" + d.id + "' title='Any signed-in teammate can delete a test deal. Confirm first. Shipped, invoiced, paid, and QuickBooks-linked deals stay. The company keeps a note of who deleted it.'>Delete deal</button><div class='spacer'></div><button class='ghost' data-act='open-company' data-id='" + (d.company_id || "") + "'>Open company</button></div>";
+    h += "<div class='dfoot'><button class='primary save-close' data-act='deal-save-close' data-id='" + d.id + "' title='Save this deal and quote, then close the panel.'>Save & Close</button>" + (si < S.stages.length - 1 && d.status !== "lost" ? "<button class='ghost' data-act='move' data-id='" + d.id + "' data-to='" + S.stages[si + 1].key + "'>Move to " + esc(S.stages[si + 1].name) + "</button>" : "") + (d.status === "lost" ? "<button class='ghost' data-act='reopen' data-id='" + d.id + "'>Reopen deal</button>" : (!isWon(d) ? "<button class='danger' data-act='lose' data-id='" + d.id + "'>Mark lost</button>" : "")) + "<button class='danger' data-act='delete-deal' data-id='" + d.id + "' title='Any signed-in teammate can delete a test deal. Confirm first. Shipped, invoiced, paid, and QuickBooks-linked deals stay. The company keeps a note of who deleted it.'>Delete deal</button><div class='spacer'></div><button class='ghost' data-act='open-company' data-id='" + (d.company_id || "") + "'>Open company</button></div>";
     var drawerNow = $("#drawer");
     var sameDeal = drawerNow.classList.contains("open") && drawerNow.dataset.deal === String(d.id);
     openDrawer(h, true, sameDeal ? null : { scrollTop: true, pageTop: !!(opts && opts.pageTop) });
@@ -1631,9 +1631,10 @@
     var patch = { custom: dealBag(d) };
     if (key === "vendor_invoice_url") patch.bill_url = value || null;
     var ok = await saveDealColumns(d, patch, key.indexOf("driven") === 0 ? "Driven invoice" : "vendor invoice");
-    if (!ok) return;
+    if (!ok) return false;
     if ($("#drawer").dataset.deal === String(d.id)) openDeal(d.id);
     else if ($("#drawer").dataset.quote === String(d.id)) openQuote(d.id);
+    return true;
   }
   async function saveQuoteDelivery(el) {
     var d = dealById(+el.dataset.delivery);
@@ -1641,9 +1642,10 @@
     var value = Ops.normalizeDelivery(el.value) || null;
     d.delivery_method = value;
     var ok = await saveDealColumns(d, { delivery_method: value }, "delivery");
-    if (!ok) return;
+    if (!ok) return false;
     if ($("#drawer").dataset.quote === String(d.id)) openQuote(d.id);
     else if ($("#drawer").dataset.deal === String(d.id)) openDeal(d.id);
+    return true;
   }
   function productLinesHtml(d) {
     var lines = linesOf(d);
@@ -2311,7 +2313,7 @@
     h += optionalAddonHtml(math, Orders.money) + "<button class='ghost' data-act='q-add-line' data-id='" + d.id + "'>Add line</button> <button class='ghost' data-act='q-add-new-product' data-id='" + d.id + "'>Add new product</button> <button class='ghost' data-act='usual-order' data-id='" + d.id + "'>Use usual order</button> <button class='ghost' type='button' data-act='q-reset-cols' data-id='" + d.id + "'>Reset columns</button><p class='log'>Tick Optional on a line the buyer can leave off. Included starts unchecked, so that line stays out of the total until you tick Included. Required lines and included optional lines make the quote total, margin, and deal value. Print and the PDF list the other optional lines with their prices. There is no customer page for the buyer to tick these; record their choice with Included. A typed unit cost is saved even when your role cannot see cost; it then shows as Saved (hidden). Move to Lost Sale takes that one line off this quote and creates a lost deal for the same company, rep, and contact. The new deal holds only that line. The lost reason is Removed from this quote number. Both deals get a note. No new pipeline stage is added. The first line still fills the deal's unit price, quantity, and vendor so older screens keep a product on the deal. Vendor cost and margin stay off the customer PDF. The catalog lists QuickBooks SKU and Description. Search matches the SKU, the product or service name, and the description. Click a row to fill this line. Type a description when it is not in the catalog. Tab and Enter stay in this form. The cursor, what you typed, and the scroll position come back after each save.</p></fieldset>";
     h += invoiceBoxesHtml(d);
     h += "<fieldset><legend>Terms on the quote</legend><div class='f'><textarea data-q='terms'>" + esc(q.terms || "") + "</textarea></div></fieldset></div>";
-    h += "<div class='dfoot'><button class='primary' data-act='q-save' data-id='" + d.id + "' title='Save this quote, including the field you are still typing in.'>Save</button><button class='ghost' data-act='q-download' data-id='" + d.id + "'>Download PDF</button><button class='ghost' data-act='q-print' data-id='" + d.id + "'>Print</button><button class='ghost' data-open-deal='" + d.id + "'>Open deal</button>" + (canArchive() ? "<button class='danger' data-act='archive-quote' data-id='" + d.id + "'>Archive quote " + esc(q.number || "") + "</button>" : "") + "<button class='danger' data-act='delete-quote' data-id='" + d.id + "' title='Any signed-in teammate can delete a test quote. Confirm first. The deal stays. Shipped, invoiced, paid, and QuickBooks-linked deals keep their quote.'>Delete quote</button></div>";
+    h += "<div class='dfoot'><button class='primary save-close' data-act='q-save' data-id='" + d.id + "' title='Save this quote, including the field you are still typing in, then close the panel.'>Save & Close</button><button class='ghost' data-act='q-download' data-id='" + d.id + "'>Download PDF</button><button class='ghost' data-act='q-print' data-id='" + d.id + "'>Print</button><button class='ghost' data-open-deal='" + d.id + "'>Open deal</button>" + (canArchive() ? "<button class='danger' data-act='archive-quote' data-id='" + d.id + "'>Archive quote " + esc(q.number || "") + "</button>" : "") + "<button class='danger' data-act='delete-quote' data-id='" + d.id + "' title='Any signed-in teammate can delete a test quote. Confirm first. The deal stays. Shipped, invoiced, paid, and QuickBooks-linked deals keep their quote.'>Delete quote</button></div>";
     openDrawer(h, true, { quoteWide: true });
     $("#drawer").dataset.quote = d.id;
     $("#drawer").dataset.deal = "";
@@ -2456,6 +2458,24 @@
     }
     return { change: change, buyerChoice: buyerChoice };
   }
+  var drawerSaveChain = Promise.resolve();
+  var drawerSaveFailed = false;
+  var saveCloseBusy = false;
+  function drawerShowingDeal(id) {
+    var dr = $("#drawer");
+    return !!(dr && dr.classList.contains("open") && dr.dataset.deal === String(id));
+  }
+  function trackDrawerSave(work) {
+    var run = Promise.resolve().then(work).then(function (ok) {
+      if (ok === false) drawerSaveFailed = true;
+      return ok;
+    }, function () {
+      drawerSaveFailed = true;
+      return false;
+    });
+    drawerSaveChain = drawerSaveChain.then(function () { return run; }, function () { return run; });
+    return run;
+  }
   function readQuoteEditor(d) {
     var dr = $("#drawer");
     if (!dr || dr.dataset.quote !== String(d.id) || !d.quote) return false;
@@ -2501,27 +2521,50 @@
     if (d.vendor_invoice_url) patch.bill_url = d.vendor_invoice_url;
     return patch;
   }
-  var quoteSaveBusy = false;
-  async function saveOpenQuote(id) {
-    var d = dealById(id);
-    if (!d || quoteSaveBusy) return;
-    if (!d.quote) d.quote = blankQuote(d);
-    var prev = clone(d.quote);
-    var prevOrders = clone(d.order_lines || []);
-    if (!readQuoteEditor(d)) return;
-    quoteSaveBusy = true;
-    var ok = await saveDealColumns(d, quoteDealPatch(d), "quote");
-    if (ok) ok = await saveQuoteDoc(d);
-    quoteSaveBusy = false;
+  function controlEdited(el) {
+    if (!el || el === document.body) return false;
+    if (el.type === "checkbox" || el.type === "radio") return el.checked !== el.defaultChecked;
+    if (el.tagName === "SELECT") {
+      var now = el.options[el.selectedIndex] ? el.options[el.selectedIndex].value : "";
+      var was = "";
+      for (var i = 0; i < el.options.length; i++) if (el.options[i].defaultSelected) was = el.options[i].value;
+      return now !== was;
+    }
+    if (el.defaultValue == null) return false;
+    return String(el.value) !== String(el.defaultValue);
+  }
+  function commitFocusedDrawerField() {
+    var el = document.activeElement;
+    var dr = $("#drawer");
+    if (!el || !dr || !dr.contains(el) || !controlEdited(el)) return;
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  async function waitForDrawerSaves() {
+    var seen = drawerSaveChain;
+    await seen;
+    while (seen !== drawerSaveChain) {
+      seen = drawerSaveChain;
+      await seen;
+    }
+    var failed = drawerSaveFailed;
+    drawerSaveFailed = false;
+    return !failed;
+  }
+  async function saveAndCloseDrawer() {
+    if (saveCloseBusy) return;
+    saveCloseBusy = true;
+    commitFocusedDrawerField();
+    var ok = await waitForDrawerSaves();
+    saveCloseBusy = false;
     if (!ok) {
-      d.quote = prev;
-      d.order_lines = prevOrders;
+      toast("The save did not finish. The panel is still open.", "bad");
       return;
     }
-    toast("Quote saved.");
+    closeDrawer();
     render();
-    paintLines(d);
   }
+  async function saveOpenQuote() { return saveAndCloseDrawer(); }
+  async function saveOpenDeal() { return saveAndCloseDrawer(); }
   async function onQuoteField(d, change) {
     var prev = clone(d.quote);
     var prevOrders = clone(d.order_lines || []);
@@ -2544,7 +2587,7 @@
     if (ok && !d._syncing) await refreshMassHost(d);
     render();
     paintLines(d);
-    if (!ok) return;
+    return !!ok;
   }
   /* Saving a quote line replaces the drawer markup. That used to drop the
      scroll position and the field being edited, so the quote jumped to the
@@ -2586,11 +2629,11 @@
   }
 
   document.addEventListener("pointerdown", function (e) {
-    var save = e.target.closest("[data-act='q-save']");
+    var save = e.target.closest("[data-act='q-save'], [data-act='deal-save-close']");
     if (!save) return;
-    /* Keep the field focused so the value being typed is still there when Save reads it. */
+    /* Keep the field focused so Save & Close can commit it through the normal change handler. */
     e.preventDefault();
-    saveOpenQuote(+save.dataset.id);
+    saveAndCloseDrawer();
   });
   document.addEventListener("click", function (e) {
     var a = e.target.closest("[data-act]");
@@ -2725,7 +2768,8 @@
       return;
     }
     if (act === "open-quote") { openQuote(+id); return; }
-    if (act === "q-save") { saveOpenQuote(+id); return; }
+    if (act === "q-save") { saveAndCloseDrawer(); return; }
+    if (act === "deal-save-close") { saveAndCloseDrawer(); return; }
     if (act === "q-print") { var pd = dealById(+id); if (pd) printQuote(quoteForPdf(pd)); return; }
     if (act === "q-download") { var dd = dealById(+id); if (dd) downloadQuote(quoteForPdf(dd)); return; }
     if (act === "packet-dl") { downloadPacket(a.dataset.kind, a.dataset.path ? [{ kind: a.dataset.kind, name: a.dataset.name || "", path: a.dataset.path }] : (a.dataset.name ? [a.dataset.name] : [])); return; }
@@ -4228,24 +4272,24 @@
     if (el.dataset.setup) { saveSetup(+el.dataset.id, el.dataset.setup, el.checked); return; }
     if (el.dataset.ol) { saveOrderCell(el.dataset.ol, el.value); return; }
     if (el.dataset.od) { saveOrderDeal(el.dataset.od, el.type === "checkbox" ? el.checked : el.value); return; }
-    if (el.dataset.inv) { saveInvoiceField(el); return; }
-    if (el.dataset.delivery) { saveQuoteDelivery(el); return; }
+    if (el.dataset.inv) { trackDrawerSave(function () { return saveInvoiceField(el); }); return; }
+    if (el.dataset.delivery) { trackDrawerSave(function () { return saveQuoteDelivery(el); }); return; }
     var dr = el.closest("#drawer");
     if (dr && dr.dataset.quote && (el.dataset.q || el.dataset.ql)) {
       var d = dealById(+dr.dataset.quote);
       if (!d || !d.quote) return;
-      if (el.dataset.ql) onQuoteField(d, { part: "line", raw: el.dataset.ql, value: controlValue(el) });
-      else onQuoteField(d, { part: "head", key: el.dataset.q, value: controlValue(el) });
+      if (el.dataset.ql) trackDrawerSave(function () { return onQuoteField(d, { part: "line", raw: el.dataset.ql, value: controlValue(el) }); });
+      else trackDrawerSave(function () { return onQuoteField(d, { part: "head", key: el.dataset.q, value: controlValue(el) }); });
       return;
     }
     if (dr && dr.dataset.deal && el.dataset.dl) {
       var dealLine = dealById(+dr.dataset.deal);
       if (!dealLine) return;
       if (!dealLine.quote) dealLine.quote = blankQuote(dealLine);
-      onQuoteField(dealLine, { part: "line", raw: el.dataset.dl, value: controlValue(el) });
+      trackDrawerSave(function () { return onQuoteField(dealLine, { part: "line", raw: el.dataset.dl, value: controlValue(el) }); });
       return;
     }
-    if (dr && dr.dataset.deal && (el.dataset.k || el.dataset.x)) { saveDealField(dealById(+dr.dataset.deal), el); return; }
+    if (dr && dr.dataset.deal && (el.dataset.k || el.dataset.x)) { trackDrawerSave(function () { return saveDealField(dealById(+dr.dataset.deal), el); }); return; }
     if (dr && dr.dataset.company && (el.dataset.k || el.dataset.x)) { saveCompanyField(co(+dr.dataset.company), el); return; }
   });
 
@@ -4328,8 +4372,8 @@
     if (el.dataset.x) {
       d.custom = d.custom || {};
       d.custom[el.dataset.x] = el.type === "checkbox" ? el.checked : el.value;
-      await saveDealCustom(d);
-      return;
+      var customOk = await saveDealCustom(d);
+      return !!customOk;
     }
     var f = DEAL_FIELDS.find(function (x) { return x.k === el.dataset.k; });
     if (!f) return;
@@ -4338,7 +4382,7 @@
     var prevBrief = d.brief;
     if (f.k === "vendor_id" && (v == null || v === "") && !empty(prev)) {
       render();
-      openDeal(d.id);
+      if (drawerShowingDeal(d.id)) openDeal(d.id);
       return;
     }
     d[f.k] = v;
@@ -4381,7 +4425,8 @@
       await refreshMassHost(d);
     }
     render();
-    openDeal(d.id);
+    if (drawerShowingDeal(d.id)) openDeal(d.id);
+    return !!ok;
   }
   async function saveCompanyField(c, el) {
     if (!c) return;

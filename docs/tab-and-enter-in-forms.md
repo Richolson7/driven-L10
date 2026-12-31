@@ -1,6 +1,6 @@
 # Tab and Enter in forms
 
-On a quote, click Save at the bottom of the panel. Deal, quote, and company fields also save when you leave the field. Saving used to rebuild the side panel and drop the cursor. Tab and Enter now stay in the form.
+On a deal or a quote, click Save & Close at the bottom of the panel. It saves what you typed, then closes the panel. If the save fails, the panel stays open. Deal, quote, and company fields also save when you leave the field. Saving used to rebuild the side panel and drop the cursor. Tab and Enter now stay in the form.
 
 ## What stays put
 
