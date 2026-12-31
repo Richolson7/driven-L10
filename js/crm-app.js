@@ -1878,7 +1878,9 @@
     var people = teamByName();
     var rows = CRMToday.items({ tasks: S.tasks, activity: S.activity, today: TODAY, who: todayWho });
     var hits = CRMToday.searchCompanies(S.companies, S.contacts, todayQ);
-    var h = "<div class='bar'><input class='today-search' type='search' id='todayQ' placeholder='Find a company and its phone' value='" + esc(todayQ) + "' autocomplete='off' enterkeyhint='search'><select id='todayWho'><option value=''" + (todayWho === "" ? " selected" : "") + ">Everyone</option>" + people.map(function (p) { return "<option" + (todayWho === p.name ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select></div>";
+    var canClear = !!todayWho && todayWho === meName();
+    var clearTitle = !todayWho ? "Pick a person before clearing a Today list." : (todayWho === meName() ? "Close every item on your Today list, including overdue items." : "You can clear only your own Today list.");
+    var h = "<div class='bar'><input class='today-search' type='search' id='todayQ' placeholder='Find a company and its phone' value='" + esc(todayQ) + "' autocomplete='off' enterkeyhint='search'><select id='todayWho'><option value=''" + (todayWho === "" ? " selected" : "") + ">Everyone</option>" + people.map(function (p) { return "<option" + (todayWho === p.name ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select><button type='button' class='ghost' data-act='today-clear'" + (canClear ? "" : " disabled") + " title='" + esc(clearTitle) + "'>Clear my list</button></div>";
     h += "<p class='log'>Today's calls are first. Earlier ones sit under This week, Last week, and Older. Call opens the phone. An outcome is saved on the company the same way Log call is, and the follow-up closes or moves to the next weekday.</p>";
     if (todayQ.trim()) {
       h += "<div class='tgroup'><h2>Companies</h2>";
@@ -1927,7 +1929,9 @@
     if (taskWho == null) taskWho = meName();
     var mine = S.tasks.filter(function (t) { return !taskWho || t.assignee === taskWho; });
     var groups = [["Overdue", function (t) { return !t.done && t.due < TODAY; }], ["Today", function (t) { return !t.done && t.due === TODAY; }], ["Coming up", function (t) { return !t.done && t.due > TODAY; }], ["Done", function (t) { return t.done; }]];
-    var h = "<div class='bar'><button type='button' class='" + (taskWho === meName() ? "primary" : "ghost") + "' data-act='my-followups'>My follow-ups</button><select id='pf'><option value=''>Everyone</option>" + teamByName().map(function (p) { return "<option" + (taskWho === p.name ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select><span class='log'>Auto items are follow-ups or drafts. Nothing is emailed or texted.</span></div><div class='grid2'><div>";
+    var canClearFollowups = !!taskWho && taskWho === meName();
+    var followClearTitle = !taskWho ? "Pick a person before clearing follow-ups." : (taskWho === meName() ? "Close every open follow-up on your list, including ones not yet due." : "You can clear only your own follow-ups.");
+    var h = "<div class='bar'><button type='button' class='" + (taskWho === meName() ? "primary" : "ghost") + "' data-act='my-followups'>My follow-ups</button><select id='pf'><option value=''>Everyone</option>" + teamByName().map(function (p) { return "<option" + (taskWho === p.name ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</select><button type='button' class='ghost' data-act='followups-clear'" + (canClearFollowups ? "" : " disabled") + " title='" + esc(followClearTitle) + "'>Clear my follow-ups</button><span class='log'>Auto items are follow-ups or drafts. Nothing is emailed or texted.</span></div><div class='grid2'><div>";
     groups.forEach(function (g) {
       var ts = mine.filter(g[1]).sort(function (a, b) { return a.due < b.due ? -1 : 1; });
       if (g[0] === "Done" && !ts.length) return;
@@ -2842,6 +2846,10 @@
       return;
     }
     if (act === "today-out") { logToday(a.dataset.out, a.dataset.item, +id); return; }
+    if (act === "today-clear") { confirmClearToday(); return; }
+    if (act === "today-clear-ok") { clearTodayList(); return; }
+    if (act === "followups-clear") { confirmClearFollowups(); return; }
+    if (act === "followups-clear-ok") { clearFollowupsList(); return; }
     if (act === "add-task") { addTaskFromForm(); return; }
     if (act === "add-ship") { addShip(+id); return; }
     if (act === "del-ship") { delShip(+id); return; }
@@ -3845,6 +3853,118 @@
         }
       } else return;
       render();
+    } finally {
+      todayBusy = false;
+    }
+  }
+  function clearWhoLabel(who) {
+    return who + (String(who || "").slice(-1).toLowerCase() === "s" ? "'" : "'s");
+  }
+  function todayClearRows() {
+    if (!window.CRMToday || !todayWho || todayWho !== meName()) return [];
+    return CRMToday.items({ tasks: S.tasks, activity: S.activity, today: TODAY, who: todayWho });
+  }
+  function followupClearRows() {
+    if (!taskWho || taskWho !== meName()) return [];
+    return S.tasks.filter(function (task) { return !task.done && task.assignee === taskWho; });
+  }
+  function confirmClearList(spec) {
+    if (!spec.who) { toast(spec.pick); return; }
+    if (spec.who !== meName()) { toast(spec.own); return; }
+    if (!spec.rows.length) { toast(spec.empty); return; }
+    openModal("<h2>" + esc(spec.title) + "</h2><p>" + spec.body + "</p><div class='mactions'><button class='ghost' type='button' data-act='mclose'>Cancel</button><button class='danger' type='button' data-act='" + spec.ok + "'>" + esc(spec.title) + "</button></div>");
+  }
+  function confirmClearToday() {
+    var rows = todayClearRows();
+    confirmClearList({
+      who: todayWho,
+      rows: rows,
+      pick: "Pick a person before clearing a Today list.",
+      own: "You can clear only your own Today list.",
+      empty: "Nothing on this Today list to clear.",
+      title: "Clear my list",
+      ok: "today-clear-ok",
+      body: "Close all " + rows.length + " items on " + esc(clearWhoLabel(todayWho || "")) + " Today list? This can't be undone from here."
+    });
+  }
+  function confirmClearFollowups() {
+    var rows = followupClearRows();
+    var later = rows.filter(function (task) { return task.due > TODAY; }).length;
+    confirmClearList({
+      who: taskWho,
+      rows: rows,
+      pick: "Pick a person before clearing follow-ups.",
+      own: "You can clear only your own follow-ups.",
+      empty: "Nothing on this Follow-ups list to clear.",
+      title: "Clear my follow-ups",
+      ok: "followups-clear-ok",
+      body: "Close all " + rows.length + " open follow-ups on " + esc(clearWhoLabel(taskWho || "")) + " Follow-ups list? " + later + (later === 1 ? " is" : " are") + " not yet due. This can't be undone from here."
+    });
+  }
+  async function closeFollowUpRow(task, note) {
+    if (!task || task.done) return true;
+    var saved = await CRMDB.update("crm_tasks", task.id, { done: true, closed_at: new Date().toISOString(), closed_note: note }, "follow-up");
+    if (!saved) return false;
+    task.done = true;
+    return true;
+  }
+  async function closePlannedCall(planned) {
+    if (!planned || planned.kind !== "call_planned") return true;
+    var note = planned.note || "";
+    if (note.indexOf("Cleared from Today list") !== 0) note = "Cleared from Today list" + (note ? " | " + note : "");
+    var savedCall = await CRMDB.update("crm_activity", planned.id, { kind: "call_cleared", note: note }, "planned call");
+    if (!savedCall) return false;
+    var mapped = mapActivity(savedCall);
+    var at = S.activity.findIndex(function (item) { return item.id === planned.id; });
+    if (at >= 0) S.activity[at] = mapped;
+    else planned.kind = "call_cleared";
+    return true;
+  }
+  async function clearListedRows(rows, closeOne) {
+    var closed = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var ok = await closeOne(rows[i]);
+      if (!ok) return { closed: closed, failed: true, left: rows.length - closed };
+      closed += 1;
+    }
+    return { closed: closed, failed: false, left: 0 };
+  }
+  function reportClear(result) {
+    closeModal();
+    render();
+    if (result.failed) toast("Cleared " + result.closed + " items, then stopped. " + result.left + (result.left === 1 ? " is" : " are") + " still on the list.", "bad");
+    else toast("Cleared " + result.closed + " items.");
+  }
+  async function clearTodayList() {
+    if (todayBusy || !window.CRMToday) return;
+    var rows = todayClearRows();
+    if (!rows.length) { closeModal(); return; }
+    todayBusy = true;
+    try {
+      var result = await clearListedRows(rows, async function (row) {
+        if (row.type === "task") {
+          return closeFollowUpRow(S.tasks.find(function (item) { return item.id === row.id; }), "Cleared from Today list");
+        }
+        if (row.type === "call") {
+          return closePlannedCall(S.activity.find(function (item) { return item.id === row.id && item.kind === "call_planned"; }));
+        }
+        return true;
+      });
+      reportClear(result);
+    } finally {
+      todayBusy = false;
+    }
+  }
+  async function clearFollowupsList() {
+    if (todayBusy) return;
+    var rows = followupClearRows();
+    if (!rows.length) { closeModal(); return; }
+    todayBusy = true;
+    try {
+      var result = await clearListedRows(rows, function (task) {
+        return closeFollowUpRow(task, "Cleared from Follow-ups list");
+      });
+      reportClear(result);
     } finally {
       todayBusy = false;
     }
