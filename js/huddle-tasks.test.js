@@ -14,7 +14,7 @@ assert.deepStrictEqual(Tasks.peopleInOwner("RICH, ANNIE, LANDON, AMBER"), ["Anni
 assert.deepStrictEqual(Tasks.peopleInOwner("Annie, Annie"), ["Annie"]);
 assert.deepStrictEqual(Tasks.peopleInOwner("Rich Olson"), ["Rich"]);
 assert.deepStrictEqual(Tasks.peopleInOwner("Customer Service"), []);
-assert.deepStrictEqual(Tasks.peopleInOwner("Dan"), []);
+assert.deepStrictEqual(Tasks.peopleInOwner("Dan"), ["Dan"]);
 assert.deepStrictEqual(Tasks.peopleInOwner(""), []);
 assert.deepStrictEqual(Tasks.peopleInOwner(null), []);
 
@@ -85,9 +85,13 @@ assert.ok(html.indexOf("<h2>Tasks</h2>") < 0);
 assert.ok(html.indexOf("<h3>Annie</h3>") < html.indexOf("<h3>Rich</h3>"));
 assert.ok(html.indexOf("<h3>Rich</h3>") < html.indexOf("<h3>Landon</h3>"));
 assert.ok(html.indexOf("<h3>Landon</h3>") < html.indexOf("<h3>Amber</h3>"));
+assert.ok(html.indexOf("<h3>Amber</h3>") < html.indexOf("<h3>Josh</h3>"));
+assert.ok(html.indexOf("<h3>Josh</h3>") < html.indexOf("<h3>Dan</h3>"));
 assert.ok(html.indexOf("open ·") > 0);
 assert.ok(html.indexOf("overdue") > 0);
 assert.ok(html.indexOf(" done") > 0);
+assert.ok(html.indexOf(" open quotes") > 0);
+assert.ok(html.indexOf("done · ") < html.indexOf("open quotes") || html.indexOf(" done · ") > 0);
 assert.ok(html.indexOf("Shared quote follow-up") > 0);
 assert.ok(html.indexOf("Review the price sheet") > 0);
 assert.ok(html.indexOf("Show all") > 0);
@@ -97,13 +101,13 @@ assert.ok(html.indexOf("&lt;script&gt;") > 0);
 assert.strictEqual(html.indexOf("<button"), -1);
 assert.strictEqual(html.indexOf("<input"), -1);
 assert.strictEqual(html.indexOf("checkbox"), -1);
-assert.ok(html.indexOf("Not on this huddle") < 0);
+assert.ok(html.indexOf("Not on this huddle") > 0);
 assert.ok(html.indexOf("Service desk") < 0);
 assert.ok(html.indexOf("<h3>Patrick</h3>") < 0);
 
 var blank = Tasks.summarize([], TODAY);
 blank.forEach(function (row) {
-  assert.deepStrictEqual(row.counts, { open: 0, overdue: 0, dueToday: 0, comingDue: 0, done: 0 });
+  assert.deepStrictEqual(row.counts, { open: 0, overdue: 0, dueToday: 0, comingDue: 0, done: 0, openQuotes: 0 });
   assert.strictEqual(row.callouts.length, 0);
   assert.strictEqual(row.open.length, 0);
 });
@@ -116,7 +120,7 @@ assert.strictEqual(Tasks.rosterName("Amber"), "Amber");
 assert.strictEqual(Tasks.rosterName(" amber "), "Amber");
 assert.strictEqual(Tasks.rosterName("Rich Olson"), "Rich");
 assert.strictEqual(Tasks.rosterName("Patrick, Annie"), "Annie");
-assert.strictEqual(Tasks.rosterName("Dan"), "");
+assert.strictEqual(Tasks.rosterName("Dan"), "Dan");
 assert.strictEqual(Tasks.rosterName(""), "");
 assert.strictEqual(Tasks.rosterName(null), "");
 
@@ -132,7 +136,8 @@ assert.deepStrictEqual(added.row, {
 });
 assert.strictEqual(Tasks.newTaskRow("Amber", "Send it", "2026-11-16").row.due, "2026-11-16");
 assert.strictEqual(Tasks.newTaskRow("Rich Olson", "File it", null).row.owner, "Rich");
-assert.strictEqual(Tasks.newTaskRow("Dan", "Nope", "").error, "owner");
+assert.strictEqual(Tasks.newTaskRow("Dan", "Nope", "").row.owner, "Dan");
+assert.strictEqual(Tasks.newTaskRow("Customer Service", "Nope", "").error, "owner");
 assert.strictEqual(Tasks.newTaskRow("Amber", "  ", "2026-11-16").error, "text");
 assert.strictEqual(Tasks.newTaskRow("Amber", "X", "11/16/2026").error, "due");
 assert.strictEqual(Object.prototype.hasOwnProperty.call(added.row, "updated_at"), false);
@@ -166,7 +171,7 @@ assert.ok(live.indexOf("checked") < 0);
 assert.ok(live.indexOf("&lt;script&gt;") > 0);
 assert.ok(live.indexOf("Already filed") < 0);
 assert.ok(live.indexOf("Finished today") < 0);
-assert.ok(live.indexOf("Not on this huddle") < 0);
+assert.ok(live.indexOf("Not on this huddle") > 0);
 
 function card(html, name) {
   var start = html.indexOf("<h3>" + name + "</h3>");
@@ -207,10 +212,24 @@ var followHtml = Tasks.followupHtml([
   { id: 2, title: "Email today", assignee: "Annie", due: "2026-11-04", done: false },
   { id: 3, title: "Done already", assignee: "Annie", due: "2026-11-01", done: true }
 ], "2026-11-04");
-assert.ok(followHtml.indexOf("Follow-ups due today / overdue: 1 / ") >= 0);
-assert.ok(followHtml.indexOf("overdue-count bad") >= 0);
-assert.ok(followHtml.indexOf("Call Acme") >= 0);
+assert.ok(followHtml.indexOf("Follow-ups &amp; Tasks") >= 0);
+assert.ok(followHtml.indexOf("Annie</a>: 2 follow-ups, 0 overdue tasks, 0 quotes working") >= 0);
+assert.ok(followHtml.indexOf("Call Acme") < 0);
 assert.ok(followHtml.indexOf("Email today") < 0);
 assert.ok(followHtml.indexOf("Done already") < 0);
+
+var quoted = Tasks.attachOpenQuotes(Tasks.summarize([], TODAY), [
+  { sales_rep: "Annie", stage: "working_on_quote" },
+  { sales_rep: "Annie", stage: "quote_sent" },
+  { sales_rep: "Annie", stage: "customer_po" },
+  { sales_rep: "Landon", stage: "quote_sent" }
+]);
+var annieQuotes = quoted.filter(function (row) { return row.name === "Annie"; })[0];
+assert.strictEqual(annieQuotes.counts.openQuotes, 2);
+var quoteHtml = Tasks.sectionHtml(quoted, "");
+assert.ok(quoteHtml.indexOf("0 open · ") >= 0);
+assert.ok(quoteHtml.indexOf("0 overdue") >= 0);
+assert.ok(quoteHtml.indexOf("0 done · 2 open quotes") >= 0);
+assert.ok(quoteHtml.indexOf("1 open quotes") >= 0);
 
 console.log("huddle-tasks tests passed");

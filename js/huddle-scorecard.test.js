@@ -52,14 +52,14 @@ var loads = Card.countLoads({
   weekDays: 3,
   wonStageKeys: won,
   deals: [
-    { id: 1, stage: "delivered", est_delivery_date: "2026-11-04", est_ship_date: "2026-11-03", sales_rep: "Rich", custom: { driver: "patrick" } },
-    { id: 1, stage: "delivered", est_delivery_date: "2026-11-04", custom: { driver: "Patrick" } },
-    { id: 2, stage: "shipped", est_delivery_date: "", est_ship_date: "2026-11-03", sales_rep: "Landon", custom: {} },
-    { id: 3, stage: "delivered", est_delivery_date: "2026-11-02", custom: { delivered_by: "Sam" } },
-    { id: 4, stage: "delivered", est_delivery_date: "2026-11-05", custom: { driver: "Patrick" } },
-    { id: 5, stage: "quote_sent", est_delivery_date: "2026-11-04", custom: { driver: "Patrick" } },
-    { id: 6, stage: "delivered", est_delivery_date: "2026-11-04", custom: { _status: "lost", driver: "Patrick" } },
-    { id: 7, stage: "paid", est_delivery_date: "2026-10-30", custom: { truck_driver: "Amber" } }
+    { id: 1, stage: "delivered", est_delivery_date: "2026-11-04", est_ship_date: "2026-11-03", sales_rep: "Rich", delivery_method: "own_truck", custom: { driver: "patrick" } },
+    { id: 1, stage: "delivered", est_delivery_date: "2026-11-04", delivery_method: "own_truck", custom: { driver: "Patrick" } },
+    { id: 2, stage: "shipped", est_delivery_date: "", est_ship_date: "2026-11-03", sales_rep: "Landon", delivery_method: "own_truck", custom: {} },
+    { id: 3, stage: "delivered", est_delivery_date: "2026-11-02", delivery_method: "own_truck", custom: { delivered_by: "Sam" } },
+    { id: 4, stage: "delivered", est_delivery_date: "2026-11-05", delivery_method: "own_truck", custom: { driver: "Patrick" } },
+    { id: 5, stage: "quote_sent", est_delivery_date: "2026-11-04", delivery_method: "own_truck", custom: { driver: "Patrick" } },
+    { id: 6, stage: "delivered", est_delivery_date: "2026-11-04", delivery_method: "own_truck", custom: { _status: "lost", driver: "Patrick" } },
+    { id: 7, stage: "paid", est_delivery_date: "2026-10-30", delivery_method: "own_truck", custom: { truck_driver: "Amber" } }
   ]
 });
 assert.strictEqual(loads.noneLogged, false);
@@ -74,6 +74,27 @@ assert.deepStrictEqual(loads.people.map(function (p) { return p.name + ":" + p.y
   "Amber:0:0",
   "Sam:0:1"
 ]);
+assert.deepStrictEqual(loads.unset, { yesterday: 0, week: 0 });
+
+var filtered = Card.countLoads({
+  yesterday: "2026-11-04",
+  weekStart: "2026-11-02",
+  weekEnd: "2026-11-04",
+  weekDays: 3,
+  wonStageKeys: won,
+  deals: [
+    { id: 21, stage: "delivered", est_delivery_date: "2026-11-04", delivery_method: "own_truck", custom: { driver: "Patrick" } },
+    { id: 22, stage: "delivered", est_delivery_date: "2026-11-04", delivery_method: "carrier", custom: { driver: "Patrick" } },
+    { id: 23, stage: "delivered", est_delivery_date: "2026-11-04", delivery_method: "vendor_ship", custom: {} },
+    { id: 24, stage: "delivered", est_delivery_date: "2026-11-04", custom: {} },
+    { id: 25, stage: "shipped", est_ship_date: "2026-11-03", delivery_method: "", custom: {} }
+  ]
+});
+assert.strictEqual(filtered.yesterday.actual, 1);
+assert.strictEqual(filtered.week.actual, 1);
+assert.deepStrictEqual(filtered.unset, { yesterday: 1, week: 2 });
+assert.strictEqual(filtered.people[0].name, "Patrick");
+assert.strictEqual(filtered.people[0].yesterday, 1);
 
 var emptyLoads = Card.countLoads({
   yesterday: "2026-11-04",
@@ -93,7 +114,7 @@ var outside = Card.countLoads({
   weekEnd: "2026-11-04",
   weekDays: 3,
   wonStageKeys: won,
-  deals: [{ id: 8, stage: "delivered", est_delivery_date: "2026-10-28", custom: {} }]
+  deals: [{ id: 8, stage: "delivered", est_delivery_date: "2026-10-28", delivery_method: "own_truck", custom: {} }]
 });
 assert.strictEqual(outside.noneLogged, false);
 assert.strictEqual(outside.yesterday.actual, 0);
@@ -127,7 +148,7 @@ var snap = Card.build({
   weekDays: scored.weekDays,
   lastWeek: scored.lastWeek,
   deals: [
-    { id: 10, stage: "delivered", est_delivery_date: "2026-11-04", custom: { driver: "<Patrick>" } }
+    { id: 10, stage: "delivered", est_delivery_date: "2026-11-04", delivery_method: "own_truck", custom: { driver: "<Patrick>" } }
   ],
   wonStageKeys: won,
   team: scored.team.cells,
@@ -164,6 +185,8 @@ assert.ok(html.indexOf("Customer service") > -1);
 assert.ok(html.indexOf("Financial snapshot") > -1);
 assert.ok(html.indexOf("Logistics") > -1);
 assert.ok(html.indexOf("in-house loads delivered") > -1);
+assert.ok(html.indexOf("Delivery type not set") > -1);
+assert.ok(html.indexOf("3rd Party Ship and Vendor Ship are left out") > -1);
 assert.ok(html.indexOf("Order fulfillment") > -1);
 assert.ok(html.indexOf("Vendor performance") > -1);
 assert.ok(html.indexOf("On time delivery") > -1);
@@ -181,7 +204,7 @@ assert.ok(html.indexOf("huddleSalesSlot") > -1);
 assert.ok(html.indexOf("Command center") < 0);
 assert.ok(html.indexOf("&lt;Patrick&gt;") > -1);
 assert.ok(html.indexOf("22592") < 0);
-assert.ok(html.indexOf("does not recompute") > -1);
+assert.ok(html.indexOf("Logistics load counts use the current Delivery value") > -1);
 var hiddenFinance = Card.sectionHtml({ snapshot: snap, note: "", showFinancial: false });
 assert.ok(hiddenFinance.indexOf("Customer service") > -1);
 assert.ok(hiddenFinance.indexOf("Financial snapshot") < 0);

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truck load builder | Driven Solutions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tools.css">
+</head>
+<body>
+<header class="site-header">
+  <a href="https://drivensol.com"><img src="../assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions" width="92" height="69"></a>
+  <nav aria-label="Packaging tools">
+    <a href="index.html" data-embed-keep>Tools</a>
+    <a href="calculator.html" data-embed-keep>Calculator</a>
+    <a href="bag-calculator.html" data-embed-keep>Bag calculator</a>
+    <a href="box-size.html" data-embed-keep>Box size</a>
+    <a href="pallet-builder.html" data-embed-keep>Pallet builder</a>
+    <a href="truck-load.html" data-embed-keep aria-current="page">Truck load</a>
+    <a href="delivery-zone.html" data-embed-keep>Truck zone</a>
+    <a href="send-drawing.html" data-embed-keep>Send a drawing</a>
+  </nav>
+</header>
+<main class="wrap">
+  <h1>Truck load builder</h1>
+  <p class="lede">Build a load for Driven’s own box truck. Inside cargo box is 284 in long × 98 in wide × 89 in high. Payload is 12,000 lb (26,000 lb GVWR, about 17,900 lb empty). Add pallets, including custom sizes. This page does not price freight.</p>
+  <div class="grid">
+    <section class="card">
+      <h2>Pallets</h2>
+      <div id="rows"></div>
+      <div class="actions">
+        <button type="button" id="addRow">Add pallet row</button>
+        <button type="button" class="ghost" id="saveBtn">Save build</button>
+        <button type="button" class="ghost" id="pdfBtn">Download sheet</button>
+        <button type="button" class="ghost" id="quoteBtn">Request a quote</button>
+      </div>
+      <p class="status" id="truckStatus" role="status"></p>
+    </section>
+    <section class="card">
+      <h2>What fits</h2>
+      <div class="kv" id="truckOut"></div>
+      <div id="capOut"></div>
+      <div id="warns"></div>
+      <h3>Top view</h3>
+      <div class="diagram" id="topView"></div>
+      <h3>Side view</h3>
+      <div class="diagram" id="sideView"></div>
+    </section>
+  </div>
+</main>
+<footer class="wrap site-foot"><p>Driven Solutions · River Falls, WI · own truck within 35 miles</p></footer>
+<script src="js/config.js"></script>
+<script src="js/truck-load.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/lead-gate.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/truck-load-page.js"></script>
+</body>
+</html>

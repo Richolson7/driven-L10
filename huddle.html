@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Morning Huddle — Driven Solutions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="preconnect" href="https://igaylyhkssahczubiztb.supabase.co">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700;800&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/driven-shell.css">
 <style>
@@ -124,12 +128,35 @@ tr.team th,tr.team td{border-top:2px solid var(--g);font-weight:700}
 .gate-card .linkbtn{display:block;width:100%;background:none;border:0;color:var(--g);text-align:center;margin:2px 0 8px;cursor:pointer}
 .gate-msg{min-height:1.3em;margin:8px 0 0}
 .gate-msg.bad{color:var(--red)}
+.huddle-cal{background:#1A1A1A;border:1px solid #39FF14;border-radius:8px;padding:12px 14px 14px;margin:0 0 18px;font-family:Montserrat,Barlow,sans-serif}
+.huddle-cal h2,.huddle-cal h3,.huddle-cal h4{font-family:"Barlow Condensed",sans-serif;margin:0}
+.huddle-cal h2{color:#39FF14;font-size:1.7rem;letter-spacing:.04em;font-weight:700}
+.hc-head p{margin:2px 0 10px;color:#C6C6CA;font-size:13px}
+.hc-days{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hc-day{background:#141416;border:1px solid #3A3A40;border-radius:6px;padding:10px}
+.hc-day h3{color:#39FF14;font-size:1.25rem;letter-spacing:.04em}
+.hc-day h3 span{color:#C6C6CA;font-weight:600;font-size:1rem}
+.hc-row{margin-top:8px}
+.hc-row h4{color:#F4F4F2;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.hc-row ul{list-style:none;margin:4px 0 0;padding:0}
+.hc-row li{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;padding:3px 0;border-bottom:1px solid #2A2A2E}
+.hc-kind{color:#39FF14;font-size:12px;font-weight:700;min-width:4.6rem}
+.hc-meta,.hc-empty,.hc-crm{color:#C6C6CA;font-size:12px}
+.hc-crm{border:1px solid #39FF14;border-radius:3px;padding:0 4px;color:#39FF14}
+.hc-del{margin-left:auto;padding:2px 8px;font-size:12px}
+.hc-form{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px}
+.hc-form label{display:flex;flex-direction:column;gap:3px;color:#C6C6CA;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.hc-form input,.hc-form select{background:#141416;color:#F4F4F2;border:1px solid #3A3A40;border-radius:4px;padding:6px 8px;font:14px/1.3 Barlow,sans-serif;text-transform:none;letter-spacing:0;font-weight:400}
+.hc-form button{background:#39FF14;color:#1A1A1A;border:0;font-weight:700;padding:7px 12px}
+.hc-status{flex-basis:100%;margin:0;color:#C6C6CA;font-size:13px}
+.hc-status.bad{color:#FF7466}
+@media (max-width:800px){.hc-days{grid-template-columns:1fr}}
 </style>
 <script src="js/crm-session-boot.js"></script>
 </head>
 <body>
 <header class="driven-site-header" id="driven-site-header">
-  <a class="driven-logo" href="index.html" aria-label="Driven Solutions home"><img src="assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions" width="92" height="69"></a>
+  <a class="driven-logo" href="https://drivensol.com" aria-label="Driven Solutions website"><img src="assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions" width="92" height="69"></a>
   <nav class="driven-nav" id="driven-nav" aria-label="Driven"></nav>
 </header>
 <div class="huddle-head">
@@ -182,13 +209,15 @@ tr.team th,tr.team td{border-top:2px solid var(--g);font-weight:700}
     <p id="status" role="status"></p>
   </div>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/crm-db.js"></script>
-<script src="js/crm-auth.js"></script>
-<script src="js/huddle-score.js"></script>
-<script src="js/huddle-scorecard.js"></script>
-<script src="js/huddle-tasks.js"></script>
-<script src="js/huddle.js"></script>
-<script src="js/driven-nav.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script defer src="js/crm-db.js"></script>
+<script defer src="js/crm-auth.js"></script>
+<script defer src="js/driven-page-cache.js"></script>
+<script defer src="js/huddle-score.js"></script>
+<script defer src="js/huddle-scorecard.js"></script>
+<script defer src="js/huddle-tasks.js"></script>
+<script defer src="js/huddle-calendar.js"></script>
+<script defer src="js/huddle.js"></script>
+<script defer src="js/driven-nav.js"></script>
 </body>
 </html>

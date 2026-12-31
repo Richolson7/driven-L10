@@ -4,10 +4,11 @@
    Sections: state, load, prefs, automations, quotes, views, events, boot. */
 (function () {
   "use strict";
-  if (!window.CRMDB || !window.CRMQuote || !window.CRMOrders) return;
+  if (!window.CRMDB || !window.CRMQuote || !window.CRMOrders || !window.CRMOpsFields) return;
 
   var Q = window.CRMQuote;
   var Orders = window.CRMOrders;
+  var Ops = window.CRMOpsFields;
   var T = new Date(); T.setHours(0, 0, 0, 0);
   function iso(x) { x = new Date(x); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); }
   var TODAY = iso(T);
@@ -71,6 +72,7 @@
     { k: "driven_po_url", l: "Driven PO #", t: "text", g: "Order" },
     { k: "est_ship_date", l: "Estimated ship date", t: "date", g: "Order" },
     { k: "est_delivery_date", l: "Estimated delivery date", t: "date", g: "Order" },
+    { k: "delivery_method", l: "Delivery", t: "delivery", g: "Order" },
     { k: "invoice_sent_date", l: "Invoice sent date", t: "date", g: "Billing" },
     { k: "paid_date", l: "Paid date", t: "date", g: "Billing" },
     { k: "notes", l: "Notes", t: "area", g: "Notes", wide: 1 }
@@ -79,7 +81,7 @@
   var NUM_KEYS = { price_per_unit: 1, quantity: 1, vendor_price_per_unit: 1, vendor_quantity: 1, freight: 1, ship_to_id: 1, vendor_id: 1, company_id: 1 };
 
   var editingContactId = null;
-  var S = { theme: "dark", view: "pipeline", calcReturn: "", meId: null, authEmail: "", authLocked: false, entered: false, stages: [], team: [], rules: [], fields: [], companies: [], contacts: [], shipTos: [], deals: [], tasks: [], activity: [], stepRows: [], targets: [], outreach: [], products: [], messages: [], sequenceNote: "", targetsNote: "", quotesNote: "", linesNote: "", productsNote: "", messagesNote: "", feedback: "" };
+  var S = { theme: "dark", view: "open-quotes", calcReturn: "", meId: null, authEmail: "", authLocked: false, entered: false, stages: [], team: [], rules: [], fields: [], companies: [], contacts: [], shipTos: [], deals: [], tasks: [], activity: [], stepRows: [], targets: [], outreach: [], products: [], messages: [], sequenceNote: "", targetsNote: "", quotesNote: "", linesNote: "", productsNote: "", messagesNote: "", feedback: "" };
   function rememberCalcReturn(fromView) {
     if (!fromView || fromView === "calculator") return;
     S.calcReturn = fromView;
@@ -294,7 +296,10 @@
       vendor_invoice: c._vendor_invoice || row.vendor_po_number || "",
       vendor_invoice_url: c._vendor_invoice_url || row.bill_url || "",
       driven_invoice: c._driven_invoice || "",
-      driven_invoice_url: c._driven_invoice_url || ""
+      driven_invoice_url: c._driven_invoice_url || "",
+      thank_you_sent: row.thank_you_sent === true,
+      delivery_method: Ops.normalizeDelivery(row.delivery_method) || null,
+      qb_docs: []
     };
     if (d.quote && d.quote.lines && d.quote.lines[0]) {
       var line = d.quote.lines[0];
@@ -370,27 +375,26 @@
     S.tasks = by.crm_tasks.map(mapTask);
     S.activity = by.crm_activity.map(mapActivity).sort(function (a, b) { return a.id < b.id ? 1 : -1; });
     S.stepRows = by.crm_sequence_steps;
-    var targets = await CRMDB.db.from("target_accounts").select("id,company,city,state,industry_tag,contact_name,contact_title,contact_email,contact_phone,owner").limit(200);
+    var extras = await Promise.all([
+      CRMDB.db.from("target_accounts").select("id,company,city,state,industry_tag,contact_name,contact_title,contact_email,contact_phone,owner").limit(200),
+      CRMDB.db.from("driven_outreach").select("id,company,contact,email,status,notes,owner").limit(200),
+      CRMDB.db.from("crm_products").select("id,qbo_item_id,sku,name,description,category,unit,default_price,active").order("name"),
+      CRMDB.db.from("crm_qb_items").select("qb_item_id,name,unit_price,purchase_cost,active").order("name").limit(400),
+      CRMDB.db.from("crm_messages").select("id,deal_id,company_id,channel,direction,to_address,subject,status,status_at,provider,provider_message_id,created_at").order("created_at", { ascending: false }).limit(300),
+      loadQuoteTables().then(function () { return loadDealLines(); }).then(function () { return loadInvoiceDocs(); })
+    ]);
+    var targets = extras[0];
     S.targets = targets.error ? [] : (targets.data || []);
     S.targetsNote = targets.error ? ("Target accounts did not load: " + CRMDB.explain(targets.error)) : (!S.targets.length ? "Target accounts are hidden until you sign in." : "");
-    var out = await CRMDB.db.from("driven_outreach").select("id,company,contact,email,status,notes,owner").limit(200);
+    var out = extras[1];
     S.outreach = out.error ? [] : (out.data || []);
-    var probe = await CRMDB.db.from("crm_quotes").select("id").limit(1);
-    quotesApi = !probe.error;
-    S.quotesNote = probe.error ? "The quote header is stored on the deal until the crm_quotes migration is applied. Price, quantity, vendor, freight, and description still save on the deal itself." : "";
-    if (quotesApi) await loadQuoteTables();
-    var lineProbe = await CRMDB.db.from("crm_order_lines").select("id").limit(1);
-    if (lineProbe.error) lineProbe = await CRMDB.db.from("crm_deal_lines").select("id").limit(1);
-    linesApi = !lineProbe.error;
-    S.linesNote = lineProbe.error ? "Order lines are stored on each deal until the crm_deal_lines migration is applied. Revenue, cost, profit, and margin are calculated and are not stored." : "";
-    if (linesApi) await loadDealLines();
-    var prodProbe = await CRMDB.db.from("crm_products").select("id,qbo_item_id,sku,name,description,category,unit,default_price,active").order("name");
+    var prodProbe = extras[2];
     productsApi = !prodProbe.error;
     S.products = prodProbe.error ? [] : (prodProbe.data || []);
     S.productsNote = prodProbe.error ? "The product catalog is not in the database yet. Descriptions stay free text until the crm_products migration is applied. Nothing was imported." : "";
-    var itemProbe = await CRMDB.db.from("crm_qb_items").select("qb_item_id,name,unit_price,purchase_cost,active").order("name").limit(400);
+    var itemProbe = extras[3];
     S.qbItems = itemProbe.error ? [] : (itemProbe.data || []).filter(function (item) { return item.active !== false && item.name; });
-    var msgProbe = await CRMDB.db.from("crm_messages").select("*").order("created_at", { ascending: false }).limit(300);
+    var msgProbe = extras[4];
     messagesApi = !msgProbe.error;
     S.messages = msgProbe.error ? [] : (msgProbe.data || []);
     S.messagesNote = msgProbe.error ? "Email and text status is off. crm_messages is not in the database yet, and this page still sends nothing." : "";
@@ -398,6 +402,50 @@
       $("#view").innerHTML = "<p class='banner'>No pipeline stages came back from crm_stages.</p>";
       return false;
     }
+    return true;
+  }
+
+  function crmCacheState() {
+    return {
+      stages: S.stages, team: S.team, rules: S.rules, fields: S.fields, companies: S.companies,
+      contacts: S.contacts, shipTos: S.shipTos, deals: S.deals, tasks: S.tasks, activity: S.activity,
+      stepRows: S.stepRows, targets: S.targets, outreach: S.outreach, products: S.products,
+      qbItems: S.qbItems, messages: S.messages, sequenceNote: S.sequenceNote, targetsNote: S.targetsNote,
+      quotesNote: S.quotesNote, linesNote: S.linesNote, productsNote: S.productsNote, messagesNote: S.messagesNote,
+      quotesApi: quotesApi, linesApi: linesApi, productsApi: productsApi, messagesApi: messagesApi
+    };
+  }
+
+  function restoreCrmCache(email) {
+    if (!window.DrivenPageCache) return false;
+    var cached = DrivenPageCache.get("crm", email);
+    if (!cached || !cached.stages || !cached.stages.length) return false;
+    S.stages = cached.stages;
+    S.team = cached.team || [];
+    S.rules = cached.rules || [];
+    S.fields = cached.fields || [];
+    S.companies = cached.companies || [];
+    S.contacts = cached.contacts || [];
+    S.shipTos = cached.shipTos || [];
+    S.deals = cached.deals || [];
+    S.tasks = cached.tasks || [];
+    S.activity = cached.activity || [];
+    S.stepRows = cached.stepRows || [];
+    S.targets = cached.targets || [];
+    S.outreach = cached.outreach || [];
+    S.products = cached.products || [];
+    S.qbItems = cached.qbItems || [];
+    S.messages = cached.messages || [];
+    S.sequenceNote = cached.sequenceNote || "";
+    S.targetsNote = cached.targetsNote || "";
+    S.quotesNote = cached.quotesNote || "";
+    S.linesNote = cached.linesNote || "";
+    S.productsNote = cached.productsNote || "";
+    S.messagesNote = cached.messagesNote || "";
+    quotesApi = !!cached.quotesApi;
+    linesApi = !!cached.linesApi;
+    productsApi = !!cached.productsApi;
+    messagesApi = !!cached.messagesApi;
     return true;
   }
 
@@ -410,8 +458,10 @@
     };
   }
   async function loadQuoteTables() {
-    var headers = await CRMDB.db.from("crm_quotes").select("*");
-    if (headers.error) { quotesApi = false; S.quotesNote = "Could not read crm_quotes. " + CRMDB.explain(headers.error); return; }
+    var headers = await CRMDB.db.from("crm_quotes").select("id,deal_id,company_id,ship_to_id,contact_id,number,rep,quote_date,valid_days,status,sent_date,customer_po,freight,terms,board_stage,created_at,archived_at");
+    if (headers.error) { quotesApi = false; S.quotesNote = "The quote header is stored on the deal until the crm_quotes migration is applied. Price, quantity, vendor, freight, and description still save on the deal itself."; return; }
+    quotesApi = true;
+    S.quotesNote = "";
     (headers.data || []).forEach(function (h) {
       var d = dealById(h.deal_id);
       if (!d) return;
@@ -433,7 +483,9 @@
     var res = await CRMDB.db.from("crm_order_lines").select("*").order("position");
     if (res.error) res = await CRMDB.db.from("crm_deal_lines").select("*").order("position");
     if (res.error) res = await CRMDB.db.from("crm_deal_lines").select("id,deal_id,product_id,position,line_date,description,invoice_number,sales_rep,category,vendor_id,quantity,unit,sell_price,qb_invoice_id,qb_item_id,created_at,updated_at").order("position");
-    if (res.error) { linesApi = false; S.linesNote = "Could not read order lines. " + CRMDB.explain(res.error); return; }
+    if (res.error) { linesApi = false; S.linesNote = "Order lines are stored on each deal until the crm_deal_lines migration is applied. Revenue, cost, profit, and margin are calculated and are not stored."; return; }
+    linesApi = true;
+    S.linesNote = "";
     var byDeal = {};
     (res.data || []).forEach(function (l) { (byDeal[l.deal_id] = byDeal[l.deal_id] || []).push(lineFromDb(l)); });
     Object.keys(byDeal).forEach(function (id) {
@@ -449,6 +501,18 @@
         return CRMLines.mergeStored(line, backup || prior[i] || null);
       });
     });
+  }
+  async function loadInvoiceDocs() {
+    var res = await CRMDB.db.from("crm_deal_invoice_docs").select("deal_id,doc_number").limit(4000);
+    if (res.error) res = await CRMDB.db.from("crm_qb_invoices").select("deal_id,doc_number").not("deal_id", "is", null).limit(4000);
+    if (res.error) return;
+    var byDeal = {};
+    (res.data || []).forEach(function (row) {
+      if (!row || row.deal_id == null || !row.doc_number) return;
+      var id = String(row.deal_id);
+      (byDeal[id] = byDeal[id] || []).push(String(row.doc_number));
+    });
+    S.deals.forEach(function (d) { d.qb_docs = byDeal[String(d.id)] || []; });
   }
 
   function prefsKey() { return "driven-crm-prefs:" + S.meId; }
@@ -785,6 +849,7 @@
       return "<select " + a + "><option value=''>" + (ships.length ? "Choose…" : "Add a ship-to on the company first") + "</option>" + ships.map(function (s) { return "<option value='" + s.id + "'" + (+v === s.id ? " selected" : "") + ">" + esc(s.label + ": " + s.address) + "</option>"; }).join("") + "</select>";
     }
     if (f.t === "rep") return "<select " + a + "><option value=''>Choose…</option>" + repChoices(v).map(function (r) { return "<option" + (v === r ? " selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select>";
+    if (f.t === "delivery") return Ops.selectHtml(v, a);
     if (f.t === "area") return "<textarea " + a + ">" + esc(v) + "</textarea>";
     if (f.t === "number") return "<input type='number' step='any' " + a + " value='" + esc(v) + "'>";
     if (f.t === "date") return "<input type='date' " + a + " value='" + esc(v) + "'>";
@@ -794,6 +859,7 @@
     if (el.type === "checkbox") return el.checked;
     if (type === "company" || type === "vendor" || type === "shipto" || NUM_KEYS[el.dataset.k] || NUM_KEYS[el.dataset.g]) return el.value === "" ? null : +el.value;
     if (type === "number") return el.value === "" ? null : +el.value;
+    if (type === "delivery") return Ops.normalizeDelivery(el.value) || null;
     return el.value === "" ? (type === "date" ? null : "") : el.value;
   }
   function snapshotOrder(d, force) {
@@ -1084,7 +1150,7 @@
     });
   }
 
-  var VIEW_CAT = { today: "sales", training: "train", pipeline: "sales", "quote-board": "sales", companies: "sales", vendors: "sales", docs: "admin", tasks: "sales", "sales-marketing": "sales", routes: "ops", calendar: "ops", orders: "ops", reorder: "ops", automations: "admin", sequences: "sales", setup: "admin", calculator: "cs", commissions: "acct", "customer-portal": "cs" };
+  var VIEW_CAT = { "open-quotes": "sales", today: "sales", training: "train", pipeline: "sales", "quote-board": "sales", companies: "sales", vendors: "sales", docs: "admin", tasks: "sales", "sales-marketing": "sales", routes: "ops", calendar: "ops", orders: "ops", reorder: "ops", automations: "admin", sequences: "sales", setup: "admin", calculator: "cs", commissions: "acct", "customer-portal": "cs" };
 
   function pinChrome() {
     var narrow = window.matchMedia && window.matchMedia("(max-width: 820px)").matches;
@@ -1142,6 +1208,7 @@
     var tn = $("#todayCount"); if (tn) { tn.hidden = !todayN; tn.textContent = todayN; }
     var quoteN = window.CRMQuoteBoard ? CRMQuoteBoard.cards({ deals: S.deals, companies: S.companies }).length : 0;
     var qn = $("#quoteBoardCount"); if (qn) { qn.hidden = !quoteN; qn.textContent = quoteN; }
+    var oq = $("#openQuotesCount"); if (oq) { oq.hidden = !quoteN; oq.textContent = quoteN; }
     var pq = pendingQueue().length;
     var sc = $("#seqCount"); if (sc) { sc.hidden = !pq; sc.textContent = pq; }
     var rc = $("#reorderCount");
@@ -1161,8 +1228,8 @@
     if (window.CRMCommissions) CRMCommissions.syncNav();
     var calcCat = S.calcCat || "";
     if (S.view === "calculator" && view && view.dataset.calcTheme === theme && view.dataset.calcCat === calcCat && view.querySelector("iframe.calc-frame")) return;
-    var views = { today: vToday, pipeline: vPipeline, "quote-board": vQuoteBoard, companies: vCompanies, vendors: function () { if (window.CRMVendors) CRMVendors.render(); }, docs: vDocs, tasks: vTasks, "sales-marketing": function () { if (window.CRMSalesMarketing) CRMSalesMarketing.render(CRMDB.db); }, routes: function () { if (window.CRMRoutes) CRMRoutes.show(CRMDB.db, S.companies, S.shipTos); else $("#view").innerHTML = "<p class='banner'>Route planner did not load. Reload the page.</p>"; }, calendar: vCalendar, orders: vOrders, reorder: vReorder, automations: vAutomations, sequences: vSequences, setup: vSetup, calculator: vCalculator, training: vTraining, commissions: function () { if (window.CRMCommissions) CRMCommissions.render(); }, "customer-portal": customerPortalView };
-    (views[S.view] || vPipeline)();
+    var views = { "open-quotes": vOpenQuotes, today: vToday, pipeline: vPipeline, "quote-board": vQuoteBoard, companies: vCompanies, vendors: function () { if (window.CRMVendors) CRMVendors.render(); }, docs: vDocs, tasks: vTasks, "sales-marketing": function () { if (window.CRMSalesMarketing) CRMSalesMarketing.render(CRMDB.db); }, routes: function () { if (window.CRMRoutes) CRMRoutes.show(CRMDB.db, S.companies, S.shipTos); else $("#view").innerHTML = "<p class='banner'>Route planner did not load. Reload the page.</p>"; }, calendar: vCalendar, orders: vOrders, reorder: vReorder, automations: vAutomations, sequences: vSequences, setup: vSetup, calculator: vCalculator, training: vTraining, commissions: function () { if (window.CRMCommissions) CRMCommissions.render(); }, "customer-portal": customerPortalView };
+    (views[S.view] || vOpenQuotes)();
     if (keepScroll) {
       var y = scrollY;
       var dy = drawerY;
@@ -1474,7 +1541,8 @@
     if (d.stage === "quote_sent" && d.quote_sent_date) due = "Quoted " + between(d.quote_sent_date, TODAY) + "d ago";
     var host = countedOnHost(d) ? dealById(d.on_quote) : null;
     if (host) due = "On quote " + ((host.quote && host.quote.number) || "combined");
-    return "<button class='card" + (isWon(d) ? " won" : "") + "' draggable='true' data-id='" + d.id + "' data-open-deal='" + d.id + "'><div class='co'>" + esc(c.name || "No company") + "</div><div class='desc' title='" + esc(Q.quickBooksDescription(d, S.products) || dealTitle(d)) + "'>" + esc(dealTitle(d)) + "</div><div class='row'><span class='money'>" + (val(d) ? money(val(d)) : "Needs pricing") + "</span><span class='" + mgClass(m) + "'>" + (m == null ? "" : pct(m) + " margin") + "</span></div><div class='foot'><span>" + esc(d.sales_rep || "No rep") + "</span><span class='" + (due ? "due" : "") + "'>" + (due || (age + "d in stage")) + "</span></div></button>";
+    var inv = Ops.invoiceCardLabel(d);
+    return "<button class='card" + (isWon(d) ? " won" : "") + "' draggable='true' data-id='" + d.id + "' data-open-deal='" + d.id + "'><div class='co'>" + esc(c.name || "No company") + "</div><div class='desc' title='" + esc(Q.quickBooksDescription(d, S.products) || dealTitle(d)) + "'>" + esc(dealTitle(d)) + "</div>" + (inv ? "<div class='inv'>" + esc(inv) + "</div>" : "") + "<div class='row'><span class='money'>" + (val(d) ? money(val(d)) : "Needs pricing") + "</span><span class='" + mgClass(m) + "'>" + (m == null ? "" : pct(m) + " margin") + "</span></div><div class='foot'><span>" + esc(d.sales_rep || "No rep") + "</span><span class='" + (due ? "due" : "") + "'>" + (due || (age + "d in stage")) + "</span></div></button>";
   }
   function wireDrag() {
     var dragId = null;
@@ -1508,7 +1576,8 @@
     ["Quote", "Vendor", "Order", "Billing", "Notes"].forEach(function (g) {
       h += "<fieldset><legend>" + g + "</legend><div class='fields'>" + DEAL_FIELDS.filter(function (f) { return f.g === g; }).map(function (f) {
         var shown = f.k === "description" ? Q.briefFieldValue(d, S.products) : d[f.k];
-        return "<div class='f" + (f.wide ? " wide" : "") + (nextMiss.indexOf(f.k) >= 0 ? " missing" : "") + "'><label>" + esc(f.l) + (nextMiss.indexOf(f.k) >= 0 ? " <span class='req'>needed next</span>" : "") + "</label>" + inputFor(f, shown, d, "data-k") + "</div>";
+        var needDelivery = f.k === "delivery_method" && !d.delivery_method;
+        return "<div class='f" + (f.wide ? " wide" : "") + (nextMiss.indexOf(f.k) >= 0 || needDelivery ? " missing" : "") + "'><label>" + esc(f.l) + (nextMiss.indexOf(f.k) >= 0 ? " <span class='req'>needed next</span>" : "") + (needDelivery ? " <span class='req'>needed</span>" : "") + "</label>" + inputFor(f, shown, d, "data-k") + "</div>";
       }).join("") + "</div>";
       if (g === "Quote") {
         h += companyFactsHtml(d.company_id);
@@ -1539,10 +1608,7 @@
   }
   function invoiceBoxesHtml(d) {
     var drivenNo = d.driven_invoice || "";
-    if (!drivenNo) {
-      var lineInv = linesOf(d).map(function (l) { return l.invoice_number; }).filter(Boolean)[0];
-      drivenNo = lineInv || "";
-    }
+    if (!drivenNo) drivenNo = Ops.invoiceNumbers(d)[0] || "";
     var vendorNo = d.vendor_invoice || d.vendor_po_number || "";
     var vendorUrl = d.vendor_invoice_url || d.bill_url || "";
     var h = "<fieldset><legend>Driven Invoice</legend><div class='fields'>";
@@ -1568,6 +1634,17 @@
     if (!ok) return false;
     if ($("#drawer").dataset.deal === String(d.id)) openDeal(d.id);
     else if ($("#drawer").dataset.quote === String(d.id)) openQuote(d.id);
+    return true;
+  }
+  async function saveQuoteDelivery(el) {
+    var d = dealById(+el.dataset.delivery);
+    if (!d) return;
+    var value = Ops.normalizeDelivery(el.value) || null;
+    d.delivery_method = value;
+    var ok = await saveDealColumns(d, { delivery_method: value }, "delivery");
+    if (!ok) return false;
+    if ($("#drawer").dataset.quote === String(d.id)) openQuote(d.id);
+    else if ($("#drawer").dataset.deal === String(d.id)) openDeal(d.id);
     return true;
   }
   function productLinesHtml(d) {
@@ -1974,7 +2051,7 @@
     h += "<div class='panel tablewrap orders-scroll'><table class='olog'><thead><tr>";
     h += th("Line Created Date", "lineDate") + th("Customer", "customer") + th("Product Description", "description") + th("Invoice #", "invoice") + th("Sales Rep", "rep") + th("Category", "category") + th("Vendor", "vendor") + th("Qty Ordered", "qty") + th("Unit", "unit") + th("Vendor Price (ea)", "vendorPrice") + th("Freight Cost ($)", "freight") + th("Sell Price (ea)", "sellPrice");
     h += "<th>Order Revenue ($)</th><th>Vendor Cost ($)</th><th>Overall Cost ($)</th><th>Gross Profit ($)</th><th>Margin %</th>";
-    h += th("Stage", "stage") + th("Customer PO", "po") + th("Driven PO", "drivenPo") + th("Vendor Invoice", "vendorInvoice") + th("Est. ship", "estShip") + th("Est. delivery", "estDelivery") + th("Invoice sent", "invoiceSent") + th("Paid", "paid") + "<th>Invoice payment</th><th>Bill</th><th></th></tr></thead><tbody>";
+    h += th("Stage", "stage") + th("Customer PO", "po") + th("Driven PO", "drivenPo") + th("Vendor Invoice", "vendorInvoice") + th("Est. ship", "estShip") + th("Est. delivery", "estDelivery") + th("Invoice sent", "invoiceSent") + th("Paid", "paid") + "<th>Thank-you sent</th><th>Invoice payment</th><th>Bill</th><th></th></tr></thead><tbody>";
     if (!rows.length) h += "<tr><td colspan='28' class='empty'>No lines in this view. An order line shows up when a deal reaches Customer PO, or choose All lines.</td></tr>";
     rows.forEach(function (r) {
       var id = "data-ol='" + r.dealId + ":" + r.index;
@@ -2002,6 +2079,7 @@
       h += "<td><input type='date' data-od='" + r.dealId + ":est_delivery_date' value='" + esc(r.estDelivery) + "' aria-label='Est delivery'></td>";
       h += "<td><input type='date' data-od='" + r.dealId + ":invoice_sent_date' value='" + esc(r.invoiceSent) + "' aria-label='Invoice sent'></td>";
       h += "<td><input type='date' data-od='" + r.dealId + ":paid_date' value='" + esc(r.paid) + "' aria-label='Paid'></td>";
+      h += "<td><input type='checkbox' data-od='" + r.dealId + ":thank_you_sent' aria-label='Thank-you sent'" + ((dealById(r.dealId) || {}).thank_you_sent ? " checked" : "") + "></td>";
       h += "<td>" + (window.CRMSupply ? CRMSupply.chip(r.dealId) : "") + "</td>";
       h += "<td>" + ((dealById(r.dealId) || {}).bill_url ? "<a href='" + esc((dealById(r.dealId) || {}).bill_url) + "' target='_blank' rel='noopener'>Bill</a>" : "<input data-od='" + r.dealId + ":bill_url' placeholder='Bill link' aria-label='Bill link'>") + "</td>";
       h += "<td><button class='linkbtn' data-open-deal='" + r.dealId + "'>Deal</button></td></tr>";
@@ -2119,6 +2197,13 @@
       return "<tr class='click" + (on ? " on" : "") + "' data-act='q-pick-product' data-id='" + dealId + "' data-i='" + index + "' data-product='" + p.id + "'><td>" + esc(quoteProductSku(p)) + "</td><td>" + esc(String(quoteProductDesc(p)).replace(/\s+/g, " ")) + "</td></tr>";
     }).join("");
   }
+  function vOpenQuotes() {
+    if (!window.CRMQuoteBoard) {
+      $("#view").innerHTML = "<p class='banner'>Open quotes did not load. Reload the page.</p>";
+      return;
+    }
+    CRMQuoteBoard.showHome({ deals: S.deals, companies: S.companies, tasks: S.tasks });
+  }
   function vQuoteBoard() {
     if (!window.CRMQuoteBoard) {
       $("#view").innerHTML = "<p class='banner'>Quote Board did not load. Reload the page.</p>";
@@ -2176,7 +2261,8 @@
       "<div class='f'><label>Quote sent date</label><input type='date' data-q='sent_date' value='" + esc(q.sent_date || "") + "'></div>" +
       "<div class='f'><label>Valid for (days)</label><input type='number' data-q='valid' value='" + esc(q.valid || 30) + "'></div>" +
       "<div class='f'><label>Freight</label><input type='number' step='any' data-q='freight' value='" + esc(q.freight == null ? "" : q.freight) + "'></div>" +
-      "<div class='f'><label>Customer PO #</label><input data-q='po' value='" + esc(q.po || "") + "'></div></div></fieldset>";
+      "<div class='f'><label>Customer PO #</label><input data-q='po' value='" + esc(q.po || "") + "'></div>" +
+      "<div class='f" + (!d.delivery_method ? " missing" : "") + "'><label>Delivery" + (!d.delivery_method ? " <span class='req'>needed</span>" : "") + "</label>" + Ops.selectHtml(d.delivery_method, "data-delivery='" + d.id + "'") + "</div></div></fieldset>";
     h += "<fieldset><legend>Line items</legend>";
     if (S.productsNote) h += "<p class='log'>" + esc(S.productsNote) + "</p>";
     var math = dealMath(d);
@@ -2390,6 +2476,51 @@
     drawerSaveChain = drawerSaveChain.then(function () { return run; }, function () { return run; });
     return run;
   }
+  function readQuoteEditor(d) {
+    var dr = $("#drawer");
+    if (!dr || dr.dataset.quote !== String(d.id) || !d.quote) return false;
+    var heads = dr.querySelectorAll("[data-q]");
+    for (var h = 0; h < heads.length; h++) {
+      applyQuoteEdit(d, { part: "head", key: heads[h].dataset.q, value: controlValue(heads[h]) });
+    }
+    var lines = dr.querySelectorAll("[data-ql]");
+    for (var i = 0; i < lines.length; i++) {
+      applyQuoteEdit(d, { part: "line", raw: lines[i].dataset.ql, value: controlValue(lines[i]) });
+    }
+    var invoices = dr.querySelectorAll("[data-inv]");
+    for (var n = 0; n < invoices.length; n++) {
+      var key = invoices[n].dataset.inv;
+      var value = String(invoices[n].value || "").trim();
+      d[key] = value;
+      if (key === "vendor_invoice_url") d.bill_url = value;
+    }
+    var delivery = dr.querySelector("[data-delivery]");
+    if (delivery) d.delivery_method = Ops.normalizeDelivery(delivery.value) || null;
+    return true;
+  }
+  function quoteDealPatch(d) {
+    var patch = Object.assign({}, Q.headerBackfill(d.quote, d));
+    patch.company_id = d.quote.company_id || null;
+    patch.ship_to_id = d.quote.ship_to_id || null;
+    patch.sales_rep = d.quote.rep || "";
+    patch.quote_sent_date = d.quote.sent_date || null;
+    patch.freight = d.quote.freight == null || d.quote.freight === "" ? null : d.quote.freight;
+    patch.customer_po_number = d.quote.po || "";
+    patch.delivery_method = d.delivery_method || null;
+    var line = d.quote.lines && d.quote.lines[0];
+    if (line) {
+      if (line.price != null && line.price !== "") patch.price_per_unit = line.price;
+      if (line.qty != null && line.qty !== "") {
+        patch.quantity = line.qty;
+        patch.vendor_quantity = line.qty;
+      }
+      if (line.vendor_id != null && line.vendor_id !== "") patch.vendor_id = line.vendor_id;
+      if (line.cost != null && line.cost !== "") patch.vendor_price_per_unit = line.cost;
+    }
+    patch.custom = dealBag(d);
+    if (d.vendor_invoice_url) patch.bill_url = d.vendor_invoice_url;
+    return patch;
+  }
   function controlEdited(el) {
     if (!el || el === document.body) return false;
     if (el.type === "checkbox" || el.type === "radio") return el.checked !== el.defaultChecked;
@@ -2531,6 +2662,40 @@
     }
   });
 
+  function openFeedback() {
+    openModal("<h2>Send feedback</h2><p class='log'>This goes to Rich. One sentence is enough.</p><div class='f'><textarea id='fbText' style='min-height:180px' placeholder='What is broken, confusing, slow, or missing?'>" + esc(S.feedback) + "</textarea></div><p class='log' id='fbStatus' role='status'></p><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='primary' data-act='fb-save'>Send feedback</button></div>");
+  }
+  function feedbackStatus(text, bad) {
+    var el = $("#fbStatus");
+    if (el) { el.textContent = text; el.style.color = bad ? "var(--bad)" : ""; }
+    toast(text, bad ? "bad" : "ok");
+  }
+  async function sendFeedback() {
+    var box = $("#fbText");
+    var message = box ? String(box.value || "").trim() : "";
+    if (!message) { feedbackStatus("Write the feedback before sending.", true); return; }
+    if (message.length > 4000) { feedbackStatus("Feedback must be 4000 characters or fewer.", true); return; }
+    var email = String(S.authEmail || "").trim().toLowerCase();
+    if (!email || !window.CRMDB) { feedbackStatus("Feedback did not send. Sign in and try again.", true); return; }
+    S.feedback = message;
+    var res = await CRMDB.db.from("cc_feedback").insert({
+      section_key: "crm",
+      page_url: location.href,
+      user_name: meName(),
+      user_email: email,
+      message: message,
+      status: "new"
+    });
+    if (res.error) {
+      feedbackStatus("Feedback did not send. " + CRMDB.explain(res.error), true);
+      return;
+    }
+    S.feedback = "";
+    try { localStorage.removeItem("driven-crm-feedback"); } catch (e) {}
+    if (box) box.value = "";
+    closeModal();
+    toast("Feedback sent.", "ok");
+  }
   function handle(a, e) {
     var act = a.dataset.act;
     var id = a.dataset.id;
@@ -2700,9 +2865,8 @@
     if (act === "seq-skip") { seqAction(id, "skip"); return; }
     if (act === "seq-stop") { seqAction(id, "stop"); return; }
     if (act === "signout") { signOut(); return; }
-    if (act === "feedback") { openModal("<h2>Feedback for Rich</h2><div class='f'><textarea id='fbText' style='min-height:180px'>" + esc(S.feedback) + "</textarea></div><div class='mactions'><button class='ghost' data-act='fb-save'>Save notes</button><button class='ghost' data-act='fb-copy'>Copy</button></div>"); return; }
-    if (act === "fb-save") { S.feedback = $("#fbText").value; localStorage.setItem("driven-crm-feedback", S.feedback); closeModal(); toast("Notes saved in this browser."); return; }
-    if (act === "fb-copy") { S.feedback = $("#fbText").value; localStorage.setItem("driven-crm-feedback", S.feedback); navigator.clipboard && navigator.clipboard.writeText(S.feedback).then(function () { toast("Copied."); }, function () { toast("Select the text and copy it."); }); return; }
+    if (act === "feedback") { openFeedback(); return; }
+    if (act === "fb-save") { sendFeedback(); return; }
     if (act === "add-target") { openTargetPicker(); return; }
     if (act === "target-add") { addTarget(+id); return; }
     if (act === "voice") { openModal("<h2>Talk it in</h2><p>The test page's AI filler is not connected. Save the note onto the company instead.</p><div class='f'><label>Company</label>" + companyPick({ id: "vCo", placeholder: "Search customers" }) + "</div><div class='f'><textarea id='vText' style='min-height:120px'></textarea></div><div class='mactions'><button class='ghost' data-act='mclose'>Cancel</button><button class='primary' data-act='voice-note'>Save as note</button></div>"); return; }
@@ -3929,6 +4093,7 @@
     gateHold = true;
     admitEmail = "";
     try { await CRMDB.db.auth.signOut(); } catch (e) { /* still hide the CRM */ }
+    if (window.DrivenPageCache) DrivenPageCache.clear();
     showGate("Signed out.");
     gateHold = false;
   }
@@ -3941,7 +4106,26 @@
     if (admitEmail === key) return;
     admitEmail = key;
     var gen = ++sessionGen;
-    setGateMsg("Checking " + email + "…");
+    var painted = restoreCrmCache(key);
+    if (painted) {
+      S.authEmail = email;
+      S.authLocked = true;
+      var cachedPerson = S.team.find(function (t) { return String(t.email || "").toLowerCase() === key && t.active !== false; });
+      if (cachedPerson) S.meId = cachedPerson.id;
+      var gate0 = $("#authGate");
+      var shell0 = $("#shell");
+      if (gate0) gate0.hidden = true;
+      if (shell0) shell0.hidden = false;
+      document.documentElement.classList.add("crm-has-session");
+      document.documentElement.dataset.crmGate = "signed-in";
+      paintWho();
+      var asked0 = new URLSearchParams(location.search).get("view");
+      if (asked0 && VIEW_CAT[asked0]) S.view = asked0;
+      render();
+      setSaveState("Showing the last CRM while it refreshes…", "");
+    } else {
+      setGateMsg("Checking " + email + "…");
+    }
     async function lookupTeam() {
       var pattern = email.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
       return CRMDB.db.from("crm_team").select("id,name,email,team,alert_via,active").ilike("email", pattern).eq("active", true).limit(2);
@@ -3954,13 +4138,14 @@
       var why = res.error
         ? ("Could not confirm " + email + " on the team. " + CRMDB.explain(res.error))
         : (email + " is not an active Driven team address. No CRM data was loaded.");
+      if (window.DrivenPageCache) DrivenPageCache.clear(email);
       await rejectSession(why);
       return;
     }
     S.authEmail = email;
     S.authLocked = true;
     S.meId = mine.id;
-    setSaveState("Loading…", "");
+    if (!painted) setSaveState("Loading…", "");
     var ok = await loadAll();
     if (gen !== sessionGen) return;
     if (ok) {
@@ -3987,15 +4172,6 @@
     if (!ok) return;
     await loadPrefs();
     if (gen !== sessionGen) return;
-    await expireOldQuotes();
-    if (gen !== sessionGen) return;
-    await runAutomations();
-    if (gen !== sessionGen) return;
-    if (window.CRMVendors) await CRMVendors.load();
-    if (window.CRMCommissions) await CRMCommissions.load();
-    if (window.CRMSupply) await CRMSupply.load();
-    if (window.CRMPortal) await CRMPortal.load();
-    if (window.CRMPortalOrders) await CRMPortalOrders.load();
     var asked = new URLSearchParams(location.search).get("view");
     if (asked === "vendors") { location.replace("vendors.html"); return; }
     if (asked === "calculator" && new URLSearchParams(location.search).get("from") === "vendors") {
@@ -4004,9 +4180,23 @@
     }
     if (asked && VIEW_CAT[asked]) S.view = asked;
     render();
-    if (window.CRMMessages) await CRMMessages.start(CRMDB.db, toast);
+    if (window.DrivenPageCache) DrivenPageCache.set("crm", crmCacheState(), email);
     var signedIn = S.team.find(function (t) { return t.id === +S.meId; });
     setSaveState("Signed in as " + (signedIn ? signedIn.name : email) + " · " + email, "ok");
+    Promise.all([
+      expireOldQuotes(),
+      runAutomations(),
+      window.CRMVendors ? CRMVendors.load() : null,
+      window.CRMCommissions ? CRMCommissions.load() : null,
+      window.CRMSupply ? CRMSupply.load() : null,
+      window.CRMPortal ? CRMPortal.load() : null,
+      window.CRMPortalOrders ? CRMPortalOrders.load() : null,
+      window.CRMMessages ? CRMMessages.start(CRMDB.db, toast) : null
+    ]).then(function () {
+      if (gen !== sessionGen) return;
+      render();
+      if (window.DrivenPageCache) DrivenPageCache.set("crm", crmCacheState(), email);
+    }).catch(function () {});
   }
   function openTargetPicker() {
     if (!S.targets.length) { toast(S.targetsNote || "No target accounts are visible."); return; }
@@ -4081,8 +4271,9 @@
     if (el.dataset.textok) { saveTextOk(+el.dataset.textok, el.checked); return; }
     if (el.dataset.setup) { saveSetup(+el.dataset.id, el.dataset.setup, el.checked); return; }
     if (el.dataset.ol) { saveOrderCell(el.dataset.ol, el.value); return; }
-    if (el.dataset.od) { saveOrderDeal(el.dataset.od, el.value); return; }
+    if (el.dataset.od) { saveOrderDeal(el.dataset.od, el.type === "checkbox" ? el.checked : el.value); return; }
     if (el.dataset.inv) { trackDrawerSave(function () { return saveInvoiceField(el); }); return; }
+    if (el.dataset.delivery) { trackDrawerSave(function () { return saveQuoteDelivery(el); }); return; }
     var dr = el.closest("#drawer");
     if (dr && dr.dataset.quote && (el.dataset.q || el.dataset.ql)) {
       var d = dealById(+dr.dataset.quote);
@@ -4196,7 +4387,7 @@
     }
     d[f.k] = v;
     var patch = {};
-    patch[f.k] = DATE_KEYS[f.k] ? (v || null) : v;
+    patch[f.k] = DATE_KEYS[f.k] || f.k === "delivery_method" ? (v || null) : v;
     if (f.k === "description") {
       var typed = v == null ? "" : String(v).trim();
       var keepLine = d.quote && d.quote.lines && d.quote.lines[0];
@@ -4339,6 +4530,7 @@
     }
     var v = value === "" ? null : value;
     if (field === "company_id") v = value === "" ? null : +value;
+    if (field === "thank_you_sent") v = value === true;
     var prev = d[field];
     d[field] = field === "customer_po_number" ? (value || "") : v;
     var patch = {};

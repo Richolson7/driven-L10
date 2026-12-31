@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pallet calculator | Driven Solutions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tools.css">
+</head>
+<body>
+<header class="site-header">
+  <a href="https://drivensol.com"><img src="../assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions" width="92" height="69"></a>
+  <nav aria-label="Packaging tools"></nav>
+</header>
+<main class="wrap">
+  <h1>Pallet calculator</h1>
+  <p class="lede">Pallet load calculation. Enter pallet size, case size and weight, and the max load height and weight. The result is cases per layer, layers, total units, and total weight. For the layout drawing, use the <a href="pallet-builder.html" data-embed-keep>pallet builder</a>.</p>
+  <div class="grid">
+    <section class="card">
+      <h2>Load</h2>
+      <div class="row">
+        <label>Pallet length in<input id="palL" type="number" step="any" value="48"></label>
+        <label>Pallet width in<input id="palW" type="number" step="any" value="40"></label>
+        <label>Pallet height in<input id="palH" type="number" step="any" value="5.5"></label>
+        <label>Pallet weight lb<input id="palWt" type="number" step="any" value="40"></label>
+        <label>Case length in<input id="caseL" type="number" step="any" value="12"></label>
+        <label>Case width in<input id="caseW" type="number" step="any" value="10"></label>
+        <label>Case height in<input id="caseH" type="number" step="any" value="8"></label>
+        <label>Case weight lb<input id="caseWt" type="number" step="any" value="5"></label>
+        <label>Max load height in<input id="maxH" type="number" step="any" value="60"></label>
+        <label>Max load weight lb<input id="maxWt" type="number" step="any" value="2000"></label>
+      </div>
+      <label style="flex-direction:row;align-items:center;gap:8px"><input id="rotate" type="checkbox" checked style="width:auto;min-height:0"> Rotate cases on the deck</label>
+      <div class="actions">
+        <button type="button" id="saveBtn">Save build</button>
+        <button type="button" class="ghost" id="pdfBtn">Download sheet</button>
+        <button type="button" class="ghost" id="quoteBtn">Request a quote</button>
+      </div>
+      <p class="status" id="calcStatus" role="status"></p>
+    </section>
+    <section class="card">
+      <h2>Load calculation</h2>
+      <div class="kv" id="palOut"></div>
+      <p class="formula">Cases per layer = how many case footprints fit on the pallet, using the better of the two flat orientations when rotate is on. Layers = the smaller of the height limit and the weight limit. Height limit = floor((max load height − pallet height) ÷ case height). Weight limit = floor((max load weight − pallet weight) ÷ (cases per layer × case weight)). Total units = cases per layer × layers. Total weight = pallet weight + total units × case weight.</p>
+    </section>
+  </div>
+</main>
+<footer class="wrap site-foot"><p>Driven Solutions · River Falls, WI · own truck within 35 miles</p></footer>
+<script src="js/config.js"></script>
+<script src="js/pallet-load.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/lead-gate.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/pallet-calculator.js"></script>
+</body>
+</html>

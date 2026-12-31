@@ -49,6 +49,36 @@ assert.ok(html.indexOf("Requested") >= 0);
 assert.ok(html.indexOf(Board.FLAG_TEXT) >= 0);
 assert.ok(html.indexOf("4h") >= 0);
 
+var home = Board.homeHtml({
+  companies: [{ id: 1, name: "Kempf Paper" }],
+  tasks: [{ deal_id: 71, company_id: 1, due: "2026-12-30", done: false }],
+  deals: [
+    {
+      id: 71, company_id: 1, stage: "working_on_quote", status: "open", sales_rep: "Annie",
+      created_at: "2026-12-20T15:00:00Z",
+      quote: { date: "2026-12-20", rep: "Annie", board_stage: "working", created_at: "2026-12-20T15:00:00Z", lines: [{ desc: "red splicing tape", new_product: true }] }
+    },
+    {
+      id: 72, company_id: 1, stage: "quote_sent", status: "open", sales_rep: "Landon",
+      created_at: "2026-12-29T18:00:00Z",
+      quote: { date: "2026-12-29", rep: "Landon", board_stage: "sent", created_at: "2026-12-29T18:00:00Z", lines: [{ desc: "Stretch wrap", product_id: 4 }] }
+    }
+  ]
+}, "2026-12-29T20:00:00Z");
+assert.ok(home.indexOf("Open Quotes Today") >= 0);
+assert.ok(home.indexOf("Kempf Paper") >= 0);
+assert.ok(home.indexOf("red splicing tape") >= 0);
+assert.ok(home.indexOf(Board.FLAG_TEXT) >= 0);
+assert.ok(home.indexOf("2026-12-30") >= 0);
+assert.ok(home.indexOf("oq-overdue") >= 0);
+assert.ok(home.indexOf("data-act='open-quote'") >= 0);
+assert.ok(home.indexOf("Annie") < home.indexOf("Landon"));
+assert.strictEqual(Board.homeHtml({ deals: [], companies: [], tasks: [] }).indexOf("No open quotes") >= 0, true);
+var app = fs.readFileSync(path.join(__dirname, "crm-app.js"), "utf8");
+assert.ok(app.indexOf('view: "open-quotes"') >= 0);
+var crmHome = fs.readFileSync(path.join(__dirname, "..", "crm.html"), "utf8");
+assert.ok(crmHome.indexOf('data-view="open-quotes"') >= 0);
+
 var crm = fs.readFileSync(path.join(__dirname, "..", "crm.html"), "utf8");
 var pipelineAt = crm.indexOf('data-view="pipeline"');
 var boardAt = crm.indexOf('data-view="quote-board"');

@@ -155,25 +155,27 @@
   }
   function thankYous(feed) {
     var orders = (feed.deals || []).filter(function (deal) {
-      return ORDER_STAGES.indexOf(deal.stage) >= 0;
+      return deal.stage === "shipped" || deal.stage === "delivered" || deal.stage === "invoice_sent" || deal.stage === "paid";
     });
-    var logged = (feed.activity || []).filter(function (row) {
-      return /handwritten thank/i.test(String(row.note || ""));
-    });
-    if (!logged.length) {
+    var logged = orders.filter(function (deal) { return deal.thank_you_sent === true; });
+    if (!orders.length) {
+      return {
+        value: null,
+        orders: 0,
+        reason: "No shipped orders are on file, so the thank-you rate is pending."
+      };
+    }
+    if (!logged.length && !(feed.deals || []).some(function (deal) { return deal.thank_you_sent === true || deal.thank_you_sent === false; })) {
       return {
         value: null,
         orders: orders.length,
         reason: "Handwritten thank-yous are not logged on orders yet. Amber owns this. Target is 100% of orders."
       };
     }
-    var deals = {};
-    logged.forEach(function (row) { if (row.deal_id) deals[row.deal_id] = true; });
-    var done = Object.keys(deals).length;
     return {
-      value: orders.length ? pct(done, orders.length) : null,
+      value: pct(logged.length, orders.length),
       orders: orders.length,
-      reason: done + " of " + orders.length + " orders have a logged handwritten thank-you."
+      reason: logged.length + " of " + orders.length + " shipped orders have a handwritten thank-you logged."
     };
   }
   function reviews(feed) {
@@ -234,8 +236,8 @@
       on_time_delivery: model.on_time.reason
     };
     next.owner_metrics = {
-      annie_quote_time: model.weeks.w4 && model.weeks.w4.quote_time,
-      annie_reason: model.weeks.w4 ? model.weeks.w4.quote_reason : "",
+      annie_quote_time: model.quote_count ? model.quote_time : null,
+      annie_reason: model.quote_count ? model.quote_count + " quotes, average weekday hours from Working On Quote to Quote Sent." : "No quote has both a Working On Quote start and a Quote Sent time.",
       reviews: model.reviews,
       thank_yous: model.thank_yous,
       vendor: model.vendor

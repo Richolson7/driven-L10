@@ -9,7 +9,7 @@
   var Tasks = window.HuddleTasks;
   var board = document.getElementById("board");
   var statusEl = document.getElementById("status");
-  if (!Score || !Card || !Tasks || !window.CRMDB || !board) {
+  if (!Score || !Card || !Tasks || !window.HuddleCalendar || !window.CRMDB || !board) {
     if (board) board.textContent = "The huddle scripts did not load. Reload the page.";
     return;
   }
@@ -186,6 +186,16 @@
       if (priv) snapshot = Card.overlayPrivate(snapshot, priv);
       else snapshot = Card.hidePrivate(snapshot);
     }
+    if (snapshot) {
+      snapshot.loads = Card.countLoads({
+        yesterday: snapshot.yesterday || result.yesterday,
+        weekStart: snapshot.weekStart || result.weekStart,
+        weekEnd: snapshot.weekEnd || result.weekEnd,
+        weekDays: snapshot.weekDays || result.weekDays,
+        deals: deals,
+        wonStageKeys: wonKeys
+      });
+    }
     return {
       snapshot: snapshot,
       huddleDay: decision.displayDay,
@@ -254,9 +264,10 @@
       sales += "<label>" + esc(who + " · " + (METRIC_LABEL[g.metric] || g.metric) + " / " + g.period) + "<input data-goal-id='" + g.id + "' type='number' min='0' step='1' value='" + esc(g.target) + "'></label>";
     });
     sales += "<button type='submit'>Save goals</button></form></details>";
-    var html = Card.sectionHtml(scorecard || { snapshot: null, huddleDay: result.today, note: "", showPrivateFinance: seesPrivateFinance(me), live: true });
+    var html = "<div id='huddleCalendarHost'></div>";
+    html += Card.sectionHtml(scorecard || { snapshot: null, huddleDay: result.today, note: "", showPrivateFinance: seesPrivateFinance(me), live: true });
     html = html.replace("<div id='huddleSalesSlot'></div>", sales);
-    html += Tasks.followupHtml(followups || [], today || "");
+    html += Tasks.followupHtml(followups || [], today || "", { tasks: window.__huddleTasks || [], deals: window.__huddleDeals || [] });
     html += Tasks.sectionHtml(taskSummary, taskNote, {
       interactive: true,
       owner: Tasks.rosterName(me && me.name)
@@ -275,6 +286,9 @@
       e.preventDefault();
       onAddTask(taskForm);
     });
+    if (window.HuddleCalendar && CRMDB.db) {
+      HuddleCalendar.mount(CRMDB.db, me, today || Score.chicagoToday(new Date()));
+    }
   }
 
   function taskMessage(kind) {
@@ -381,24 +395,47 @@
 
   async function loadActivitySince(sinceIso) {
     var page = 1000;
-    var from = 0;
-    var all = [];
-    for (;;) {
-      var res = await CRMDB.db.from("crm_activity").select("kind,by_user,at,external_id").gte("at", sinceIso).order("id", { ascending: true }).range(from, from + page - 1);
-      if (res.error) return { data: all, error: res.error };
-      var rows = res.data || [];
-      all = all.concat(rows);
-      if (rows.length < page) return { data: all, error: null };
-      from += page;
-      if (from >= 20000) return { data: all, error: { message: "Activity in this window stopped at 20,000 rows." } };
+    var cols = "kind,by_user,at,external_id";
+    var first = await CRMDB.db.from("crm_activity").select(cols, { count: "exact" }).gte("at", sinceIso).order("id", { ascending: true }).range(0, page - 1);
+    if (first.error) return { data: [], error: first.error };
+    var all = first.data || [];
+    var total = typeof first.count === "number" ? first.count : all.length;
+    if (all.length < page || total <= page) return { data: all, error: null };
+    var jobs = [];
+    for (var from = page; from < total && from < 20000; from += page) {
+      jobs.push(CRMDB.db.from("crm_activity").select(cols).gte("at", sinceIso).order("id", { ascending: true }).range(from, from + page - 1));
     }
+    var pages = await Promise.all(jobs);
+    for (var i = 0; i < pages.length; i++) {
+      if (pages[i].error) return { data: all, error: pages[i].error };
+      all = all.concat(pages[i].data || []);
+    }
+    return { data: all, error: null };
+  }
+
+  function paintHuddleCache(email) {
+    if (!window.DrivenPageCache) return false;
+    var cached = DrivenPageCache.get("huddle", email);
+    if (!cached || !cached.result || !cached.me) return false;
+    me = cached.me;
+    showShell();
+    window.__huddleTasks = cached.tasks || [];
+    window.__huddleDeals = cached.deals || [];
+    renderBoard(cached.result, cached.goals || [], cached.notes || [], cached.taskSummary, cached.taskNote, cached.patrick, cached.scorecard, cached.followups || [], cached.today || "");
+    setStatus("Showing the last huddle while it refreshes…");
+    return true;
   }
 
   async function load() {
     if (window.CRMAuth && CRMAuth.isRecovery()) { showGate(); return; }
-    setStatus("Checking sign-in…");
-    var sessionRes = await CRMDB.db.auth.getSession();
-    var session = sessionRes.data && sessionRes.data.session;
+    var cachedEmail = window.DrivenPageCache ? DrivenPageCache.sessionEmail() : "";
+    if (cachedEmail) paintHuddleCache(cachedEmail);
+    else setStatus("Checking sign-in…");
+    var session = window.DrivenPageCache && DrivenPageCache.readSession();
+    if (!session) {
+      var sessionRes = await CRMDB.db.auth.getSession();
+      session = sessionRes.data && sessionRes.data.session;
+    }
     var email = session && session.user && session.user.email;
     if (!email) { showGate(); return; }
     var pattern = email.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
@@ -413,6 +450,7 @@
       held = true;
       if (window.CRMAuth) CRMAuth.hold(true);
       try { await CRMDB.db.auth.signOut(); } catch (e) { /* still hide the numbers */ }
+      if (window.DrivenPageCache) DrivenPageCache.clear(email);
       showGate();
       if (window.CRMAuth) CRMAuth.setMessage(why, "bad");
       held = false;
@@ -421,22 +459,16 @@
     }
     me = person;
     showShell();
-    setStatus("Loading yesterday…");
-    var goalsRes = await CRMDB.db.from("huddle_goals").select("id,company,scope,rep,metric,period,target,active").eq("company", "driven").eq("active", true);
-    if (goalsRes.error) {
-      board.innerHTML = "<p class='lead'>The huddle goals are not in the database yet. Apply 20261027130000_huddle_goals.sql, then reload. Nothing was loaded from deals or activity.</p>";
-      setStatus(CRMDB.explain(goalsRes.error), true);
-      armCapture();
-      return;
-    }
+    if (!cachedEmail) setStatus("Loading yesterday…");
     var since = new Date();
     since.setDate(since.getDate() - 21);
     var today = Score.chicagoToday(new Date());
     var patrickWeekStart = Score.weekStartMonday(today);
     var results = await Promise.all([
+      CRMDB.db.from("huddle_goals").select("id,company,scope,rep,metric,period,target,active").eq("company", "driven").eq("active", true),
       loadActivitySince(since.toISOString()),
       CRMDB.db.from("crm_quotes").select("id,deal_id,rep,sent_date").not("sent_date", "is", null).limit(2000),
-      CRMDB.db.from("crm_deals").select("id,sales_rep,stage,stage_changed_at,price_per_unit,quantity,quote_sent_date,est_ship_date,est_delivery_date,custom").limit(2000),
+      CRMDB.db.from("crm_deals").select("id,sales_rep,stage,stage_changed_at,price_per_unit,quantity,quote_sent_date,est_ship_date,est_delivery_date,delivery_method,custom").limit(2000),
       CRMDB.db.from("crm_stages").select("key,position,active").eq("active", true).order("position"),
       CRMDB.db.from("driven_outreach_tally").select("day,owner,dials,emails").gte("day", since.toISOString().slice(0, 10)).limit(500),
       CRMDB.db.from("driven_tasks").select("id,text,owner,due,done").limit(2000),
@@ -444,6 +476,14 @@
       CRMDB.db.from("dashboard_data").select("truck_checks").eq("id", "driven_cmd").maybeSingle(),
       CRMDB.db.from("vmi_shipments").select("ship_date").gte("ship_date", patrickWeekStart).lte("ship_date", today).limit(2000)
     ]);
+    var goalsRes = results[0];
+    if (goalsRes.error) {
+      board.innerHTML = "<p class='lead'>The huddle goals are not in the database yet. Apply 20261027130000_huddle_goals.sql, then reload. Nothing was loaded from deals or activity.</p>";
+      setStatus(CRMDB.explain(goalsRes.error), true);
+      armCapture();
+      return;
+    }
+    results = results.slice(1);
     var activity = results[0].data || [];
     var quotes = results[1].error ? [] : (results[1].data || []);
     var deals = results[2].error ? [] : (results[2].data || []);
@@ -474,7 +514,9 @@
       taskRows = results[5].data || [];
       if (taskRows.length >= 2000) taskNote = "The task list hit 2,000 rows, so some tasks may be missing from these counts.";
     }
-    var taskSummary = results[5].error ? null : Tasks.summarize(taskRows, today);
+    window.__huddleTasks = taskRows;
+    window.__huddleDeals = deals;
+    var taskSummary = results[5].error ? null : Tasks.attachOpenQuotes(Tasks.summarize(taskRows, today), deals);
     var result = Score.score({
       today: today,
       goals: goalsRes.data || [],
@@ -498,6 +540,22 @@
     renderBoard(result, goalsRes.data || [], notes, taskSummary, taskNote, patrick, scorecard, followups, today);
     armCapture();
     setStatus("Signed in as " + me.name + " · " + email);
+    if (window.DrivenPageCache) {
+      DrivenPageCache.set("huddle", {
+        me: me,
+        goals: goalsRes.data || [],
+        notes: notes,
+        result: result,
+        taskSummary: taskSummary,
+        taskNote: taskNote,
+        patrick: patrick,
+        scorecard: scorecard,
+        followups: followups,
+        today: today,
+        tasks: taskRows,
+        deals: deals
+      }, email);
+    }
   }
 
   document.getElementById("reload").addEventListener("click", function () { load(); });
@@ -505,6 +563,7 @@
     held = true;
     if (window.CRMAuth) CRMAuth.hold(true);
     try { await CRMDB.db.auth.signOut(); } catch (e) { /* still show the gate */ }
+    if (window.DrivenPageCache) DrivenPageCache.clear();
     showGate();
     if (window.CRMAuth) CRMAuth.setMessage("Signed out.");
     held = false;

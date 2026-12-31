@@ -95,8 +95,8 @@ function pageHtml() {
     "<div id='toasts'></div><div id='tour' hidden></div></div><div id='printArea'></div>" +
     "<script>" + stub + "</script>" +
     "<script src='/js/crm-lines.js'></script><script src='/js/crm-quote.js'></script><script src='/js/crm-form-focus.js'></script>" +
-    "<script src='/js/crm-orders.js'></script><script src='/js/crm-quote-cols.js'></script><script src='/js/crm-customer-pick.js'></script>" +
-    "<script src='/js/crm-app.js'></script></body></html>";
+    "<script src='/js/crm-orders.js'></script><script src='/js/crm-ops-fields.js'></script><script src='/js/crm-quote-cols.js'></script><script src='/js/crm-customer-pick.js'></script>" +
+    "<script src='/js/crm-quote-board.js'></script><script src='/js/crm-app.js'></script></body></html>";
 }
 
 function serve(doc) {
@@ -215,6 +215,8 @@ function saveBoxExpr(act) {
   }
 
   try {
+    await waitFor("(document.body.innerText || '').indexOf('Signed in as Amber ·') >= 0", 60);
+    await evaluate("var tab=document.querySelector(\"[data-view='pipeline']\"); if(tab) tab.click();");
     var ready = await waitFor("!!document.querySelector(\"[data-act='new-quote-pick']\")", 60);
     if (!ready) throw new Error("pipeline missing " + JSON.stringify(await evaluate("({errors:window.__errors, text:(document.body.innerText||'').slice(0,400)})")));
 

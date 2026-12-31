@@ -172,7 +172,7 @@ function pageHtml() {
     "<div class='modal' id='modal'><div class='mbox' id='mbox'></div></div><div id='toasts'></div><div id='tour' hidden></div><div id='printArea'></div>" +
     "<script>" + stub + "</script>" +
     "<script src='crm-lines.js'></script><script src='crm-quote.js'></script><script src='crm-form-focus.js'></script>" +
-    "<script src='crm-orders.js'></script><script src='crm-quote-cols.js'></script><script src='crm-app.js'></script></body></html>";
+    "<script src='crm-orders.js'></script><script src='crm-ops-fields.js'></script><script src='crm-quote-cols.js'></script><script src='crm-quote-board.js'></script><script src='crm-app.js'></script></body></html>";
 }
 
 function serve(doc) {
@@ -272,6 +272,8 @@ function cdpSend(ws, id, method, params) {
     fs.writeFileSync(file, Buffer.from(png.data, "base64"));
   }
   async function openQuote() {
+    await waitFor("document.documentElement.dataset.crmGate === 'signed-in' && ((document.getElementById('saveState')||{}).textContent || '').indexOf('Signed in as') >= 0", 60);
+    await evaluate("var tab=document.querySelector(\"[data-view='pipeline']\"); if(tab) tab.click();");
     var ready = await waitFor("!!document.querySelector(\"[data-open-deal='77']\")", 60);
     if (!ready) throw new Error("deal missing " + JSON.stringify(await evaluate("({errors:window.__errors, text:(document.body.innerText||'').slice(0,400)})")));
     await evaluate("document.querySelector(\"[data-open-deal='77']\").click()");

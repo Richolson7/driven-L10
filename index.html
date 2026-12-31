@@ -342,7 +342,7 @@ body:not(.l10-in) > :not(#authGate):not(.driven-site-header):not(script){display
 </head>
 <body>
 <header class="driven-site-header" id="driven-site-header">
-  <a class="driven-logo" href="index.html" aria-label="Driven Solutions home"><img src="assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions" width="92" height="69"></a>
+  <a class="driven-logo" href="https://drivensol.com" aria-label="Driven Solutions website"><img src="assets/logo-navbar-neon-39ff14.png" alt="Driven Solutions" width="92" height="69"></a>
   <nav class="driven-nav" id="driven-nav" aria-label="Driven"></nav>
 </header>
 
@@ -524,6 +524,7 @@ body:not(.l10-in) > :not(#authGate):not(.driven-site-header):not(script){display
       <p class="sec-sub" id="scorecard-auth-msg" role="status"></p>
     </div>
     <div class="sec-title">💵 Sales graphs</div>
+    <div id="scorecard-live-note"></div>
     <div class="chart-grid" id="scorecard-charts-Sales" aria-label="Sales trends"></div>
     <div class="sec-title">⚙️ Ops graphs</div>
     <div class="chart-grid" id="scorecard-charts-Ops" aria-label="Ops trends"></div>
@@ -537,6 +538,7 @@ body:not(.l10-in) > :not(#authGate):not(.driven-site-header):not(script){display
     <div class="sec-title">Scorecard data</div>
     <p class="sec-sub">Weekly numbers for the graphs above.</p>
     <div id="kpi-Sales"></div>
+    <div id="scorecard-commission-detail"></div>
     <div id="kpi-Ops"></div>
     <div id="kpi-Marketing"></div>
     <div class="sec-title">Owner rows</div>
@@ -555,6 +557,7 @@ body:not(.l10-in) > :not(#authGate):not(.driven-site-header):not(script){display
 <script src="js/staff-gate.js"></script>
 <script src="js/l10-charts.js"></script>
 <script src="js/l10-ops-metrics.js"></script>
+<script src="js/l10-scorecard-live.js"></script>
 <script src="js/l10-print.js"></script>
 <script src="js/l10-task-owners.js"></script>
 <script src="js/l10-marketing.js"></script>
@@ -572,6 +575,7 @@ const KPIS = {
     { key: 'flexible_sales', label: 'Flexible Sales ($)', target: 500000, floor: 200000 },
     { key: 'pipeline', label: 'Pipeline ($)', target: 1000000, floor: 300000 },
     { key: 'quote_close_rate', label: 'Close Rate %', target: 30, floor: 15 },
+    { key: 'commissions', label: 'Commissions ($)', target: null, floor: null },
     { key: 'quote_time', label: 'Average quote time', target: 4, floor: 24, reverse: true }
   ],
   Ops: [
@@ -861,6 +865,7 @@ async function loadData(){
   document.getElementById('meeting-date').value = new Date().toISOString().split('T')[0];
   document.getElementById('meeting-date-readable').textContent = new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',year:'numeric'}) + ' · 90 minutes';
   await fillOpsScorecard();
+  await fillLiveScorecard();
   await fillMarketingScorecard();
   renderAll();
 }
@@ -874,13 +879,22 @@ async function fillOpsScorecard(){
     data = L10OpsMetrics.apply(data, model);
   } catch (e) { console.error('fillOpsScorecard', e); }
 }
+async function fillLiveScorecard(){
+  if (!window.L10ScorecardLive || !db) return;
+  try {
+    const live = await L10ScorecardLive.load(db);
+    if (!live) return;
+    data = L10ScorecardLive.apply(data, live);
+    if (data.scorecard_notes) data.ops_notes = Object.assign({}, data.ops_notes || {}, data.scorecard_notes);
+  } catch (e) { console.error('fillLiveScorecard', e); }
+}
 function renderOwnerRows(){
   const el = document.getElementById('scorecard-owners');
   if (!el) return;
   const owners = data.owner_metrics || {};
   const reviews = owners.reviews || {};
   const quote = owners.annie_quote_time;
-  const quoteText = quote == null || quote === '' ? 'No data yet' : quote;
+    const quoteText = quote == null || quote === '' ? 'Pending' : quote;
     const reviewText = reviews.count == null ? 'No data yet' : (reviews.count + ' reviews · ' + (reviews.rating == null ? 'no star rating' : reviews.rating + ' stars') + ' · ' + (reviews.added || 0) + ' new this week');
   const thanks = owners.thank_yous || {};
   const thankText = thanks.value == null ? 'No data yet' : (thanks.value + '%');
@@ -890,7 +904,7 @@ function renderOwnerRows(){
     <tr title="${escapeAttr(owners.annie_reason || 'Quote time is weekday hours from Working On Quote to Quote Sent.')}"><td>Annie</td><td>Quote Time (hrs)</td><td>${quoteText}</td><td>4</td></tr>
     <tr title="${escapeAttr(thanks.reason || 'Handwritten thank-yous are not logged on orders yet.')}"><td>Amber</td><td>Handwritten thank-yous</td><td>${thankText}</td><td>100% of orders</td></tr>
     <tr title="${escapeAttr(reviews.reason || 'Google reviews come from the Business Profile snapshot.')}"><td>Amber</td><td>Google Reviews</td><td>${reviewText}</td><td>25 by Mar 31, 2027</td></tr>
-    <tr title="${escapeAttr(vendor.reason || 'Amber owns vendor management.')}"><td>Amber</td><td>Vendor performance</td><td>${vendorText}</td><td>95%</td></tr>
+    <tr title="${escapeAttr(vendor.reason || 'Amber owns vendor management.')}"><td>Amber</td><td>Vendor on-time %</td><td>${vendorText}</td><td>95%</td></tr>
   </tbody></table></div>`;
 }
 
@@ -1837,6 +1851,10 @@ function renderChartsInto(containerId, tabs){
 function renderCharts(){
   Object.values(chartInstances).forEach(c=>c.destroy());
   chartInstances = {};
+  const liveNote = document.getElementById('scorecard-live-note');
+  if (liveNote && window.L10ScorecardLive) liveNote.innerHTML = L10ScorecardLive.periodHtml(data);
+  const commissionBox = document.getElementById('scorecard-commission-detail');
+  if (commissionBox && window.L10ScorecardLive) commissionBox.innerHTML = L10ScorecardLive.commissionHtml(data);
   renderChartsInto('scorecard-charts-Sales', ['Sales']);
   renderChartsInto('scorecard-charts-Ops', ['Ops']);
   renderMarketingScorecard();

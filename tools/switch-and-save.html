@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switch &amp; Save | Driven Solutions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tools.css">
+</head>
+<body>
+<header class="site-header"></header>
+<main class="wrap">
+  <h1>Switch &amp; Save</h1>
+  <p class="lede">Compare the current process with a proposed one. The result is annual savings, payback, ROI, and 3-year savings. This is an estimate from the numbers you enter.</p>
+  <div class="grid">
+    <section class="card">
+      <h2>Current process</h2>
+      <div class="row">
+        <label>Current employees<input id="cEmp" type="number" step="any" value="2"></label>
+        <label>Current machines<input id="cMach" type="number" step="any" value="1"></label>
+        <label>Current units per minute, all machines<input id="cUpm" type="number" step="any" value="8"></label>
+        <label>Current annual usage, thousands<input id="cUse" type="number" step="any" value="500"></label>
+        <label>Current labor rate $/hour<input id="cRate" type="number" step="any" value="22"></label>
+        <label>Current material cost each<input id="cCost" type="number" step="any" value="0.18"></label>
+        <label>Current waste %<input id="cWaste" type="number" step="any" value="4"></label>
+        <label>Current repair parts $<input id="cParts" type="number" step="any" value="1200"></label>
+        <label>Current repair labor $<input id="cRep" type="number" step="any" value="800"></label>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Proposed process</h2>
+      <div class="row">
+        <label>Proposed employees<input id="pEmp" type="number" step="any" value="1"></label>
+        <label>Proposed machines<input id="pMach" type="number" step="any" value="1"></label>
+        <label>Proposed units per minute, all machines<input id="pUpm" type="number" step="any" value="14"></label>
+        <label>Proposed annual usage, thousands<input id="pUse" type="number" step="any" value="500"></label>
+        <label>Proposed labor rate $/hour<input id="pRate" type="number" step="any" value="22"></label>
+        <label>Proposed material cost each<input id="pCost" type="number" step="any" value="0.15"></label>
+        <label>Proposed waste %<input id="pWaste" type="number" step="any" value="2"></label>
+        <label>Proposed repair parts $<input id="pParts" type="number" step="any" value="600"></label>
+        <label>Proposed repair labor $<input id="pRep" type="number" step="any" value="400"></label>
+        <label>Equipment cost per machine $<input id="equip" type="number" step="any" value="18000"></label>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Film, freight, and EPR</h2>
+      <div class="row pair">
+        <label>Pallets per year<input id="pallets" type="number" step="any" value="400"></label>
+        <label>Current film lb/pallet<input id="filmLbC" type="number" step="any" value="1.8"></label>
+        <label>Proposed film lb/pallet<input id="filmLbP" type="number" step="any" value="1.1"></label>
+        <label>Current film $/lb<input id="filmPC" type="number" step="any" value="1.40"></label>
+        <label>Proposed film $/lb<input id="filmPP" type="number" step="any" value="1.55"></label>
+        <label>Freight $/pallet<input id="freight" type="number" step="any" value="45"></label>
+        <label>Cube reduction %<input id="cube" type="number" step="any" value="8"></label>
+        <label>EPR fee $/lb<input id="epr" type="number" step="any" value="0.12"></label>
+      </div>
+      <div class="actions"><button type="button" class="ghost" id="pullEpr">Use EPR estimator rate</button></div>
+      <p class="formula">Proposed film can be lighter because of pre-stretch or downgauge. Cube reduction lowers freight. EPR uses the fee per pound times film pounds. Open the <a href="epr-fee-estimator.html" data-embed-keep>EPR fee estimator</a> to load a published rate.</p>
+      <p class="status" id="eprStatus" role="status"></p>
+    </section>
+    <section class="card">
+      <h2>Result</h2>
+      <div class="kv" id="roiOut"></div>
+      <p class="formula">Production hours = annual usage × 1,000 ÷ units per minute ÷ 60. Labor = rate × hours × employees. Material = usage × 1,000 × cost × (1 + waste %). Repair = parts + labor. Payback months = equipment cost × proposed machines ÷ (annual savings ÷ 12), only when savings are greater than zero. ROI % = annual savings ÷ equipment investment. 3-year savings = annual savings × 3.</p>
+    </section>
+  </div>
+</main>
+<footer class="site-foot"></footer>
+<script src="js/config.js"></script>
+<script src="js/switch-save.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/switch-save-page.js"></script>
+</body>
+</html>
