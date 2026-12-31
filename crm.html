@@ -464,6 +464,15 @@ details.seq[open] summary{background:var(--raise)}
 @media (max-width:820px){.qd-parties{grid-template-columns:1fr}}
 .tab-rest{display:contents}
 .tab-more,.tools-toggle{display:none}
+.clear-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--raise)}
+.clear-hint{margin:0;flex:1 1 180px;font-weight:700}
+.clear-bar button:disabled,.group-pick button:disabled{opacity:.55;cursor:not-allowed}
+.clear-group{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:8px 0}
+.clear-group h2{margin:0}
+.group-pick{display:flex;gap:8px;flex-wrap:wrap}
+.pick{display:inline-flex;align-items:center;gap:6px;font-weight:700;margin:0 0 8px}
+.pick input,.task .pick input{width:18px;height:18px;accent-color:var(--accent)}
+.task .pick{margin:2px 0 0;white-space:nowrap}
 .today-search{width:100%;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:16px}
 .today-hit,.today-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 12px}
 .today-card.late{border-left:4px solid var(--bad)}
